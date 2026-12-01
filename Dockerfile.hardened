@@ -1,0 +1,36 @@
+# ARTEX hardened runtime image.
+#
+# The panel runs as the sandbox worker identity (sandbox.WorkerUID = 10001)
+# rather than a private uid: task run directories are created by the panel and
+# written by the per-task worker container with the same uid, so the ownership
+# contract holds without root and without a group hand-off.
+
+FROM artex:local
+
+# Copy the patched start.sh that reads the Docker secret as OPENAI_API_KEY.
+COPY start.sh /app/start.sh
+
+RUN set -eux; \
+    # The base image defines the executor identity; create it only if a future
+    # base drops it, so the run-directory uid stays stable.
+    getent group artex-exec >/dev/null || groupadd --gid 10001 artex-exec; \
+    getent passwd artex-exec >/dev/null || useradd --uid 10001 --gid 10001 \
+        --no-create-home --home-dir /app/data/exec-home --shell /usr/sbin/nologin artex-exec; \
+    # data/ keys/ and skills/ are bind-mounted at runtime; set ownership here for
+    # the default case. The compose override also chowns on the host side.
+    chown -R 10001:10001 /app/data /app/keys || true; \
+    chmod 0700 /app/keys; \
+    chmod 0755 /app/skills; \
+    # The executor home is the runtime user's HOME: ssh-based stdio tools refuse
+    # to start without a usable home directory.
+    install -d -m 0755 -o 10001 -g 10001 /app/data/exec-home; \
+    true
+
+USER 10001:10001
+
+WORKDIR /app
+
+EXPOSE 8787 8788
+
+ENTRYPOINT ["/app/start.sh"]
+CMD ["-addr", ":8787", "-proxy", ":8788"]
