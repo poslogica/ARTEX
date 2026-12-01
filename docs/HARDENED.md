@@ -38,11 +38,45 @@ comes from the worker container, not from a setuid drop inside the panel.
       printf 'ARTEX_RUNNER_TOKEN=%s\n' \
         "$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 24)" >> .env
 
-If sudo is not available interactively, the chown can be done through the
+If sudo is not available interactively, run the ownership changes through the
 Docker daemon:
 
     docker run --rm --user 0:0 -v "$PWD/data:/d" -v "$PWD/keys:/k" \
       --entrypoint sh artex:local -c 'chown -R 10001:10001 /d /k && chmod 0700 /k'
+
+### Three permissions the uid change breaks, and how they are repaired
+
+`data/` is now owned by 10001, so the host user loses access to its private
+subdirectories (0700: evidence, tasks/<id>/cmd-output) and repo-walking tools
+fail (`go test ./...` stops on `data/evidence`). Grant read access back with an
+ACL, not ownership:
+
+    # through the daemon, because the host user no longer owns these files
+    docker run --rm --user 0:0 -v "$PWD/data:/d" debian:bookworm-slim sh -c \
+      'apt-get update -qq && apt-get install -y -qq acl && \
+       setfacl -R -m u:1000:rwX -m m::rwX /d && \
+       setfacl -R -d -m u:1000:rwX -d -m m::rwX /d'
+
+The `m::rwX` matters: on a 0700 directory setfacl recomputes the mask from the
+owner-only group bits and the named-user entry becomes `#effective:---`, i.e.
+present but useless. Set the mask explicitly. Same for `keys/`, where the host
+user needs read-only access (`-m u:1000:rX -m m::rX`) so backups and
+`go test ./...` can traverse it.
+
+`skills/` is git content and must stay owned by the host user, but the panel
+writes it (skill create/update endpoints). Grant the panel an ACL instead of
+chowning the tree away from git:
+
+    setfacl -R  -m u:10001:rwX skills
+    setfacl -R -d -m u:10001:rwX skills
+
+The LLM key is mounted as a file secret, and Docker keeps the host file's owner
+and mode (0600). The panel is 10001, so it cannot read a key file owned by 1000
+and `start.sh` logs "no Docker secret at /run/secrets/llm_api_key" while the LLM
+calls fail. Keep the file private but readable by the panel:
+
+    setfacl -m  u:10001:r ~/.config/artex/llm-key
+    setfacl -m d:u:10001:r ~/.config/artex
 
 ## Build
 
@@ -59,6 +93,11 @@ first: that layer is where the `artex-exec` (10001) identity is defined.
 
     docker compose -f docker-compose.yml -f docker-compose.hardened.yml \
       -f docker-compose.secrets.yml up -d
+
+Do not run upstream's `./update.sh` in this checkout: it builds `artex:local` and
+runs `docker compose up -d artex` against the base file only, which replaces the
+hardened panel with the stock root container. Use `scripts/hardened-update.sh`
+instead — same build order, with the overrides, and a health gate at the end.
 
 Schema migrations 0022-0024 apply automatically on the first start (advisory
 locked, recorded in `schema_migrations`).

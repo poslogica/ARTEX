@@ -72,11 +72,13 @@ services:
     # Read-only root: only explicitly mounted or tmpfs paths are writable.
     read_only: true
     tmpfs:
-      - /tmp:uid=10001,gid=10001,mode=0700
+      # Bounded: an unbounded /tmp in RAM is an OOM lever for a runaway script.
+      - /tmp:uid=10001,gid=10001,mode=0700,size=256m
 
     # Drop every capability — the main process and its sub-processes need none.
     cap_drop:
       - ALL
+    pids_limit: 512
 
     # Resource guardrails (applied in non-swarm docker compose)
     mem_limit: 4g
@@ -116,7 +118,7 @@ services:
   artex-runner:
     read_only: true
     tmpfs:
-      - /tmp:mode=0700
+      - /tmp:mode=0700,size=64m
     cap_drop:
       - ALL
     cap_add:
