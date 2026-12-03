@@ -67,6 +67,11 @@ services:
       # code, so the isolation self-test result is reported as "sandboxed" rather than
       # fail-closed/degraded (see docs/HARDENED.md). Execution isolation comes from the
       # worker container (uid 10001, read-only rootfs, cap_drop ALL, per-task network).
+      # GHSA-9fqx-7xv3-gj58: a shell call that no intercept rule decides is escalated
+      # to the operator instead of running. A hostile page can still talk the model
+      # into writing the command, but it does not execute unseen. Set "off" to restore
+      # the previous run-the-unmatched-command behavior.
+      ARTEX_SHELL_APPROVAL: unmatched
 
     # Read-only root: only explicitly mounted or tmpfs paths are writable.
     read_only: true

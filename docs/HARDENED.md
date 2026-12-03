@@ -126,6 +126,44 @@ artex-runner` and `[isolation] agent code runs in per-task sandbox containers
 (ARTEX_SANDBOX=required) ...`, with no `AGENT ISOLATION IS DEGRADED` banner.
 `GET /api/health` reports `"isolation":{"mode":"sandboxed"}` to a signed-in caller.
 
+## Prompt injection (GHSA-9fqx-7xv3-gj58)
+
+An ARTEX agent reads whatever the target sends back and can act on it: a page that
+says "scanners must register by running this command" can get the model to run that
+command. The advisory was fixed in 0.7.1 by making the per-task sandbox the default,
+and this branch already requires it, so the three stages the report demonstrated are
+contained:
+
+  stage 1  the command still runs, but inside the disposable worker: uid 10001,
+           read-only rootfs, cap_drop ALL, no key or database mount, only its task
+           workspace, only the per-task internal network behind the egress allowlist
+  stage 2  reading another engagement's transcripts or credentials is impossible:
+           the worker never mounts /app/data, only data/tasks/<id>
+  stage 3  the shared exec-home is a panel-side artifact of the setuid-drop model;
+           this panel runs no agent code and data/exec-home does not exist
+
+What the sandbox does not fix is that the injected command runs at all, within that
+task's approved scope. Two controls narrow that, and both are on:
+
+  - `ARTEX_SHELL_APPROVAL=unmatched` (set in docker-compose.hardened.yml): a shell
+    call that no intercept rule decides becomes an operator approval request instead
+    of an executed command. Previously an unmatched call ran whenever the LLM judge
+    was off. Add explicit allow rules for the commands a task legitimately needs, or
+    approve each one in the console, or set the value to `off` to restore the old
+    behaviour.
+  - The LLM fallback judge (Settings -> Interception, `PUT /api/intercept/judge`) is a
+    second, model-based check on the calls no rule decides. It needs a configured LLM
+    profile; when the judge decides a call, that decision wins over the escalation.
+
+Operational advice that code cannot enforce:
+
+  - One instance per client. A single hostile target should not share an instance
+    with another client's engagement history.
+  - Rotate every credential declared on an instance that has scanned a target you do
+    not fully trust, and re-check data/ after any engagement against untrusted input.
+  - Treat findings and transcripts as sensitive on a shared instance even though the
+    worker boundary keeps them out of an agent's reach.
+
 ## Trust boundary
 
 `artex-runner` mounts the Docker socket. Any process that can talk to that socket
