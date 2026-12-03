@@ -126,6 +126,29 @@ artex-runner` and `[isolation] agent code runs in per-task sandbox containers
 (ARTEX_SANDBOX=required) ...`, with no `AGENT ISOLATION IS DEGRADED` banner.
 `GET /api/health` reports `"isolation":{"mode":"sandboxed"}` to a signed-in caller.
 
+## LLM key as a Docker secret
+
+The panel reads the key from `/run/secrets/llm_api_key` and exports it as
+`OPENAI_API_KEY` (start.sh). It never enters the container environment, so
+`docker inspect`, `docker compose config` and the task event log do not carry it.
+
+    # 1. put the key in the host file (mode 0600, outside the repo)
+    printf '%s' 'sk-...' > ~/.config/artex/llm-key
+    chmod 600 ~/.config/artex/llm-key
+
+    # 2. recreate the panel with the secrets overlay
+    docker compose -f docker-compose.yml -f docker-compose.hardened.yml \
+                   -f docker-compose.secrets.yml up -d artex
+
+`docker-compose.secrets.yml` is gitignored and already expected by
+`scripts/hardened-update.sh` (`-f docker-compose.secrets.yml`). Override the host
+path with `ARTEX_LLM_KEY_FILE`.
+
+An empty file is valid: the panel starts and logs `secret file was empty`, and the
+key can be set in the UI instead. To rotate: overwrite the file and recreate the
+panel (or use `scripts/rotate-secrets.sh` for the database secret key, which is a
+different secret).
+
 ## Prompt injection (GHSA-9fqx-7xv3-gj58)
 
 An ARTEX agent reads whatever the target sends back and can act on it: a page that
