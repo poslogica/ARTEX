@@ -254,6 +254,23 @@ func (i *Interceptor) SetToolProxyCheck(f func(string) bool) {
 	i.mu.Unlock()
 }
 
+// IsCommandTool reports whether name is a user-defined tool whose kind is
+// "command" or "script". Those run a shell command in the task's sandbox, so a call
+// to one needs the same operator approval as a Bash call: the agent hook sees only
+// ExecuteExtraTool plus the tool's own name, never "Bash".
+// A lookup error escalates (fail closed): an unknown tool the store cannot answer
+// for is treated as a command tool rather than allowed to run unreviewed.
+func (i *Interceptor) IsCommandTool(name string) bool {
+	if i.db == nil || name == "" {
+		return false
+	}
+	kind, err := i.db.CustomToolKind(name)
+	if err != nil {
+		return true
+	}
+	return kind == "command" || kind == "script"
+}
+
 // SetReviewer installs the LLM fallback judge callback. Passing nil disables it.
 func (i *Interceptor) SetReviewer(r Reviewer) {
 	i.mu.Lock()

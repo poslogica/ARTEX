@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 )
 
 // Tool is one row of the built-in tool catalog. key + handler live in code; this
@@ -228,6 +229,25 @@ func (d *DB) ListCustomTools() ([]*Tool, error) {
 		out = append(out, t)
 	}
 	return out, rows.Err()
+}
+
+// CustomToolKind returns the kind of a user-defined tool by key: "command",
+// "script", "http", or "" when no such custom tool exists. Used by the intercept
+// layer to know which tools execute a shell command and therefore need the same
+// approval as a Bash call.
+func (d *DB) CustomToolKind(key string) (string, error) {
+	if key == "" {
+		return "", nil
+	}
+	var kind string
+	err := d.QueryRow(`SELECT kind FROM tools WHERE key=$1 AND system=false`, key).Scan(&kind)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", nil
+		}
+		return "", err
+	}
+	return kind, nil
 }
 
 // UpdateTool saves the page-editable fields. key is never changed (it is welded to

@@ -105,3 +105,39 @@ func TestUnmatchedShellCallEscalatesInTargetOnlyGuard(t *testing.T) {
 		t.Fatalf("target-only guard must escalate an unmatched shell call, got blocked=%v msg=%q", blocked, msg)
 	}
 }
+
+// A user-defined command/script tool runs a shell command but reaches the hook as
+// ExecuteExtraTool with its own key, never as "Bash". The lookup makes it escalate
+// like a shell call.
+func TestCustomCommandToolIsEscalated(t *testing.T) {
+	ic := intercept.New(nil)
+	ic.SetRulesForTest(nil) // default tool set, no rules: the unmatched path
+	inner, _ := json.Marshal(map[string]any{
+		"tool_name": "run_nmap",
+		"params":    map[string]string{"target": "hostile.example"},
+	})
+
+	g := NewWithInterceptor(ic)
+	g.SetShellApprovalUnmatched(true)
+	g.SetShellToolLookup(func(name string) bool { return name == "run_nmap" })
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	blocked, msg, err := g.Hooks().PreToolUse(ctx, "ExecuteExtraTool", inner)
+	if err != nil {
+		t.Fatalf("PreToolUse error: %v", err)
+	}
+	if !blocked || !strings.Contains(msg, "work cancelled") {
+		t.Fatalf("a custom command tool must escalate like Bash, got blocked=%v msg=%q", blocked, msg)
+	}
+
+	// A tool the lookup does not report as shell-executing (e.g. an MCP tool) is
+	// left alone.
+	other, _ := json.Marshal(map[string]any{
+		"tool_name": "mcp_browser_open",
+		"params":    map[string]string{"url": "https://example.com"},
+	})
+	if b, m, err := g.Hooks().PreToolUse(context.Background(), "ExecuteExtraTool", other); err != nil || b {
+		t.Fatalf("a non-shell tool must not escalate: blocked=%v err=%v msg=%q", b, err, m)
+	}
+}

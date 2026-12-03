@@ -45,6 +45,7 @@ type Guard struct {
 	interceptor *intercept.Interceptor // optional; nil disables user-configured rules
 	targetOnly  bool                   // planner / main agent: built-in deny rules and target gate only, no user rules, no judge, no audit ring
 	shellAsk    bool                   // escalate an unmatched shell call to the operator instead of allowing it
+	shellTool   func(string) bool      // resolves other names that execute a shell command (custom command/script tools)
 	gate        targetGate             // the target gate; nil without an interceptor
 }
 
@@ -77,6 +78,12 @@ func ShellApprovalUnmatchedFromEnv() bool {
 // SetShellApprovalUnmatched enables or disables the escalation of a shell call
 // that no intercept rule decides.
 func (g *Guard) SetShellApprovalUnmatched(on bool) { g.shellAsk = on }
+
+// SetShellToolLookup names the other tools that execute a shell command, beyond
+// "Bash": the user-defined command and script tools. The agent hook calls one as
+// ExecuteExtraTool with the tool's own key, so without this a custom command tool
+// would run without the approval a Bash call needs.
+func (g *Guard) SetShellToolLookup(fn func(string) bool) { g.shellTool = fn }
 
 // NewTargetOnly creates the Guard for the planner and the main agent. Their tool
 // calls pass through the built-in deny rules and the target gate only: the user
@@ -211,7 +218,13 @@ func (g *Guard) applyIntercept(ctx context.Context, ev hook.Event, cmd string) h
 	// rule and no gate apply, so it cannot take the "nothing decided, run it" exit.
 	// Applies to the planner and main-agent guard too: they run Bash as well, and the
 	// target-only guard would otherwise let an unmatched command through.
-	shellAsk := g.shellAsk && (ev.ToolName == "Bash" || (wrapped && innerTool == "Bash"))
+	isShell := func(name string) bool {
+		if name == "Bash" {
+			return true
+		}
+		return g.shellTool != nil && g.shellTool(name)
+	}
+	shellAsk := g.shellAsk && (isShell(ev.ToolName) || (wrapped && isShell(innerTool)))
 	if !rules && !innerRules && !gated && !persist && !innerPersist && !shellAsk {
 		return hook.Result{}
 	}

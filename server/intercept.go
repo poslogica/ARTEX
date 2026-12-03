@@ -29,7 +29,18 @@ const judgeWorkerLane = "judge"
 func (s *Server) chatGuard() *guard.Guard {
 	g := guard.NewWithInterceptor(s.m.interceptor)
 	g.SetShellApprovalUnmatched(guard.ShellApprovalUnmatchedFromEnv())
+	g.SetShellToolLookup(shellToolLookup(s.m.interceptor))
 	return g
+}
+
+// shellToolLookup resolves the user-defined tools that execute a shell command
+// (kind command or script) so the guard can escalate them like a Bash call. A nil
+// interceptor leaves the lookup unset.
+func shellToolLookup(ic *intercept.Interceptor) func(string) bool {
+	if ic == nil {
+		return nil
+	}
+	return ic.IsCommandTool
 }
 
 // newWorkerGuard builds the guard a task's workers run under. With
@@ -40,6 +51,7 @@ func (s *Server) chatGuard() *guard.Guard {
 func newWorkerGuard(ic *intercept.Interceptor) *guard.Guard {
 	g := guard.NewWithInterceptor(ic)
 	g.SetShellApprovalUnmatched(guard.ShellApprovalUnmatchedFromEnv())
+	g.SetShellToolLookup(shellToolLookup(ic))
 	return g
 }
 
