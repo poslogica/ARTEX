@@ -18,6 +18,12 @@ COMPOSE=(docker compose
   -f docker-compose.yml
   -f docker-compose.hardened.yml
   -f docker-compose.secrets.yml)
+# The egress allowlist is part of this deployment: without it, `up -d` from a
+# three-file list leaves the guard running as an orphan while the panel keeps
+# egressing unfiltered. EGRESS_MODE=off in .env disables it instead.
+if [ -f docker-compose.egress.yml ]; then
+  COMPOSE+=(-f docker-compose.egress.yml)
+fi
 
 PULL=0
 for arg in "$@"; do

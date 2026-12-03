@@ -190,6 +190,51 @@ Operational advice that code cannot enforce:
   - Treat findings and transcripts as sensitive on a shared instance even though the
     worker boundary keeps them out of an agent's reach.
 
+## Egress enforcement (egress-guard)
+
+The last layer: a DNS-driven egress allowlist that edits the host firewall's
+`DOCKER-USER` chain, so the panel can only reach resolved in-scope names, the CIDRs
+in `egress-guard/lists/scope-cidrs.txt`, and the always-allowed suffixes in
+`base-domains.txt` (the LLM providers).
+
+    # .env
+    EGRESS_MODE=enforce
+
+    docker compose -f docker-compose.yml -f docker-compose.hardened.yml \
+                   -f docker-compose.secrets.yml -f docker-compose.egress.yml up -d
+
+`EGRESS_MODE` is `monitor` when the scope lists are empty, and `enforce` once
+`scope-domains.txt` or `scope-cidrs.txt` has an entry. Set it explicitly to enforce
+with empty scope (LLM-only egress), which is the right shape for an instance with
+no engagement yet.
+
+Per engagement, populate the lists from the database rather than by hand and restart
+the guard:
+
+    egress-guard/export-scope.sh
+    docker compose ... restart egress-guard
+
+Two things that bit us on Docker Desktop (arm64):
+
+- **Recreating the `default` network drops the compose service aliases.** The
+  overlay redefines it with a fixed `172.31.250.0/24` subnet; on the next
+  `up -d` the panel could not resolve `postgres` (`lookup postgres on
+  127.0.0.11:53: no such host`) because postgres had been reattached without its
+  alias (`NetworkSettings.Networks.<net>.Aliases` was null). Fix:
+  `docker compose ... up -d --force-recreate postgres`. Check with
+  `docker inspect artex-postgres-1 --format '{{json .NetworkSettings.Networks}}'`.
+- **Container DNS is unaffected.** Docker keeps `127.0.0.11` as the resolver and
+  lists dnsmasq as an external server, so compose names still resolve while
+  external names go through dnsmasq and populate the allowlist.
+
+Verify from the panel: an allowed host answers (`api.deepseek.com` → any HTTP
+status), a non-allowed one does not (`example.org` → connection refused), and
+`/api/health` stays 200.
+
+`ARTEX_SUBNET6` is unset, so IPv6 is not filtered - the compose network is
+IPv4-only. The guard is Linux-only (it needs `NET_ADMIN` and the host firewall);
+it does run inside Docker Desktop's Linux VM.
+
 ## Trust boundary
 
 `artex-runner` mounts the Docker socket. Any process that can talk to that socket
