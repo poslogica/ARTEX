@@ -9,6 +9,11 @@ services:
     # feeds the allowlist. depends_on merges with the base file's postgres entry.
     dns:
       - 172.31.250.1
+    environment:
+      # Tell the panel the posture it is running under: without this it logs
+      # "EGRESS ENFORCEMENT IS OFF" even while the guard is enforcing, because it
+      # only reads its own environment.
+      EGRESS_MODE: ${EGRESS_MODE:-}
     depends_on:
       egress-guard:
         condition: service_started

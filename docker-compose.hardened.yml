@@ -120,6 +120,11 @@ services:
   # per-task workspace directories on the bind mount; every other capability is
   # dropped and the rootfs is read-only.
   artex-runner:
+    # Stamp the runner with the same build identity as the panel: the base file
+    # builds Dockerfile.runner without args, so it reported "dev" regardless.
+    build:
+      args:
+        ARTEX_VERSION: ${ARTEX_VERSION:-dev}
     read_only: true
     tmpfs:
       - /tmp:mode=0700,size=64m
