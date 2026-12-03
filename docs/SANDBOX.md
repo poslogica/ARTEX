@@ -10,7 +10,10 @@ from disposable per-task **worker** containers (`artex-worker:local`).
    `record_fact`). Never mounts `/var/run/docker.sock` and never executes agent
    commands locally when `ARTEX_SANDBOX=required` (default).
 2. **`artex-runner` (`:8789` on internal `runner-net`)**: The **only** service
-   mounting `/var/run/docker.sock`. Requires `Authorization: Bearer $ARTEX_RUNNER_TOKEN`
+   mounting an engine socket. The host side comes from `ARTEX_DOCKER_SOCK` (default
+   `/var/run/docker.sock`, set automatically for rootless Podman), and it is always
+   mounted at `/var/run/docker.sock` inside the runner so that path is the only one
+   the runner ever dials. Requires `Authorization: Bearer $ARTEX_RUNNER_TOKEN`
    on every endpoint including `GET /v1/health`. Creates and tracks one worker +
    one egress proxy per task by Docker label (`artex.task=<id>`).
 3. **`artex-worker-<id>` (`artex-worker:local`)**: Runs as `10001:10001`,
@@ -68,7 +71,43 @@ warning banner and records `sandbox=off` in every task event log):
 ARTEX_SANDBOX=off
 ```
 
+### Tool availability in required mode
+
+Task commands use the tools installed in the worker image. The stock worker
+includes Bash, curl, DNS utilities, Git, jq, Nmap, and Python. The panel and
+worker have separate package lists in [the panel Dockerfile](../Dockerfile) and
+[the worker Dockerfile](../Dockerfile.worker). The task egress policy also
+applies to any runtime dependency downloads initiated inside the worker.
+
+Finding retests run in a conversation without a task sandbox context. In
+required mode, Bash reports a missing task sandbox context and WebFetch can
+reject the request for lack of a task egress policy. When these restrictions
+prevent verification, a retest may return **Cannot confirm**. Check the retest
+transcript for the reason before interpreting the result.
+
 ## Security Hardening Notes
+
+### Worker cleanup after execution errors
+
+Command timeout, cancellation or a broken execution stream removes the worker
+container that ran the command. The runner also removes it when Docker cannot
+confirm that the exec has finished. This terminates detached children and **all
+other concurrent commands and background services in that task**. The next exec
+recreates the worker; the task's `/workspace` directory survives. Successful
+commands keep their worker and may leave intentional background services running.
+
+Cleanup uses the captured container ID, so a delayed completion cannot remove a
+replacement worker or another task's worker. Failed removal returns an error and
+keeps the worker tracked for retry. Deleting a task removes its worker before its
+proxy and network, including when no application processes remain in the worker.
+
+Run the unit and simulated Engine tests with `go test -race ./sandbox`. On a
+dedicated Docker host with the sandbox images built, enable the detached-child
+cleanup test with:
+
+```bash
+ARTEX_SANDBOX_DOCKER_TEST=1 go test ./sandbox -run TestDockerTimeoutRemovesDetachedChild -v
+```
 
 - **Tamper-proof egress audit log**: `artex-egress-<id>` writes JSONL connection logs to a proxy-only bind mount (`/app/data/egress-audit/<id>/egress.jsonl`, mounted at `/audit:rw` inside the proxy) and stdout. The worker container only mounts `/app/data/tasks/<id>:/workspace:rw` and cannot read, truncate, or forge the egress audit log.
 - **Kernel-backed kill-switch (no agent-writable state)**: `artex-worker-<id>` runs `/usr/local/bin/artex-exec-wrap --init` as PID 1 (reaping all orphaned children). On `POST /v1/tasks/{id}/kill`, `artex-runner` executes `/usr/local/bin/artex-exec-wrap --kill-uid 10001` as uid `10001` (preserving `--cap-drop ALL`) scanning `/proc` directly (defeating `setsid`, `nohup`, nested double-forked daemons, `trap '' TERM`, and `/tmp` tampering), verifies zero non-PID-1 uid-10001 processes remain, and falls back to force-removing the worker container if any check fails.
@@ -85,7 +124,7 @@ ARTEX_SANDBOX=off
 | `POST /api/tasks/{id}/retarget` (`db.RetargetTask`) | `true` | Operator retarget to a newly provisioned target host |
 | `add_task_scope` (`AddAgentScope`) | `false` | Agent coverage-only (even if `source="manual"` is passed) |
 | `insert_assets` (`AddAutoScope`) | `false` | Auto-discovered coverage-only |
-| `spawn_task` (`CompanyScopeByAgent: true`) | `false` | Agent-spawned subtask company links require operator approval before granting sandbox egress |
+| `spawn_task` (`CompanyScopeByAgent: true`) | `false`; `true` only for a company whose whole inventory the operator approved **and** the calling task is itself operator-approved for | Standing consent inherits only through the caller's trust boundary (#841); a spawn with no task caller (chat session, direct API) stays coverage-only pending operator confirmation (#830) |
 | Archive restore (`restoreTaskScopes`) | preserved (`false` if absent) | Post-0023 archives preserve `approved_by_operator`; legacy pre-0023 archives default to `false` (fail-closed — operators must re-approve scope rows before sandbox egress is granted) |
 
 ### Target-Gate Approval vs. Worker Egress (MVP Behavior)
