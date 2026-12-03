@@ -209,7 +209,9 @@ func (g *Guard) applyIntercept(ctx context.Context, ev hook.Event, cmd string) h
 	// An unmatched shell call is the GHSA-9fqx-7xv3-gj58 path: the model relays a
 	// command it read on the target. Keep it in scope of the ask policy even when no
 	// rule and no gate apply, so it cannot take the "nothing decided, run it" exit.
-	shellAsk := g.shellAsk && !g.targetOnly && (ev.ToolName == "Bash" || (wrapped && innerTool == "Bash"))
+	// Applies to the planner and main-agent guard too: they run Bash as well, and the
+	// target-only guard would otherwise let an unmatched command through.
+	shellAsk := g.shellAsk && (ev.ToolName == "Bash" || (wrapped && innerTool == "Bash"))
 	if !rules && !innerRules && !gated && !persist && !innerPersist && !shellAsk {
 		return hook.Result{}
 	}
