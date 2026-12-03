@@ -40,7 +40,7 @@ func TestEnforceIsolation(t *testing.T) {
 		goos string
 		p    ExecPrivilege
 	}{{"linux", root}, {"linux", off}, {"windows", off}, {"darwin", off}, {"darwin", root}} {
-		out = captureLog(t, func() { st, err = EnforceIsolation(c.goos, c.p, cause, false) })
+		out = captureLog(t, func() { st, err = EnforceIsolation(c.goos, c.p, cause, false, false) })
 		if err == nil || !strings.Contains(err.Error(), cause.Error()) || !strings.Contains(err.Error(), AllowUnisolatedEnv+"=1") {
 			t.Fatalf("%s drop=%v: err = %v, want fatal error naming cause and %s=1", c.goos, c.p.Enabled, err, AllowUnisolatedEnv)
 		}
@@ -54,7 +54,7 @@ func TestEnforceIsolation(t *testing.T) {
 		goos string
 		p    ExecPrivilege
 	}{{"linux", root}, {"linux", off}, {"darwin", off}} {
-		out := captureLog(t, func() { st, err = EnforceIsolation(c.goos, c.p, cause, true) })
+		out := captureLog(t, func() { st, err = EnforceIsolation(c.goos, c.p, cause, true, false) })
 		if err != nil || st.Mode != IsolationDegraded || st.Reason != cause.Error() {
 			t.Fatalf("%s drop=%v with opt-out: status %+v err %v, want degraded", c.goos, c.p.Enabled, st, err)
 		}
@@ -67,7 +67,7 @@ func TestEnforceIsolation(t *testing.T) {
 
 	// A passing self-test starts isolated, escape or not, without a banner.
 	for _, escape := range []bool{false, true} {
-		out = captureLog(t, func() { st, err = EnforceIsolation("linux", root, nil, escape) })
+		out = captureLog(t, func() { st, err = EnforceIsolation("linux", root, nil, escape, false) })
 		if err != nil || st.Mode != IsolationIsolated || !strings.Contains(out, "self-test passed") || strings.Contains(out, banner) {
 			t.Fatalf("passing self-test (escape %v): status %+v err=%v\n%s", escape, st, err, out)
 		}
@@ -109,5 +109,46 @@ func TestHealthReportsIsolation(t *testing.T) {
 func TestIsolationSelfTestUnavailableWithoutDrop(t *testing.T) {
 	if err := IsolationSelfTest(ExecPrivilege{}, IsolationTargets{}); err == nil {
 		t.Fatal("a disabled drop must fail the self-test")
+	}
+}
+
+// A non-root panel with the sandbox required delegates agent execution to worker
+// containers: it starts as sandboxed, not degraded, and needs no escape hatch.
+func TestEnforceIsolationSandboxed(t *testing.T) {
+	cause := errors.New("agent processes run with the server's identity: the privilege drop is off (the server is not root, or -exec-uid is negative)")
+	off := ExecPrivilege{} // non-root panel: the drop cannot be on
+	const degradedBannerText = "AGENT ISOLATION IS DEGRADED"
+
+	for _, escape := range []bool{false, true} {
+		var st IsolationStatus
+		var err error
+		out := captureLog(t, func() { st, err = EnforceIsolation("linux", off, cause, escape, true) })
+		if err != nil {
+			t.Fatalf("sandbox required (escape %v): unexpected fatal error: %v", escape, err)
+		}
+		if st.Mode != IsolationSandboxed || st.Reason != cause.Error() {
+			t.Fatalf("sandbox required (escape %v): status %+v, want mode %q with the self-test note", escape, st, IsolationSandboxed)
+		}
+		if strings.Contains(out, degradedBannerText) {
+			t.Errorf("sandbox required (escape %v): the degraded banner must not be printed:\n%s", escape, out)
+		}
+		if strings.Contains(out, "may read the server's keys") {
+			t.Errorf("sandbox required (escape %v): the degraded exposure text must not be printed:\n%s", escape, out)
+		}
+		for _, want := range []string{"ARTEX_SANDBOX=required", "per-task sandbox containers", cause.Error()} {
+			if !strings.Contains(out, want) {
+				t.Errorf("sandbox required (escape %v): log lacks %q:\n%s", escape, want, out)
+			}
+		}
+		if escape && !strings.Contains(out, "not needed in sandbox mode") {
+			t.Errorf("escape hatch with sandbox required should be reported as unnecessary:\n%s", out)
+		}
+	}
+
+	// Sandbox mode must not become a way past a failed self-test when the drop is on:
+	// a root panel that failed the probe is still a real isolation failure.
+	root := ExecPrivilege{Enabled: true, UID: 10001, GID: 10001}
+	if _, err := EnforceIsolation("linux", root, cause, false, true); err == nil {
+		t.Fatal("a failed self-test with the drop enabled must stay fail-closed even with the sandbox required")
 	}
 }

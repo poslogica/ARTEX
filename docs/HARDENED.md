@@ -23,9 +23,20 @@ writes into them. When the panel runs as any other uid, the worker cannot write
 its own working directory (`mkdir` in `agent/worker.go` is 0775 and only the
 root+executor path in `server/execpriv_unix.go` hands the group to 10001).
 
-`ARTEX_ALLOW_UNISOLATED=1` is required because the startup isolation self-test
-keys off "is this process root" (`server/isolation_unix.go`). Real isolation
-comes from the worker container, not from a setuid drop inside the panel.
+`ARTEX_ALLOW_UNISOLATED=1` is no longer needed on this branch. The startup
+isolation self-test keys off "is this process root" (`server/isolation_unix.go`),
+so a non-root panel always fails it; with `ARTEX_SANDBOX=required` the panel now
+starts in the `sandboxed` isolation mode instead of `degraded`. That is accurate:
+agent shells, custom command/script tools and stdio MCP servers are refused or
+routed to `artex-runner`, and the file tools are `os.Root`-confined to the task
+workspace, so no agent code runs in the panel process. The web UI banners
+`degraded` only, so the per-page warning is gone.
+
+The escape hatch is still accepted (it is harmless) and logs that it is not needed
+in sandbox mode. Setting `ARTEX_SANDBOX=off` restores the old behaviour: the
+self-test failure then needs `ARTEX_ALLOW_UNISOLATED=1` or startup stays
+fail-closed. Real isolation comes from the worker container, not from a setuid
+drop inside the panel.
 
 ## One-time host setup
 
@@ -111,7 +122,9 @@ locked, recorded in `schema_migrations`).
       -tAc 'select max(version) from schema_migrations'   # 24
 
 Expected panel log lines: `[sandbox] ARTEX_SANDBOX=required: connected to
-artex-runner` and `[isolation] ARTEX_ALLOW_UNISOLATED=1 ... is set`.
+artex-runner` and `[isolation] agent code runs in per-task sandbox containers
+(ARTEX_SANDBOX=required) ...`, with no `AGENT ISOLATION IS DEGRADED` banner.
+`GET /api/health` reports `"isolation":{"mode":"sandboxed"}` to a signed-in caller.
 
 ## Trust boundary
 

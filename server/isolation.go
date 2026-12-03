@@ -44,6 +44,12 @@ func AllowUnisolatedFromEnv() bool {
 const (
 	IsolationIsolated = "isolated"
 	IsolationDegraded = "degraded"
+	// IsolationSandboxed is a non-root panel with ARTEX_SANDBOX=required: the panel
+	// executes no agent code (shells, custom command/script tools and stdio MCP
+	// servers are refused or routed to artex-runner, file tools are os.Root-confined
+	// to the task workspace), so the panel-local privilege drop being off is the
+	// intended shape rather than an agent exposure. The web UI must not banner it.
+	IsolationSandboxed = "sandboxed"
 )
 
 // IsolationStatus is the agent isolation the server runs with.
@@ -74,13 +80,28 @@ type IsolationTargets struct {
 // fail-closed on every platform and privilege mode: a failed self-test stops
 // the server unless ARTEX_ALLOW_UNISOLATED=1 (or -dev-insecure-no-isolation)
 // is explicitly set.
-func EnforceIsolation(goos string, p ExecPrivilege, selfTest error, allowUnisolated bool) (IsolationStatus, error) {
+//
+// sandboxRequired reports ARTEX_SANDBOX=required. In that mode the panel runs no
+// agent code, so a disabled panel-local privilege drop is not an agent exposure: the
+// panel starts as sandboxed instead of degraded, and the escape hatch is not needed.
+func EnforceIsolation(goos string, p ExecPrivilege, selfTest error, allowUnisolated, sandboxRequired bool) (IsolationStatus, error) {
 	if selfTest == nil {
 		log.Printf("[isolation] self-test passed: agent processes and file tools run as the executor and cannot reach the server's secrets")
 		if allowUnisolated {
 			log.Printf("[isolation] %s=1 / -%s is set and not needed: the self-test passed", AllowUnisolatedEnv, DevNoIsolationFlag)
 		}
 		return IsolationStatus{Mode: IsolationIsolated}, nil
+	}
+	// A non-root panel with the sandbox required: agent subprocesses never run in this
+	// process, so the self-test failure only states that the panel's own setuid drop is
+	// off — which it must be, because the panel is not root by design. Isolated by
+	// construction rather than by privilege drop.
+	if sandboxRequired && !p.Enabled {
+		logSandboxedIsolation(selfTest)
+		if allowUnisolated {
+			log.Printf("[isolation] %s=1 / -%s is set and not needed in sandbox mode", AllowUnisolatedEnv, DevNoIsolationFlag)
+		}
+		return IsolationStatus{Mode: IsolationSandboxed, Reason: selfTest.Error()}, nil
 	}
 	if !allowUnisolated {
 		return IsolationStatus{}, fmt.Errorf("agent isolation self-test failed: %v. Startup is fail-closed: fix the isolation error above, or set %s=1 (or pass -%s) for explicit development-only opt-out", selfTest, AllowUnisolatedEnv, DevNoIsolationFlag)
@@ -117,6 +138,21 @@ func degradedBanner(cause error, canIsolate bool) []string {
 
 func logDegradedBanner(cause error, escaped bool) {
 	for _, line := range degradedBanner(cause, escaped) {
+		log.Print("[isolation] " + line)
+	}
+}
+
+// sandboxedIsolationNote is the start message for a non-root panel whose agent
+// execution is delegated to per-task worker containers.
+func sandboxedIsolationNote(cause error) []string {
+	return []string{
+		"agent code runs in per-task sandbox containers (ARTEX_SANDBOX=required); the panel executes no agent subprocesses, so the disabled panel-local privilege drop is not an agent exposure",
+		"self-test note: " + cause.Error(),
+	}
+}
+
+func logSandboxedIsolation(cause error) {
+	for _, line := range sandboxedIsolationNote(cause) {
 		log.Print("[isolation] " + line)
 	}
 }

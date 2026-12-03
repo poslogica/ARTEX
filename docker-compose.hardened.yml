@@ -63,11 +63,10 @@ services:
       # local fallback: if artex-runner is down, tasks are refused rather than
       # run on the panel.
       ARTEX_SANDBOX: required
-      # The isolation self-test keys off "is this process root", so a non-root
-      # panel fails it by design. Execution isolation comes from the worker
-      # container (uid 10001, read-only rootfs, cap_drop ALL, per-task network),
-      # not from a setuid drop inside the panel.
-      ARTEX_ALLOW_UNISOLATED: "1"
+      # No ARTEX_ALLOW_UNISOLATED: with the sandbox required the panel runs no agent
+      # code, so the isolation self-test result is reported as "sandboxed" rather than
+      # fail-closed/degraded (see docs/HARDENED.md). Execution isolation comes from the
+      # worker container (uid 10001, read-only rootfs, cap_drop ALL, per-task network).
 
     # Read-only root: only explicitly mounted or tmpfs paths are writable.
     read_only: true
