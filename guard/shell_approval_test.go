@@ -141,3 +141,23 @@ func TestCustomCommandToolIsEscalated(t *testing.T) {
 		t.Fatalf("a non-shell tool must not escalate: blocked=%v err=%v msg=%q", b, err, m)
 	}
 }
+
+// The judge informs the operator, it does not replace them: a judge allow still
+// asks, a judge ask still asks, and only a judge deny stands on its own.
+func TestShellAskOverride(t *testing.T) {
+	for _, c := range []struct {
+		verdict  string
+		wantAct  string
+		wantOver bool
+	}{
+		{"", "ask", true},      // judge off or not wired
+		{"allow", "ask", true}, // judge would have let it run
+		{"ask", "ask", true},
+		{"deny", "", false}, // deny blocks, never becomes an ask
+	} {
+		act, over := shellAskOverride(c.verdict)
+		if act != c.wantAct || over != c.wantOver {
+			t.Errorf("verdict %q: got (%q,%v), want (%q,%v)", c.verdict, act, over, c.wantAct, c.wantOver)
+		}
+	}
+}

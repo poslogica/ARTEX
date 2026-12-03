@@ -36,6 +36,18 @@ type AuditEntry struct {
 // shellApprovalMessage explains an escalated shell call to the operator.
 const shellApprovalMessage = "shell command needs operator approval: it matched no enabled intercept rule (ARTEX_SHELL_APPROVAL=unmatched). Approve it, or add an allow rule for the commands this task needs."
 
+// shellAskOverride decides how a shell call that no rule decided is treated, given
+// the judge's verdict. A deny stands. Everything else becomes an operator ask: the
+// judge is a second check that informs the decision, never one that runs a shell
+// command without the operator seeing it. judgeAction is "" when the judge did not
+// decide the call (disabled or not wired).
+func shellAskOverride(judgeAction string) (action string, override bool) {
+	if judgeAction == "deny" {
+		return "", false
+	}
+	return "ask", true
+}
+
 // Guard enforces the side-effect policy via agent-core hooks.
 type Guard struct {
 	mu          sync.Mutex
@@ -235,7 +247,7 @@ func (g *Guard) applyIntercept(ctx context.Context, ev hook.Event, cmd string) h
 	var d ruleDecision
 	// Whether an operator rule decided this call, and whether the fallback judge did.
 	// Only an unmatched call reaches the shell-approval policy below.
-	ruleDecided, judgeDecided := false, false
+	ruleDecided, judgeVerdict := false, ""
 	if innerPersist {
 		dec, ok := g.interceptor.MatchPersistence(innerTool, innerInput)
 		ruleDecided = ruleDecided || ok
@@ -259,16 +271,26 @@ func (g *Guard) applyIntercept(ctx context.Context, ev hook.Event, cmd string) h
 			// No rule matched. Ask the LLM fallback judge (if enabled); when it is off
 			// or unwired, nothing has decided the call.
 			if dec, jok := g.interceptor.Judge(ctx, ev.ToolName, ev.Input); jok {
-				judgeDecided = true
+				judgeVerdict = dec.Action
 				d.consider(dec, ev.ToolName, ev.Input, true)
 			}
 		}
 	}
-	if shellAsk && !ruleDecided && !judgeDecided {
-		// Nothing decided this shell call: escalate it to the operator rather than
-		// running it. A rule or an enabled judge above still wins.
-		d.dec = intercept.Decision{Action: "ask", Message: shellApprovalMessage}
-		d.tool, d.input, d.ok = ev.ToolName, ev.Input, true
+	if shellAsk && !ruleDecided {
+		// No rule decided this shell call: the operator does, even when the judge
+		// would have allowed it. A judge deny still stands and blocks the call.
+		if action, override := shellAskOverride(judgeVerdict); override {
+			if !d.ok {
+				d.dec = intercept.Decision{}
+				d.tool, d.input = ev.ToolName, ev.Input
+			}
+			d.ok = true
+			d.dec.Action = action
+			d.dec.Message = shellApprovalMessage
+			if judgeVerdict != "" {
+				d.dec.Message += " LLM judge verdict: " + judgeVerdict + "."
+			}
+		}
 	}
 	dec := d.dec
 	if dec.Action == "deny" {

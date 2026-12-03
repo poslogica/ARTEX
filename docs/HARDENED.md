@@ -176,7 +176,10 @@ task's approved scope. Two controls narrow that, and both are on:
     behaviour.
   - The LLM fallback judge (Settings -> Interception, `PUT /api/intercept/judge`) is a
     second, model-based check on the calls no rule decides. It needs a configured LLM
-    profile; when the judge decides a call, that decision wins over the escalation.
+    profile. The judge *informs* the operator, it does not replace them: a judge
+    `allow` still becomes an approval request, a judge `ask` stays an ask, and only a
+    judge `deny` stands on its own (it blocks). Every unmatched shell call therefore
+    still reaches a person, with the verdict attached to the request.
 
 Operational advice that code cannot enforce:
 
