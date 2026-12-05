@@ -27,7 +27,32 @@ const judgeWorkerLane = "judge"
 // chatGuard returns a guard wired with the manager's interceptor, used for chat
 // conversations. Called once per applyLLM so a new LLM config always gets a fresh guard.
 func (s *Server) chatGuard() *guard.Guard {
-	return guard.NewWithInterceptor(s.m.interceptor)
+	g := guard.NewWithInterceptor(s.m.interceptor)
+	g.SetShellApprovalUnmatched(guard.ShellApprovalUnmatchedFromEnv())
+	g.SetShellToolLookup(shellToolLookup(s.m.interceptor))
+	return g
+}
+
+// shellToolLookup resolves the user-defined tools that execute a shell command
+// (kind command or script) so the guard can escalate them like a Bash call. A nil
+// interceptor leaves the lookup unset.
+func shellToolLookup(ic *intercept.Interceptor) func(string) bool {
+	if ic == nil {
+		return nil
+	}
+	return ic.IsCommandTool
+}
+
+// newWorkerGuard builds the guard a task's workers run under. With
+// ARTEX_SHELL_APPROVAL=unmatched a shell call that no intercept rule decides becomes
+// an operator-approval request instead of an executed command (GHSA-9fqx-7xv3-gj58):
+// a hostile page can still talk the model into writing the command, but the command
+// does not run unseen.
+func newWorkerGuard(ic *intercept.Interceptor) *guard.Guard {
+	g := guard.NewWithInterceptor(ic)
+	g.SetShellApprovalUnmatched(guard.ShellApprovalUnmatchedFromEnv())
+	g.SetShellToolLookup(shellToolLookup(ic))
+	return g
 }
 
 // wireInterceptReviewer installs the LLM fallback judge into the interceptor. The

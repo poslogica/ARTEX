@@ -291,7 +291,7 @@ export const api = {
         modified?: boolean;
       };
       latest_version?: string;
-      isolation?: { mode: "isolated" | "degraded"; reason?: string };
+      isolation?: { mode: "isolated" | "degraded" | "sandboxed"; reason?: string };
     }>("/health"),
   targetGatePosture: (signal?: AbortSignal) =>
     http<{

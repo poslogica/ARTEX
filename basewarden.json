@@ -1,0 +1,93 @@
+{
+  "project": "artex",
+  "github": "poslogica/ARTEX",
+  "forkRoot": "..",
+  "targets": {
+    "compose": {
+      "file": "docker-compose.yml",
+      "project": "artex"
+    }
+  },
+  "uses": {
+    "debian": {},
+    "python-3.12": {},
+    "golang": {},
+    "node-22": {},
+    "postgres-16": {
+      "Services": {
+        "compose": [
+          "postgres"
+        ]
+      }
+    }
+  },
+  "baseArgs": {
+    "DEBIAN_BASE": "basewarden-debian:local",
+    "PYTHON_BASE": "basewarden-python-3.12:local",
+    "GOLANG_BASE": "basewarden-golang:local",
+    "NODE_BASE": "basewarden-node-22:local"
+  },
+  "images": [
+    {
+      "Dockerfile": "Dockerfile",
+      "Tag": "artex:local",
+      "Context": ".",
+      "Services": {
+        "compose": [
+          "artex"
+        ]
+      },
+      "Name": "artex"
+    },
+    {
+      "Dockerfile": "Dockerfile.runner",
+      "Tag": "artex-runner:local",
+      "Context": ".",
+      "Services": {
+        "compose": [
+          "artex-runner"
+        ]
+      },
+      "Name": "artex-runner"
+    },
+    {
+      "Dockerfile": "Dockerfile.worker",
+      "Tag": "artex-worker:local",
+      "Context": ".",
+      "Services": {
+        "compose": [
+          "artex-worker"
+        ]
+      },
+      "Name": "artex-worker"
+    },
+    {
+      "Dockerfile": "Dockerfile.egress-proxy",
+      "Tag": "artex-egress-proxy:local",
+      "Context": ".",
+      "Services": {
+        "compose": [
+          "artex-egress-proxy"
+        ]
+      },
+      "Name": "artex-egress-proxy"
+    },
+    {
+      "Dockerfile": "Dockerfile.hardened",
+      "Tag": "artex:hardened",
+      "Context": ".",
+      "Name": "artex-hardened"
+    }
+  ],
+  "scan": {
+    "scanners": [
+      "trivy",
+      "grype"
+    ],
+    "failOn": [
+      "Critical",
+      "High"
+    ],
+    "reportDir": "security/reports"
+  }
+}

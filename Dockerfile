@@ -9,11 +9,22 @@
 # The Go binary is produced by build.sh with the same flags the release workflow's
 # binaries job uses, so the image binary and the published release binary come from
 # one source.
+#
+# Every base is an ARG so basewarden can substitute the image it built and scans
+# locally (basewarden-*:local; see basewarden.json). The defaults are the public
+# images and digests this file always used, so `docker build` without basewarden
+# still works; `docker compose build` passes the local bases (compose-sync writes
+# them), which is the supported local-build path.
+
+ARG NODE_BASE=node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+ARG GOLANG_BASE=golang:1.26.11-bookworm@sha256:ea47ee45f1284d60f9cc09cb2c3bb4f508c256b640bd8bb30342ff13d1adcb52
+ARG DEBIAN_BASE=debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+ARG PYTHON_BASE=python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
 
 # ---------------------------------------------------------------- frontend ---
 # Pinned to the Node 22 line the CI/release workflows use. On the build platform
 # only; the frontend static export is architecture-independent.
-FROM --platform=$BUILDPLATFORM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS web
+FROM --platform=$BUILDPLATFORM ${NODE_BASE} AS web
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
@@ -28,8 +39,13 @@ RUN --mount=type=cache,target=/src/web/.next/cache npm run build:static
 # GOTOOLCHAIN=local, so a floating 1.26 tag that lags go.mod fails the build;
 # bump this together with the go line in go.mod. The binary is CGO-free, so this
 # stage runs on the build platform and cross-compiles to $TARGETARCH without QEMU.
-FROM --platform=$BUILDPLATFORM golang:1.26.11-bookworm@sha256:ea47ee45f1284d60f9cc09cb2c3bb4f508c256b640bd8bb30342ff13d1adcb52 AS build
+FROM --platform=$BUILDPLATFORM ${GOLANG_BASE} AS build
 WORKDIR /src
+# build.sh is a bash script. Upstream's bookworm Go image has bash; the
+# basewarden Alpine one does not (basewarden-golang). Install it only where
+# it is missing, so the same Dockerfile builds on either base. git is
+# optional (build.sh guards it): the version args come from the build.
+RUN if command -v apk >/dev/null 2>&1; then apk add --no-cache bash; fi
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
@@ -72,7 +88,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 #
 # sqlmap has no release binaries: it is a shallow clone of a pinned tag, checked
 # against the expected commit, which is the same idea.
-FROM --platform=$BUILDPLATFORM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS tools
+FROM --platform=$BUILDPLATFORM ${DEBIAN_BASE} AS tools
 ARG TARGETARCH
 ARG NUCLEI_VERSION=v3.11.1
 ARG NUCLEI_SHA256_AMD64=ea63d4ae232808cd7c6bc00d0142428e231fab59dae01042246097d195835ab6
@@ -163,7 +179,7 @@ RUN set -eux; \
     test "$count" -gt 10000
 
 # ---------------------------------------------------------------- runtime ---
-FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+FROM ${PYTHON_BASE}
 ARG TARGETARCH
 # Common tools: ripgrep / curl / vim, plus a set of recon staples (add/remove as needed).
 RUN apt-get update && apt-get install -y --no-install-recommends \

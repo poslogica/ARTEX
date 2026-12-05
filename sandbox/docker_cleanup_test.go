@@ -309,3 +309,35 @@ func TestDeleteTreatsAbsentResourcesAsSuccess(t *testing.T) {
 		t.Fatal("Delete left the task in the map after proving every resource absent")
 	}
 }
+
+// TestDeleteRemovesWorkerBeforeNetwork: a successful uid kill leaves the worker
+// container running, and Docker refuses to remove a network that still has an
+// active endpoint. Delete must therefore remove the worker container itself,
+// before the network, or every deleted task leaks a live worker and its network.
+func TestDeleteRemovesWorkerBeforeNetwork(t *testing.T) {
+	f := &fakeDocker{}
+	b := newFakeDockerBackend(t, f)
+	tc := seedTask(b, "t1", "worker-1", "proxy-1", "artex-task-t1")
+
+	if err := b.Delete(context.Background(), "t1"); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+	if !f.seen("DELETE /containers/worker-1") {
+		t.Fatalf("Delete left the worker container running: %v", f.calls)
+	}
+	if tc.workerID != "" {
+		t.Fatalf("workerID retained after Delete: %q", tc.workerID)
+	}
+	workerIdx, netIdx := -1, -1
+	for i, c := range f.calls {
+		if c == "DELETE /containers/worker-1" {
+			workerIdx = i
+		}
+		if c == "DELETE /networks/artex-task-t1" {
+			netIdx = i
+		}
+	}
+	if workerIdx == -1 || netIdx == -1 || workerIdx > netIdx {
+		t.Fatalf("Delete removed the network before the worker: %v", f.calls)
+	}
+}

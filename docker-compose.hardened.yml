@@ -1,0 +1,151 @@
+# ARTEX hardened runtime override.
+# Apply on top of docker-compose.yml (plus the local secrets file):
+#   docker compose -f docker-compose.yml -f docker-compose.hardened.yml \
+#                  -f docker-compose.secrets.yml up -d
+#
+# Changes from base:
+#   - Panel runs as the sandbox worker identity 10001:10001 (not a private uid)
+#   - Read-only root filesystem with tmpfs for runtime writes
+#   - All capabilities dropped
+#   - Memory and CPU limits
+#   - Pids-limit (no fork bombs)
+#   - Seccomp default profile, no-new-privileges
+#   - Container-level healthcheck
+#   - Logging with size limits and rotation
+#   - Restart policy explicit
+#   - Runner hardened as far as the Docker socket allows (see the note below)
+#
+# Secrets (LLM API key) are in docker-compose.secrets.yml (gitignored).
+#
+# Ownership: ./data and ./keys must be owned by 10001:10001 on the host, see
+# docs/HARDENED.md. Run directories under data/tasks are created by the panel as
+# 10001 and mounted into artex-worker, which also runs as 10001 — that is what
+# lets the agent write its workspace without the panel being root.
+
+services:
+  postgres:
+    # Postgres needs its own memory/cpu limits and read-write for pgdata.
+    mem_limit: 512m
+    cpus: "1.0"
+    pids_limit: 256
+    # Restrict postgres capabilities to the absolute minimum.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETUID
+      - SETGID
+      - NET_BIND_SERVICE
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    security_opt:
+      - "no-new-privileges:true"
+
+  artex:
+    build:
+      dockerfile: Dockerfile.hardened
+    image: artex:hardened
+
+    # Same uid/gid as sandbox.WorkerUID: the panel creates the per-task run
+    # directories and the worker container writes into them.
+    user: "10001:10001"
+
+    environment:
+      # LLM provider config — the API key comes from docker-compose.secrets.yml
+      ARTEX_LLM_PROVIDER: openai
+      ARTEX_LLM_BASE_URL: https://inference-api.nousresearch.com/v1
+      ARTEX_LLM_MODEL: deepseek/deepseek-v4-flash
+      # Agent execution in disposable per-task containers. Required mode has no
+      # local fallback: if artex-runner is down, tasks are refused rather than
+      # run on the panel.
+      ARTEX_SANDBOX: required
+      # No ARTEX_ALLOW_UNISOLATED: with the sandbox required the panel runs no agent
+      # code, so the isolation self-test result is reported as "sandboxed" rather than
+      # fail-closed/degraded (see docs/HARDENED.md). Execution isolation comes from the
+      # worker container (uid 10001, read-only rootfs, cap_drop ALL, per-task network).
+      # GHSA-9fqx-7xv3-gj58: a shell call that no intercept rule decides is escalated
+      # to the operator instead of running. A hostile page can still talk the model
+      # into writing the command, but it does not execute unseen. Set "off" to restore
+      # the previous run-the-unmatched-command behavior.
+      ARTEX_SHELL_APPROVAL: unmatched
+
+    # Read-only root: only explicitly mounted or tmpfs paths are writable.
+    read_only: true
+    tmpfs:
+      # Bounded: an unbounded /tmp in RAM is an OOM lever for a runaway script.
+      - /tmp:uid=10001,gid=10001,mode=0700,size=256m
+
+    # Drop every capability — the main process and its sub-processes need none.
+    cap_drop:
+      - ALL
+    pids_limit: 512
+
+    # Resource guardrails (applied in non-swarm docker compose)
+    mem_limit: 4g
+    cpus: "4"
+
+    # Docker's default seccomp profile is applied automatically. If the
+    # platform supports AppArmor, uncomment the line below.
+    security_opt:
+      - "no-new-privileges:true"
+      # - apparmor:docker-default
+
+    # Healthcheck: the /health endpoint returns 200 when ready.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8787/health >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+    # Log management
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+        compress: "true"
+
+    # Restart explicit
+    restart: unless-stopped
+
+  # The runner is the only service that mounts /var/run/docker.sock. That socket
+  # is host-root-equivalent whatever container flags are set: these limits reduce
+  # blast radius and accidental damage, they do not contain a hostile runner.
+  # CHOWN and DAC_OVERRIDE are what the runner needs to create and chown the
+  # per-task workspace directories on the bind mount; every other capability is
+  # dropped and the rootfs is read-only.
+  artex-runner:
+    # Stamp the runner with the same build identity as the panel: the base file
+    # builds Dockerfile.runner without args, so it reported "dev" regardless.
+    build:
+      args:
+        ARTEX_VERSION: ${ARTEX_VERSION:-dev}
+    read_only: true
+    tmpfs:
+      - /tmp:mode=0700,size=64m
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+    security_opt:
+      - "no-new-privileges:true"
+    mem_limit: 1g
+    cpus: "2"
+    pids_limit: 512
+    environment:
+      # Absolute host paths, so the bind mounts handed to the worker and egress
+      # proxy never depend on mountinfo resolution inside the runner container.
+      ARTEX_HOST_WORKSPACE_ROOT: ${ARTEX_HOST_WORKSPACE_ROOT:-${PWD}/data/tasks}
+      ARTEX_HOST_AUDIT_ROOT: ${ARTEX_HOST_AUDIT_ROOT:-${PWD}/data/egress-audit}
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped

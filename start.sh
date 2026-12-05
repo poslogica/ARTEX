@@ -14,6 +14,21 @@ set -u
 
 cd "$(dirname "$0")" || exit 1
 
+# Docker secret: if mounted at /run/secrets/llm_api_key, export as
+# OPENAI_API_KEY. The key never appears in docker inspect or compose config.
+if [ -r /run/secrets/llm_api_key ]; then
+  _key="$(cat /run/secrets/llm_api_key)" || { echo "[start] failed to read secret" >&2; _key=; }
+  if [ -n "$_key" ]; then
+    export OPENAI_API_KEY="$_key"
+    echo "[start] exported OPENAI_API_KEY (${#_key} chars) from Docker secret" >&2
+  else
+    echo "[start] secret file was empty" >&2
+  fi
+  unset _key
+else
+  echo "[start] no Docker secret at /run/secrets/llm_api_key" >&2
+fi
+
 BIN=./artex
 [ -x "$BIN" ] || { echo "[artex] executable $BIN not found" >&2; exit 1; }
 

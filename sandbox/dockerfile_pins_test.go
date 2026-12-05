@@ -29,6 +29,10 @@ func TestDockerfileBaseImagesArePinnedByDigest(t *testing.T) {
 		}
 	}
 	digest := regexp.MustCompile(`^[^@\s]+:[^@\s]+@sha256:[0-9a-f]{64}$`)
+	// Images this repo builds itself. Dockerfile.hardened extends artex:local, which
+	// the same compose run builds first; a local tag has no registry digest, so
+	// pinning it is impossible and the parent's own bases are what the pin protects.
+	localBases := map[string]bool{"artex:local": true}
 	for _, f := range files {
 		raw, err := os.ReadFile(f)
 		if err != nil {
@@ -51,6 +55,9 @@ func TestDockerfileBaseImagesArePinnedByDigest(t *testing.T) {
 				continue
 			}
 			image := args[0]
+			if localBases[image] {
+				continue
+			}
 			if !stages[strings.ToLower(image)] && image != "scratch" && !digest.MatchString(image) {
 				t.Errorf("%s:%d: FROM %s is not pinned as tag@sha256:<digest>", f, i+1, image)
 			}

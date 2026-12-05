@@ -919,6 +919,15 @@ func (b *DockerBackend) Delete(ctx context.Context, taskID string) error {
 	b.clearWorkerID(tc, workerID)
 
 	var errs []error
+	// The uid kill stops processes inside the worker but leaves the container
+	// running, and Docker refuses to remove a network that still has an active
+	// endpoint. Remove the worker itself first, or a deleted task leaks a live
+	// worker and its per-task network.
+	if err := b.removeContainer(cctx, tc.workerID); err != nil {
+		errs = append(errs, err)
+	} else if tc.workerID != "" {
+		b.clearWorkerID(tc, tc.workerID)
+	}
 	if err := b.removeContainer(cctx, tc.proxyID); err != nil {
 		errs = append(errs, err)
 	} else {

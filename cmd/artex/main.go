@@ -234,7 +234,18 @@ func run() int {
 		selfTest = errors.Join(keyLockErr, selfTest)
 	}
 	allowUnisolated := server.AllowUnisolatedFromEnv() || *devNoIsolation
-	isolation, err := server.EnforceIsolation(runtime.GOOS, priv, selfTest, allowUnisolated)
+	// Sandbox mode decides whether the panel-local privilege drop matters: with
+	// ARTEX_SANDBOX=required the panel never runs agent subprocesses (see
+	// server/assembly.go and server/customtool.go), so a non-root panel is isolated by
+	// delegation rather than by a setuid drop.
+	sandboxRequired := false
+	if mode, err := sandbox.ModeFromEnv(); err != nil {
+		slog.Error("[config] invalid sandbox mode", "err", err)
+		return 1
+	} else {
+		sandboxRequired = mode == sandbox.ModeRequired
+	}
+	isolation, err := server.EnforceIsolation(runtime.GOOS, priv, selfTest, allowUnisolated, sandboxRequired)
 	if err != nil {
 		slog.Error("[config] enforce isolation failed", "err", err)
 		return 1

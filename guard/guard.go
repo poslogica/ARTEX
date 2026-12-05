@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"maps"
 	"net"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -32,6 +33,21 @@ type AuditEntry struct {
 	Command string `json:"command,omitempty"`
 }
 
+// shellApprovalMessage explains an escalated shell call to the operator.
+const shellApprovalMessage = "shell command needs operator approval: it matched no enabled intercept rule (ARTEX_SHELL_APPROVAL=unmatched). Approve it, or add an allow rule for the commands this task needs."
+
+// shellAskOverride decides how a shell call that no rule decided is treated, given
+// the judge's verdict. A deny stands. Everything else becomes an operator ask: the
+// judge is a second check that informs the decision, never one that runs a shell
+// command without the operator seeing it. judgeAction is "" when the judge did not
+// decide the call (disabled or not wired).
+func shellAskOverride(judgeAction string) (action string, override bool) {
+	if judgeAction == "deny" {
+		return "", false
+	}
+	return "ask", true
+}
+
 // Guard enforces the side-effect policy via agent-core hooks.
 type Guard struct {
 	mu          sync.Mutex
@@ -40,6 +56,8 @@ type Guard struct {
 	reg         *hook.Registry
 	interceptor *intercept.Interceptor // optional; nil disables user-configured rules
 	targetOnly  bool                   // planner / main agent: built-in deny rules and target gate only, no user rules, no judge, no audit ring
+	shellAsk    bool                   // escalate an unmatched shell call to the operator instead of allowing it
+	shellTool   func(string) bool      // resolves other names that execute a shell command (custom command/script tools)
 	gate        targetGate             // the target gate; nil without an interceptor
 }
 
@@ -49,6 +67,35 @@ func New() *Guard { return newGuard(nil) }
 
 // NewWithInterceptor creates a Guard with user-configured intercept rules.
 func NewWithInterceptor(ic *intercept.Interceptor) *Guard { return newGuard(ic) }
+
+// ShellApprovalEnv escalates an otherwise-allowed shell call to the operator.
+// An intercepted call that no enabled rule decides used to run: the fallback judge
+// may allow it and, when the judge is off, nothing decides at all. With this set,
+// such a call becomes an approval request instead of an executed command. That is
+// the control GHSA-9fqx-7xv3-gj58 needs: the model can still be talked into writing
+// the command, but a person sees it before it runs.
+const ShellApprovalEnv = "ARTEX_SHELL_APPROVAL"
+
+// ShellApprovalUnmatchedFromEnv reports whether unmatched shell calls must be
+// escalated to the operator. Unset or any other value leaves the previous
+// behavior (run the call).
+func ShellApprovalUnmatchedFromEnv() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(ShellApprovalEnv))) {
+	case "unmatched", "1", "true", "on", "yes":
+		return true
+	}
+	return false
+}
+
+// SetShellApprovalUnmatched enables or disables the escalation of a shell call
+// that no intercept rule decides.
+func (g *Guard) SetShellApprovalUnmatched(on bool) { g.shellAsk = on }
+
+// SetShellToolLookup names the other tools that execute a shell command, beyond
+// "Bash": the user-defined command and script tools. The agent hook calls one as
+// ExecuteExtraTool with the tool's own key, so without this a custom command tool
+// would run without the approval a Bash call needs.
+func (g *Guard) SetShellToolLookup(fn func(string) bool) { g.shellTool = fn }
 
 // NewTargetOnly creates the Guard for the planner and the main agent. Their tool
 // calls pass through the built-in deny rules and the target gate only: the user
@@ -178,7 +225,19 @@ func (g *Guard) applyIntercept(ctx context.Context, ev hook.Event, cmd string) h
 	// approval, in the target-only guard too; see intercept.MatchPersistence.
 	persist := g.interceptor != nil && intercept.IsPersistenceTool(ev.ToolName)
 	innerPersist := g.interceptor != nil && wrapped && intercept.IsPersistenceTool(innerTool)
-	if !rules && !innerRules && !gated && !persist && !innerPersist {
+	// An unmatched shell call is the GHSA-9fqx-7xv3-gj58 path: the model relays a
+	// command it read on the target. Keep it in scope of the ask policy even when no
+	// rule and no gate apply, so it cannot take the "nothing decided, run it" exit.
+	// Applies to the planner and main-agent guard too: they run Bash as well, and the
+	// target-only guard would otherwise let an unmatched command through.
+	isShell := func(name string) bool {
+		if name == "Bash" {
+			return true
+		}
+		return g.shellTool != nil && g.shellTool(name)
+	}
+	shellAsk := g.shellAsk && (isShell(ev.ToolName) || (wrapped && isShell(innerTool)))
+	if !rules && !innerRules && !gated && !persist && !innerPersist && !shellAsk {
 		return hook.Result{}
 	}
 	ctx = intercept.WithCall(ctx, ev.ToolName, ev.Input)
@@ -186,26 +245,51 @@ func (g *Guard) applyIntercept(ctx context.Context, ev hook.Event, cmd string) h
 	// stricter decision of the two wins, so a wrapper rule can never relax the
 	// decision on the tool it runs.
 	var d ruleDecision
+	// Whether an operator rule decided this call, and whether the fallback judge did.
+	// Only an unmatched call reaches the shell-approval policy below.
+	ruleDecided, judgeVerdict := false, ""
 	if innerPersist {
 		dec, ok := g.interceptor.MatchPersistence(innerTool, innerInput)
+		ruleDecided = ruleDecided || ok
 		d.consider(dec, innerTool, innerInput, ok)
 	}
 	if innerRules {
 		dec, ok := g.interceptor.Match(innerTool, innerInput)
+		ruleDecided = ruleDecided || ok
 		d.consider(dec, innerTool, innerInput, ok)
 	}
 	if persist {
 		dec, ok := g.interceptor.MatchPersistence(ev.ToolName, ev.Input)
+		ruleDecided = ruleDecided || ok
 		d.consider(dec, ev.ToolName, ev.Input, ok)
 	}
 	if rules {
 		if dec, ok := g.interceptor.Match(ev.ToolName, ev.Input); ok {
+			ruleDecided = true
 			d.consider(dec, ev.ToolName, ev.Input, true)
 		} else if !d.ok {
 			// No rule matched. Ask the LLM fallback judge (if enabled); when it is off
-			// or unwired, keep current behavior and allow.
-			dec, _ := g.interceptor.Judge(ctx, ev.ToolName, ev.Input)
-			d.consider(dec, ev.ToolName, ev.Input, true)
+			// or unwired, nothing has decided the call.
+			if dec, jok := g.interceptor.Judge(ctx, ev.ToolName, ev.Input); jok {
+				judgeVerdict = dec.Action
+				d.consider(dec, ev.ToolName, ev.Input, true)
+			}
+		}
+	}
+	if shellAsk && !ruleDecided {
+		// No rule decided this shell call: the operator does, even when the judge
+		// would have allowed it. A judge deny still stands and blocks the call.
+		if action, override := shellAskOverride(judgeVerdict); override {
+			if !d.ok {
+				d.dec = intercept.Decision{}
+				d.tool, d.input = ev.ToolName, ev.Input
+			}
+			d.ok = true
+			d.dec.Action = action
+			d.dec.Message = shellApprovalMessage
+			if judgeVerdict != "" {
+				d.dec.Message += " LLM judge verdict: " + judgeVerdict + "."
+			}
 		}
 	}
 	dec := d.dec

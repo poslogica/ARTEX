@@ -256,6 +256,23 @@ func (i *Interceptor) SetToolProxyCheck(f func(string) bool) {
 	i.mu.Unlock()
 }
 
+// IsCommandTool reports whether name is a user-defined tool whose kind is
+// "command" or "script". Those run a shell command in the task's sandbox, so a call
+// to one needs the same operator approval as a Bash call: the agent hook sees only
+// ExecuteExtraTool plus the tool's own name, never "Bash".
+// A lookup error escalates (fail closed): an unknown tool the store cannot answer
+// for is treated as a command tool rather than allowed to run unreviewed.
+func (i *Interceptor) IsCommandTool(name string) bool {
+	if i.db == nil || name == "" {
+		return false
+	}
+	kind, err := i.db.CustomToolKind(name)
+	if err != nil {
+		return true
+	}
+	return kind == "command" || kind == "script"
+}
+
 // SetReviewer installs the LLM fallback judge callback. Passing nil disables it.
 func (i *Interceptor) SetReviewer(r Reviewer) {
 	i.mu.Lock()
@@ -509,6 +526,11 @@ type JudgeConfig struct {
 // missing/invalid keys. Read fresh on each fallback judgement — the LLM call that
 // follows dwarfs a few KV reads, and freshness avoids a cache-invalidation path.
 func (i *Interceptor) judgeConfig() JudgeConfig {
+	if i.db == nil {
+		// No store: the judge cannot be configured, so it is off. Reading a nil store
+		// here would panic (an interceptor built without a database, as in tests).
+		return JudgeConfig{}
+	}
 	c := JudgeConfig{
 		Enabled:           i.db.GetBool(settingJudgeEnabled, false),
 		Mode:              i.getSettingChoice(settingJudgeMode, JudgeModeClosed, JudgeModeClosed, JudgeModeFreeform),
