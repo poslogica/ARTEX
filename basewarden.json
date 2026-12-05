@@ -5,7 +5,10 @@
   "targets": {
     "compose": {
       "file": "docker-compose.yml",
-      "project": "artex"
+      "project": "artex",
+      "overrides": [
+        "docker-compose.hardened.yml"
+      ]
     }
   },
   "uses": {
@@ -30,7 +33,7 @@
   "images": [
     {
       "Dockerfile": "Dockerfile",
-      "Tag": "artex:local",
+      "Tag": "artex:basewarden",
       "Context": ".",
       "Services": {
         "compose": [
@@ -41,7 +44,7 @@
     },
     {
       "Dockerfile": "Dockerfile.runner",
-      "Tag": "artex-runner:local",
+      "Tag": "artex-runner:basewarden",
       "Context": ".",
       "Services": {
         "compose": [
@@ -52,7 +55,7 @@
     },
     {
       "Dockerfile": "Dockerfile.worker",
-      "Tag": "artex-worker:local",
+      "Tag": "artex-worker:basewarden",
       "Context": ".",
       "Services": {
         "compose": [
@@ -63,7 +66,7 @@
     },
     {
       "Dockerfile": "Dockerfile.egress-proxy",
-      "Tag": "artex-egress-proxy:local",
+      "Tag": "artex-egress-proxy:basewarden",
       "Context": ".",
       "Services": {
         "compose": [
@@ -74,7 +77,7 @@
     },
     {
       "Dockerfile": "Dockerfile.hardened",
-      "Tag": "artex:hardened",
+      "Tag": "artex:basewarden-hardened",
       "Context": ".",
       "Name": "artex-hardened"
     }

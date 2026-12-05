@@ -5,7 +5,7 @@
 # written by the per-task worker container with the same uid, so the ownership
 # contract holds without root and without a group hand-off.
 
-FROM artex:local
+FROM artex:basewarden
 
 # Copy the patched start.sh that reads the Docker secret as OPENAI_API_KEY.
 COPY start.sh /app/start.sh

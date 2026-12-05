@@ -30,7 +30,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.runner
-    image: artex-runner:local
+    image: artex-runner:basewarden
     networks:
       - runner-net
     volumes:
@@ -43,8 +43,8 @@ services:
     environment:
       DOCKER_SOCK: /var/run/docker.sock
       ARTEX_RUNNER_TOKEN: ${ARTEX_RUNNER_TOKEN:?Please set ARTEX_RUNNER_TOKEN in .env}
-      ARTEX_WORKER_IMAGE: ${ARTEX_WORKER_IMAGE:-artex-worker:local}
-      ARTEX_EGRESS_PROXY_IMAGE: ${ARTEX_EGRESS_PROXY_IMAGE:-artex-egress-proxy:local}
+      ARTEX_WORKER_IMAGE: ${ARTEX_WORKER_IMAGE:-artex-worker:basewarden}
+      ARTEX_EGRESS_PROXY_IMAGE: ${ARTEX_EGRESS_PROXY_IMAGE:-artex-egress-proxy:basewarden}
       ARTEX_WORKSPACE_ROOT: /app/data/tasks
       ARTEX_HOST_WORKSPACE_ROOT: ${ARTEX_HOST_WORKSPACE_ROOT:-./data/tasks}
       ARTEX_AUDIT_ROOT: /app/data/egress-audit
@@ -63,14 +63,14 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.worker
-    image: artex-worker:local
+    image: artex-worker:basewarden
     profiles: ["build-only"]
 
   artex-egress-proxy:
     build:
       context: .
       dockerfile: Dockerfile.egress-proxy
-    image: artex-egress-proxy:local
+    image: artex-egress-proxy:basewarden
     profiles: ["build-only"]
 
 networks:

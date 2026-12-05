@@ -69,3 +69,6 @@ posture-runs/
 
 # benchmark runner output (one dir per run)
 benchmark-results/
+
+# basewarden scan reports (generated, one file per run)
+security/reports/
