@@ -1,4 +1,5 @@
-.git
+# .git stays in the context: the image build derives the version from
+# `git describe` (build.sh), the same way a local build does.
 **/node_modules
 web/.next
 web/out

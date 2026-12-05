@@ -41,17 +41,20 @@ RUN --mount=type=cache,target=/src/web/.next/cache npm run build:static
 # stage runs on the build platform and cross-compiles to $TARGETARCH without QEMU.
 FROM --platform=$BUILDPLATFORM ${GOLANG_BASE} AS build
 WORKDIR /src
-# build.sh is a bash script. Upstream's bookworm Go image has bash; the
-# basewarden Alpine one does not (basewarden-golang). Install it only where
-# it is missing, so the same Dockerfile builds on either base. git is
-# optional (build.sh guards it): the version args come from the build.
-RUN if command -v apk >/dev/null 2>&1; then apk add --no-cache bash; fi
+# build.sh is a bash script and reads the version with `git describe`, so the
+# stage needs both. Upstream's bookworm Go image has them; the basewarden
+# Alpine one (basewarden-golang) has neither. Install only where they are
+# missing, so the same Dockerfile builds on either base.
+RUN if command -v apk >/dev/null 2>&1; then apk add --no-cache bash git; fi
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 # Reuse the frontend built above; build.sh skips its own frontend step.
 COPY --from=web /src/web/out ./server/webui/dist
-ARG ARTEX_VERSION=dev
+# Empty by default: build.sh then derives the version and revision from the
+# checkout copied above, so `docker compose build` and basewarden builds stamp
+# the same version as a local build (release CI still passes the tag).
+ARG ARTEX_VERSION=
 ARG ARTEX_REVISION=
 ARG TARGETOS
 ARG TARGETARCH
