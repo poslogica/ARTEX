@@ -21,6 +21,13 @@ RUN set -eux; \
     chown -R 10001:10001 /app/data /app/keys || true; \
     chmod 0700 /app/keys; \
     chmod 0755 /app/skills; \
+    # /app is 0711 in the base image (traverse, no read). LockDownKeyDir opens the
+    # key dir's parent through descriptor-based os.OpenRoot at startup, which needs
+    # read on /app: as uid 10001 that failed with "open /app: permission denied" and
+    # the key-permission control silently did nothing. Grant the panel's own group
+    # read+traverse on /app only; /app/keys stays 0700 and /app/data is a bind mount.
+    chgrp artex-exec /app; \
+    chmod 0750 /app; \
     # The executor home is the runtime user's HOME: ssh-based stdio tools refuse
     # to start without a usable home directory.
     install -d -m 0755 -o 10001 -g 10001 /app/data/exec-home; \
