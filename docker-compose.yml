@@ -9,7 +9,14 @@ x-logging: &default-logging
 
 services:
   postgres:
-    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    image: basewarden-postgres-16:local
+    build:
+      context: ../postgres/16/alpine3.24
+      dockerfile: Dockerfile.sonicsort
+      args:
+        OS_PATCH_WEEK: ${OS_PATCH_WEEK:-unset}
+        COMMIT_ID: ${POSTGRES_16_COMMIT_ID:-unknown}
+        ALPINE_BASE: basewarden-alpine:local
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-artex}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Please set POSTGRES_PASSWORD in .env}
@@ -36,9 +43,13 @@ services:
     # publish the tag this file would pull.
     build:
       context: .
+      dockerfile: Dockerfile
       args:
-        ARTEX_VERSION: ${ARTEX_VERSION:-dev}
-        ARTEX_REVISION: ${ARTEX_REVISION:-}
+        OS_PATCH_WEEK: ${OS_PATCH_WEEK:-unset}
+        DEBIAN_BASE: basewarden-debian:local
+        PYTHON_BASE: basewarden-python-3.12:local
+        GOLANG_BASE: basewarden-golang:local
+        NODE_BASE: basewarden-node-22:local
     extra_hosts:
       - "host.docker.internal:host-gateway"
     image: artex:local
@@ -113,6 +124,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.runner
+      args:
+        OS_PATCH_WEEK: ${OS_PATCH_WEEK:-unset}
+        DEBIAN_BASE: basewarden-debian:local
+        GOLANG_BASE: basewarden-golang:local
     image: artex-runner:local
     networks:
       - runner-net
@@ -147,6 +162,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.worker
+      args:
+        OS_PATCH_WEEK: ${OS_PATCH_WEEK:-unset}
+        DEBIAN_BASE: basewarden-debian:local
+        GOLANG_BASE: basewarden-golang:local
     image: artex-worker:local
     profiles: ["build-only"]
 
@@ -154,6 +173,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.egress-proxy
+      args:
+        OS_PATCH_WEEK: ${OS_PATCH_WEEK:-unset}
+        DEBIAN_BASE: basewarden-debian:local
+        GOLANG_BASE: basewarden-golang:local
     image: artex-egress-proxy:local
     profiles: ["build-only"]
 
