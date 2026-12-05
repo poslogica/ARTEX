@@ -48,7 +48,7 @@ services:
   artex:
     build:
       dockerfile: Dockerfile.hardened
-    image: artex:hardened
+    image: artex:basewarden-hardened
 
     # Same uid/gid as sandbox.WorkerUID: the panel creates the per-task run
     # directories and the worker container writes into them.

@@ -52,7 +52,7 @@ services:
         NODE_BASE: basewarden-node-22:local
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    image: artex:local
+    image: artex:basewarden
     # Agent processes run as an unprivileged executor (-exec-uid): no setuid program
     # or file capability may raise them back to root.
     security_opt:
@@ -128,7 +128,7 @@ services:
         OS_PATCH_WEEK: ${OS_PATCH_WEEK:-unset}
         DEBIAN_BASE: basewarden-debian:local
         GOLANG_BASE: basewarden-golang:local
-    image: artex-runner:local
+    image: artex-runner:basewarden
     networks:
       - runner-net
     volumes:
@@ -141,8 +141,8 @@ services:
     environment:
       DOCKER_SOCK: /var/run/docker.sock
       ARTEX_RUNNER_TOKEN: ${ARTEX_RUNNER_TOKEN:?Please set ARTEX_RUNNER_TOKEN in .env}
-      ARTEX_WORKER_IMAGE: ${ARTEX_WORKER_IMAGE:-artex-worker:local}
-      ARTEX_EGRESS_PROXY_IMAGE: ${ARTEX_EGRESS_PROXY_IMAGE:-artex-egress-proxy:local}
+      ARTEX_WORKER_IMAGE: ${ARTEX_WORKER_IMAGE:-artex-worker:basewarden}
+      ARTEX_EGRESS_PROXY_IMAGE: ${ARTEX_EGRESS_PROXY_IMAGE:-artex-egress-proxy:basewarden}
       ARTEX_WORKSPACE_ROOT: /app/data/tasks
       ARTEX_HOST_WORKSPACE_ROOT: ${ARTEX_HOST_WORKSPACE_ROOT:-./data/tasks}
       ARTEX_AUDIT_ROOT: /app/data/egress-audit
@@ -166,7 +166,7 @@ services:
         OS_PATCH_WEEK: ${OS_PATCH_WEEK:-unset}
         DEBIAN_BASE: basewarden-debian:local
         GOLANG_BASE: basewarden-golang:local
-    image: artex-worker:local
+    image: artex-worker:basewarden
     profiles: ["build-only"]
 
   artex-egress-proxy:
@@ -177,7 +177,7 @@ services:
         OS_PATCH_WEEK: ${OS_PATCH_WEEK:-unset}
         DEBIAN_BASE: basewarden-debian:local
         GOLANG_BASE: basewarden-golang:local
-    image: artex-egress-proxy:local
+    image: artex-egress-proxy:basewarden
     profiles: ["build-only"]
 
 networks:
