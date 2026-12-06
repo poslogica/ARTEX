@@ -1,0 +1,1038 @@
+[
+  {
+    "cve": "CVE-2022-27664",
+    "image": "artex:*",
+    "package": "golang.org/x/net",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2022-41721",
+    "image": "artex:*",
+    "package": "golang.org/x/net",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2022-41722",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2022-41723",
+    "image": "artex:*",
+    "package": "golang.org/x/net",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2022-41723",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2022-41724",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2022-41725",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2023-24534",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2023-24536",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2023-24537",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2023-24538",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2023-24539",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2023-24540",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2023-29400",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2023-29403",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2023-39325",
+    "image": "artex:*",
+    "package": "golang.org/x/net",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, ffuf (root/.bbot/tools/fingerprintx, usr/local/bin/ffuf), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2023-39325",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2023-45283",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2023-45287",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2023-45288",
+    "image": "artex:*",
+    "package": "golang.org/x/net",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, ffuf (root/.bbot/tools/fingerprintx, usr/local/bin/ffuf), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2023-45288",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2024-21538",
+    "image": "artex:*",
+    "package": "cross-spawn",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2024-24790",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2024-34156",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2024-45337",
+    "image": "artex:*",
+    "package": "golang.org/x/crypto",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2024-45338",
+    "image": "artex:*",
+    "package": "golang.org/x/net",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, ffuf (root/.bbot/tools/fingerprintx, usr/local/bin/ffuf), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2025-22869",
+    "image": "artex:*",
+    "package": "golang.org/x/crypto",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2025-47273",
+    "image": "artex:*",
+    "package": "setuptools",
+    "reason": "Vendored dependency of bbot's Python environment (Python), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2025-47913",
+    "image": "artex:*",
+    "package": "golang.org/x/crypto",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx (root/.bbot/tools/fingerprintx), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2025-61726",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2025-61729",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2025-64756",
+    "image": "artex:*",
+    "package": "glob",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2025-66418",
+    "image": "artex:*",
+    "package": "urllib3",
+    "reason": "Vendored dependency of bbot's Python environment (Python), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2025-66471",
+    "image": "artex:*",
+    "package": "urllib3",
+    "reason": "Vendored dependency of bbot's Python environment (Python), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2025-67030",
+    "image": "artex:*",
+    "package": "org.codehaus.plexus:plexus-utils",
+    "reason": "Vendored dependency of bbot's Java jars (Java), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2025-68121",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-100349",
+    "image": "artex:*",
+    "package": "github.com/getkin/kin-openapi",
+    "reason": "Vendored dependency of bbot's bundled nuclei, nuclei (root/.bbot/tools/nuclei, usr/local/bin/nuclei), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-100351",
+    "image": "artex:*",
+    "package": "github.com/getkin/kin-openapi",
+    "reason": "Vendored dependency of bbot's bundled nuclei, nuclei (root/.bbot/tools/nuclei, usr/local/bin/nuclei), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-100352",
+    "image": "artex:*",
+    "package": "github.com/getkin/kin-openapi",
+    "reason": "Vendored dependency of bbot's bundled nuclei, nuclei (root/.bbot/tools/nuclei, usr/local/bin/nuclei), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-100353",
+    "image": "artex:*",
+    "package": "github.com/getkin/kin-openapi",
+    "reason": "Vendored dependency of bbot's bundled nuclei, nuclei (root/.bbot/tools/nuclei, usr/local/bin/nuclei), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-100354",
+    "image": "artex:*",
+    "package": "github.com/getkin/kin-openapi",
+    "reason": "Vendored dependency of bbot's bundled nuclei, nuclei (root/.bbot/tools/nuclei, usr/local/bin/nuclei), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-102276",
+    "image": "artex:*",
+    "package": "brace-expansion",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-102278",
+    "image": "artex:*",
+    "package": "brace-expansion",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-102554",
+    "image": "artex:*",
+    "package": "com.google.guava:guava",
+    "reason": "Vendored dependency of bbot's Java jars (Java), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-102990",
+    "image": "artex:*",
+    "package": "basic-ftp",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-111943",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled nuclei, bbot's bundled trajan, ffuf, httpx, katana, nuclei, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/nuclei, root/.bbot/tools/trajan, usr/local/bin/ffuf, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/nuclei, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-114605",
+    "image": "artex:*",
+    "package": "dnspython",
+    "reason": "Vendored dependency of bbot's Python environment (Python), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-116587",
+    "image": "artex:*",
+    "package": "github.com/go-jose/go-jose/v4",
+    "reason": "Vendored dependency of bbot's bundled nuclei, nuclei (root/.bbot/tools/nuclei, usr/local/bin/nuclei), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-128089",
+    "image": "artex:*",
+    "package": "dnspython",
+    "reason": "Vendored dependency of bbot's Python environment (Python), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-13149",
+    "image": "artex:*",
+    "package": "brace-expansion",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-137198",
+    "image": "artex:*",
+    "package": "cross-spawn",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-137199",
+    "image": "artex:*",
+    "package": "cross-spawn",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-140230",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-140231",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-140234",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-140235",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-140236",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-140238",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-140239",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-140240",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-140241",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-140242",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-140244",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-140245",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-140246",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-140247",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-140248",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-140249",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-140250",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-140251",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-140252",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-14257",
+    "image": "artex:*",
+    "package": "brace-expansion",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-21441",
+    "image": "artex:*",
+    "package": "urllib3",
+    "reason": "Vendored dependency of bbot's Python environment (Python), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-23745",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-23950",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-24842",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-25679",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan, httpx, katana, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-25681",
+    "image": "artex:*",
+    "package": "golang.org/x/net",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan, ffuf (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan, usr/local/bin/ffuf), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-26960",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-26996",
+    "image": "artex:*",
+    "package": "minimatch",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-27136",
+    "image": "artex:*",
+    "package": "golang.org/x/net",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan, ffuf (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan, usr/local/bin/ffuf), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-27137",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of httpx, katana, subfinder (usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-27145",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan, httpx, katana, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-27903",
+    "image": "artex:*",
+    "package": "minimatch",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-27904",
+    "image": "artex:*",
+    "package": "minimatch",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-29786",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-31802",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-32280",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan, httpx, katana, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-32281",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan, httpx, katana, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-32283",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan, httpx, katana, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-33186",
+    "image": "artex:*",
+    "package": "google.golang.org/grpc",
+    "reason": "Vendored dependency of bbot's bundled trajan (root/.bbot/tools/trajan), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-33671",
+    "image": "artex:*",
+    "package": "picomatch",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-33810",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of httpx, katana, subfinder (usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-33811",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan, httpx, katana, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-33814",
+    "image": "artex:*",
+    "package": "golang.org/x/net",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan, ffuf (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan, usr/local/bin/ffuf), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-33814",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan, httpx, katana, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-33815",
+    "image": "artex:*",
+    "package": "github.com/jackc/pgx/v5",
+    "reason": "Vendored dependency of bbot's bundled gowitness, katana (root/.bbot/tools/gowitness, usr/local/bin/katana), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-33816",
+    "image": "artex:*",
+    "package": "github.com/jackc/pgx/v5",
+    "reason": "Vendored dependency of bbot's bundled gowitness, katana (root/.bbot/tools/gowitness, usr/local/bin/katana), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-33818",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled nuclei, bbot's bundled trajan, httpx, katana, nuclei, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/nuclei, root/.bbot/tools/trajan, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/nuclei, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-39820",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan, httpx, katana, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-39821",
+    "image": "artex:*",
+    "package": "golang.org/x/net",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled nuclei, bbot's bundled trajan, ffuf, nuclei (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/nuclei, root/.bbot/tools/trajan, usr/local/bin/ffuf, usr/local/bin/nuclei), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-39821",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled nuclei, bbot's bundled trajan, httpx, katana, nuclei, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/nuclei, root/.bbot/tools/trajan, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/nuclei, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-39822",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan, httpx, katana, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-39828",
+    "image": "artex:*",
+    "package": "golang.org/x/crypto",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-39829",
+    "image": "artex:*",
+    "package": "golang.org/x/crypto",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-39830",
+    "image": "artex:*",
+    "package": "golang.org/x/crypto",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-39831",
+    "image": "artex:*",
+    "package": "golang.org/x/crypto",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-39832",
+    "image": "artex:*",
+    "package": "golang.org/x/crypto",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-39835",
+    "image": "artex:*",
+    "package": "golang.org/x/crypto",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-39836",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan, httpx, katana, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-41066",
+    "image": "artex:*",
+    "package": "lxml",
+    "reason": "Vendored dependency of bbot's Python environment (Python), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-42499",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan, httpx, katana, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-42504",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan, httpx, katana, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-42508",
+    "image": "artex:*",
+    "package": "golang.org/x/crypto",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-44431",
+    "image": "artex:*",
+    "package": "urllib3",
+    "reason": "Vendored dependency of bbot's Python environment (Python), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-46595",
+    "image": "artex:*",
+    "package": "golang.org/x/crypto",
+    "reason": "Vendored dependency of bbot's bundled gowitness, bbot's bundled trajan (root/.bbot/tools/gowitness, root/.bbot/tools/trajan), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-46597",
+    "image": "artex:*",
+    "package": "golang.org/x/crypto",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-46600",
+    "image": "artex:*",
+    "package": "golang.org/x/net",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled trajan, ffuf (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/trajan, usr/local/bin/ffuf), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-46600",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled nuclei, httpx, katana, nuclei, subfinder (root/.bbot/tools/nuclei, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/nuclei, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-48815",
+    "image": "artex:*",
+    "package": "sigstore",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-56851",
+    "image": "artex:*",
+    "package": "golang.org/x/text",
+    "reason": "Vendored dependency of bbot's bundled gowitness, bbot's bundled nuclei, bbot's bundled trajan, nuclei (root/.bbot/tools/gowitness, root/.bbot/tools/nuclei, root/.bbot/tools/trajan, usr/local/bin/nuclei), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-56852",
+    "image": "artex:*",
+    "package": "golang.org/x/text",
+    "reason": "Vendored dependency of bbot's bundled gowitness, bbot's bundled trajan (root/.bbot/tools/gowitness, root/.bbot/tools/trajan), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-56853",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled nuclei, bbot's bundled trajan, httpx, katana, nuclei, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/nuclei, root/.bbot/tools/trajan, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/nuclei, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-56854",
+    "image": "artex:*",
+    "package": "golang.org/x/crypto",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled nuclei, bbot's bundled trajan, nuclei (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/nuclei, root/.bbot/tools/trajan, usr/local/bin/nuclei), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-56858",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled nuclei, bbot's bundled trajan, httpx, katana, nuclei, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/nuclei, root/.bbot/tools/trajan, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/nuclei, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-56859",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled nuclei, bbot's bundled trajan, httpx, katana, nuclei, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/nuclei, root/.bbot/tools/trajan, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/nuclei, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-56860",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled nuclei, bbot's bundled trajan, httpx, katana, nuclei, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/nuclei, root/.bbot/tools/trajan, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/nuclei, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-56862",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled nuclei, bbot's bundled trajan, httpx, katana, nuclei, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/nuclei, root/.bbot/tools/trajan, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/nuclei, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-56864",
+    "image": "artex:*",
+    "package": "golang.org/x/mod",
+    "reason": "Vendored dependency of bbot's bundled gowitness, bbot's bundled nuclei, nuclei (root/.bbot/tools/gowitness, root/.bbot/tools/nuclei, usr/local/bin/nuclei), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-56865",
+    "image": "artex:*",
+    "package": "golang.org/x/mod",
+    "reason": "Vendored dependency of bbot's bundled gowitness, bbot's bundled nuclei, nuclei (root/.bbot/tools/gowitness, root/.bbot/tools/nuclei, usr/local/bin/nuclei), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-59873",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-59874",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-63209",
+    "image": "artex:*",
+    "package": "github.com/klauspost/compress",
+    "reason": "Vendored dependency of httpx, katana, subfinder (usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-69152",
+    "image": "artex:*",
+    "package": "brace-expansion",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-69192",
+    "image": "artex:*",
+    "package": "ip-address",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-71556",
+    "image": "artex:*",
+    "package": "github.com/go-git/go-git/v5",
+    "reason": "Vendored dependency of bbot's bundled nuclei, nuclei (root/.bbot/tools/nuclei, usr/local/bin/nuclei), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-73566",
+    "image": "artex:*",
+    "package": "tar",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-78661",
+    "image": "artex:*",
+    "package": "golang.org/x/net",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled nuclei, bbot's bundled trajan, ffuf, httpx, katana, nuclei, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/nuclei, root/.bbot/tools/trajan, usr/local/bin/ffuf, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/nuclei, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-78667",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled nuclei, bbot's bundled trajan, ffuf, httpx, katana, nuclei, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/nuclei, root/.bbot/tools/trajan, usr/local/bin/ffuf, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/nuclei, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-78669",
+    "image": "artex:*",
+    "package": "golang.org/x/net",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled nuclei, bbot's bundled trajan, ffuf, httpx, katana, nuclei, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/nuclei, root/.bbot/tools/trajan, usr/local/bin/ffuf, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/nuclei, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-78669",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled nuclei, bbot's bundled trajan, ffuf, httpx, katana, nuclei, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/nuclei, root/.bbot/tools/trajan, usr/local/bin/ffuf, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/nuclei, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-84304",
+    "image": "artex:*",
+    "package": "google.golang.org/grpc",
+    "reason": "Vendored dependency of bbot's bundled nuclei, bbot's bundled trajan, nuclei (root/.bbot/tools/nuclei, root/.bbot/tools/trajan, usr/local/bin/nuclei), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-84445",
+    "image": "artex:*",
+    "package": "google.golang.org/grpc",
+    "reason": "Vendored dependency of bbot's bundled nuclei, bbot's bundled trajan, nuclei (root/.bbot/tools/nuclei, root/.bbot/tools/trajan, usr/local/bin/nuclei), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-9496",
+    "image": "artex:*",
+    "package": "pacote",
+    "reason": "Vendored dependency of bbot's Node.js dependencies (Node.js), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-97031",
+    "image": "artex:*",
+    "package": "stdlib",
+    "reason": "Vendored dependency of bbot's bundled fingerprintx, bbot's bundled gowitness, bbot's bundled nuclei, bbot's bundled trajan, ffuf, httpx, katana, nuclei, subfinder (root/.bbot/tools/fingerprintx, root/.bbot/tools/gowitness, root/.bbot/tools/nuclei, root/.bbot/tools/trajan, usr/local/bin/ffuf, usr/local/bin/httpx, usr/local/bin/katana, usr/local/bin/nuclei, usr/local/bin/subfinder), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-97687",
+    "image": "artex:*",
+    "package": "urllib3",
+    "reason": "Vendored dependency of bbot's Python environment (Python), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-97689",
+    "image": "artex:*",
+    "package": "urllib3",
+    "reason": "Vendored dependency of bbot's Python environment (Python), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "GHSA-hrxh-6v49-42gf",
+    "image": "artex:*",
+    "package": "google.golang.org/grpc",
+    "reason": "Vendored dependency of bbot's bundled trajan (root/.bbot/tools/trajan), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
+    "expires": "2027-03-06"
+  }
+]
