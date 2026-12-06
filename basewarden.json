@@ -23,7 +23,8 @@
         ]
       }
     },
-    "ghidra": {}
+    "ghidra": {},
+    "ghidra-rest": {}
   },
   "baseArgs": {
     "DEBIAN_BASE": "basewarden-debian:basewarden",
