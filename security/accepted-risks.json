@@ -1034,5 +1034,47 @@
     "package": "google.golang.org/grpc",
     "reason": "Vendored dependency of bbot's bundled trajan (root/.bbot/tools/trajan), a third-party offensive tool installed by the ARTEX image, not ARTEX code: the CVE is in the tool's own compiled or bundled dependencies and is fixed only by that tool's next release, not by anything this repository pins. ARTEX's own binary and its Debian base are clean. Accepted for 90 days pending a tool-pin upgrade; re-review then.",
     "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-75595",
+    "image": "basewarden-ghidra:*",
+    "package": "io.netty:netty-handler",
+    "reason": "Bundled dependency of Ghidra built from source (its Gradle dependencies: io.netty, com.google.guava) or of the PyGhidra venv (setuptools). The fix is a dependency bump in the fork's build, not anything this repository pins. The image is not running yet: ARTEX's ghidra overlay still uses the biniamfd REST image because the source image's entrypoint is upstream's (MODE=headless/...) and does not serve that API. Accepted for 90 days; re-review with the ghidra dependency bump.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-102554",
+    "image": "basewarden-ghidra:*",
+    "package": "com.google.guava:guava",
+    "reason": "Bundled dependency of Ghidra built from source (its Gradle dependencies: io.netty, com.google.guava) or of the PyGhidra venv (setuptools). The fix is a dependency bump in the fork's build, not anything this repository pins. The image is not running yet: ARTEX's ghidra overlay still uses the biniamfd REST image because the source image's entrypoint is upstream's (MODE=headless/...) and does not serve that API. Accepted for 90 days; re-review with the ghidra dependency bump.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-44249",
+    "image": "basewarden-ghidra:*",
+    "package": "io.netty:netty-handler",
+    "reason": "Bundled dependency of Ghidra built from source (its Gradle dependencies: io.netty, com.google.guava) or of the PyGhidra venv (setuptools). The fix is a dependency bump in the fork's build, not anything this repository pins. The image is not running yet: ARTEX's ghidra overlay still uses the biniamfd REST image because the source image's entrypoint is upstream's (MODE=headless/...) and does not serve that API. Accepted for 90 days; re-review with the ghidra dependency bump.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-45416",
+    "image": "basewarden-ghidra:*",
+    "package": "io.netty:netty-handler",
+    "reason": "Bundled dependency of Ghidra built from source (its Gradle dependencies: io.netty, com.google.guava) or of the PyGhidra venv (setuptools). The fix is a dependency bump in the fork's build, not anything this repository pins. The image is not running yet: ARTEX's ghidra overlay still uses the biniamfd REST image because the source image's entrypoint is upstream's (MODE=headless/...) and does not serve that API. Accepted for 90 days; re-review with the ghidra dependency bump.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-50010",
+    "image": "basewarden-ghidra:*",
+    "package": "io.netty:netty-handler",
+    "reason": "Bundled dependency of Ghidra built from source (its Gradle dependencies: io.netty, com.google.guava) or of the PyGhidra venv (setuptools). The fix is a dependency bump in the fork's build, not anything this repository pins. The image is not running yet: ARTEX's ghidra overlay still uses the biniamfd REST image because the source image's entrypoint is upstream's (MODE=headless/...) and does not serve that API. Accepted for 90 days; re-review with the ghidra dependency bump.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2025-47273",
+    "image": "basewarden-ghidra:*",
+    "package": "setuptools",
+    "reason": "Bundled dependency of Ghidra built from source (its Gradle dependencies: io.netty, com.google.guava) or of the PyGhidra venv (setuptools). The fix is a dependency bump in the fork's build, not anything this repository pins. The image is not running yet: ARTEX's ghidra overlay still uses the biniamfd REST image because the source image's entrypoint is upstream's (MODE=headless/...) and does not serve that API. Accepted for 90 days; re-review with the ghidra dependency bump.",
+    "expires": "2027-03-06"
   }
 ]

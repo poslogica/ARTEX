@@ -22,7 +22,8 @@
           "postgres"
         ]
       }
-    }
+    },
+    "ghidra": {}
   },
   "baseArgs": {
     "DEBIAN_BASE": "basewarden-debian:basewarden",
