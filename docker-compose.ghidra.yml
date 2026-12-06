@@ -36,7 +36,7 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=512m
       - /var/tmp:rw,noexec,nosuid,size=128m
-      - /home/ghidra:rw,nosuid,size=128m,uid=10001,gid=10001,mode=0700
+      - /home/ghidra:rw,nosuid,size=128m,uid=1001,gid=1001,mode=0700
     cap_drop:
       - ALL
     security_opt:
