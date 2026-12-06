@@ -18,10 +18,10 @@ services:
         condition: service_healthy
 
   ghidra:
-    # Pinned to the immutable digest: the tag alone can be moved by its publisher.
-    # The image is linux/amd64 only; on an arm64 host Docker Desktop runs it under
-    # emulation, which is slow but works.
-    image: biniamfd/ghidra-headless-rest:1.2.1@sha256:971591a3a8448d8ed969079b452306e806f36079c3ddd298f4a618d6e2f1442d
+    # Built locally by basewarden (basewarden build ghidra-rest) along with the
+    # rest of the project's images: the Ghidra source image plus the /v1 REST
+    # sidecar, so nothing is pulled from a registry at run time.
+    image: basewarden-ghidra-rest:basewarden
     # No host port and attached ONLY to the internal network: the sidecar has no
     # authentication of its own and no outbound internet egress.
     networks:
