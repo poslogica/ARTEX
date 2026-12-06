@@ -35,7 +35,7 @@ Sidecar-side knobs (`MAX_CONCURRENT_ANALYSES`, `MAX_UPLOAD_SIZE`, `ANALYSIS_TIME
 is listed in `basewarden.json`'s `targets.compose.overrides` and the `ghidra` service maps to the
 `ghidra-rest` catalogue image, so `basewarden drift`, `check` and `rollout` keep the sidecar included.
 
-The image is published for `linux/amd64` only. On an arm64 host Docker Desktop runs it under emulation: it works, but analysis is several times slower. ARTEX itself is unaffected either way.
+The image is built for the host's architecture -- Ghidra's native decompiler binaries are compiled for the platform the build runs on -- so on Apple silicon it runs natively. ARTEX itself is unaffected either way.
 
 ## Tools
 
