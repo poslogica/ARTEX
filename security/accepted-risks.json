@@ -1076,5 +1076,19 @@
     "package": "setuptools",
     "reason": "Bundled dependency of Ghidra built from source (its Gradle dependencies: io.netty, com.google.guava) or of the PyGhidra venv (setuptools). The fix is a dependency bump in the fork's build, not anything this repository pins. The image is not running yet: ARTEX's ghidra overlay still uses the biniamfd REST image because the source image's entrypoint is upstream's (MODE=headless/...) and does not serve that API. Accepted for 90 days; re-review with the ghidra dependency bump.",
     "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-137197",
+    "image": "artex:basewarden*",
+    "package": "cross-spawn",
+    "reason": "npm's own bundled dependency inside the image (npm 10.9.9 ships cross-spawn 7.0.6), not used by ARTEX or its tools directly. npm@12 drops cross-spawn, but upgrading npm inside the image is a build-tool change; tracked with the next Node/npm bump. Accepted for 90 days.",
+    "expires": "2027-03-07"
+  },
+  {
+    "cve": "CVE-2026-140229",
+    "image": "artex:basewarden*",
+    "package": "tar",
+    "reason": "npm's own bundled dependency (npm 10.9.9 and npm@12.2.3 both ship tar 7.5.22; the fix is tar 8.0.0, which no current npm bundles). Not used by ARTEX or its tools directly; a real fix needs a Node/npm release that ships tar 8. Accepted for 90 days.",
+    "expires": "2027-03-07"
   }
 ]
