@@ -9,14 +9,14 @@ x-logging: &default-logging
 
 services:
   postgres:
-    image: basewarden-postgres-16:local
+    image: basewarden-postgres-16:basewarden
     build:
       context: ../postgres/16/alpine3.24
       dockerfile: Dockerfile.sonicsort
       args:
         OS_PATCH_WEEK: ${OS_PATCH_WEEK:-unset}
         COMMIT_ID: ${POSTGRES_16_COMMIT_ID:-unknown}
-        ALPINE_BASE: basewarden-alpine:local
+        ALPINE_BASE: basewarden-alpine:basewarden
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-artex}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Please set POSTGRES_PASSWORD in .env}
@@ -46,10 +46,10 @@ services:
       dockerfile: Dockerfile
       args:
         OS_PATCH_WEEK: ${OS_PATCH_WEEK:-unset}
-        DEBIAN_BASE: basewarden-debian:local
-        PYTHON_BASE: basewarden-python-3.12:local
-        GOLANG_BASE: basewarden-golang:local
-        NODE_BASE: basewarden-node-22:local
+        DEBIAN_BASE: basewarden-debian:basewarden
+        PYTHON_BASE: basewarden-python-3.12:basewarden
+        GOLANG_BASE: basewarden-golang:basewarden
+        NODE_BASE: basewarden-node-22:basewarden
     extra_hosts:
       - "host.docker.internal:host-gateway"
     image: artex:basewarden
@@ -126,8 +126,8 @@ services:
       dockerfile: Dockerfile.runner
       args:
         OS_PATCH_WEEK: ${OS_PATCH_WEEK:-unset}
-        DEBIAN_BASE: basewarden-debian:local
-        GOLANG_BASE: basewarden-golang:local
+        DEBIAN_BASE: basewarden-debian:basewarden
+        GOLANG_BASE: basewarden-golang:basewarden
     image: artex-runner:basewarden
     networks:
       - runner-net
@@ -164,8 +164,8 @@ services:
       dockerfile: Dockerfile.worker
       args:
         OS_PATCH_WEEK: ${OS_PATCH_WEEK:-unset}
-        DEBIAN_BASE: basewarden-debian:local
-        GOLANG_BASE: basewarden-golang:local
+        DEBIAN_BASE: basewarden-debian:basewarden
+        GOLANG_BASE: basewarden-golang:basewarden
     image: artex-worker:basewarden
     profiles: ["build-only"]
 
@@ -175,8 +175,8 @@ services:
       dockerfile: Dockerfile.egress-proxy
       args:
         OS_PATCH_WEEK: ${OS_PATCH_WEEK:-unset}
-        DEBIAN_BASE: basewarden-debian:local
-        GOLANG_BASE: basewarden-golang:local
+        DEBIAN_BASE: basewarden-debian:basewarden
+        GOLANG_BASE: basewarden-golang:basewarden
     image: artex-egress-proxy:basewarden
     profiles: ["build-only"]
 
