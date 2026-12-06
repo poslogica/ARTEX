@@ -25,10 +25,10 @@
     }
   },
   "baseArgs": {
-    "DEBIAN_BASE": "basewarden-debian:local",
-    "PYTHON_BASE": "basewarden-python-3.12:local",
-    "GOLANG_BASE": "basewarden-golang:local",
-    "NODE_BASE": "basewarden-node-22:local"
+    "DEBIAN_BASE": "basewarden-debian:basewarden",
+    "PYTHON_BASE": "basewarden-python-3.12:basewarden",
+    "GOLANG_BASE": "basewarden-golang:basewarden",
+    "NODE_BASE": "basewarden-node-22:basewarden"
   },
   "images": [
     {
