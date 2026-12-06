@@ -6,7 +6,7 @@ This is an optional service. Without it ARTEX runs exactly as before: the `ghidr
 
 ## Enabling it
 
-The bundled overlay starts the pinned `biniamfd/ghidra-headless-rest` image and points ARTEX at it:
+The bundled overlay starts `basewarden-ghidra-rest:basewarden` -- built locally by basewarden from the Ghidra source image plus the sidecar's `/v1` REST layer -- and points ARTEX at it:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.ghidra.yml up -d
@@ -31,9 +31,11 @@ The overlay defaults `ARTEX_GHIDRA_URL` to the bundled service; a value already 
 | `ARTEX_GHIDRA_URL` | Base URL of the sidecar. Empty disables the integration. |
 | `ARTEX_GHIDRA_API_KEY` | Sent as `Authorization: Bearer …` when non-empty. |
 
-Sidecar-side knobs (`MAX_CONCURRENT_ANALYSES`, `MAX_UPLOAD_SIZE`, `ANALYSIS_TIMEOUT`, `RETENTION_SECONDS`, `SECURITY_SCORER_ENABLED`, …) are set in `docker-compose.ghidra.yml`. The overlay analyzes one binary at a time and accepts uploads up to 512 MiB.
+Sidecar-side knobs (`MAX_CONCURRENT_ANALYSES`, `MAX_UPLOAD_SIZE`, `ANALYSIS_TIMEOUT`, `RETENTION_SECONDS`, `SECURITY_SCORER_ENABLED`, …) are set in `docker-compose.ghidra.yml`. The overlay analyzes one binary at a time and accepts uploads up to 512 MiB. `docker-compose.ghidra.yml`
+is listed in `basewarden.json`'s `targets.compose.overrides` and the `ghidra` service maps to the
+`ghidra-rest` catalogue image, so `basewarden drift`, `check` and `rollout` keep the sidecar included.
 
-The image is published for `linux/amd64` only. On an arm64 host Docker Desktop runs it under emulation: it works, but analysis is several times slower. ARTEX itself is unaffected either way.
+The image is built for the host's architecture -- Ghidra's native decompiler binaries are compiled for the platform the build runs on -- so on Apple silicon it runs natively. ARTEX itself is unaffected either way.
 
 ## Tools
 

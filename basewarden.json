@@ -7,7 +7,8 @@
       "file": "docker-compose.yml",
       "project": "artex",
       "overrides": [
-        "docker-compose.hardened.yml"
+        "docker-compose.hardened.yml",
+        "docker-compose.ghidra.yml"
       ]
     }
   },
@@ -24,7 +25,13 @@
       }
     },
     "ghidra": {},
-    "ghidra-rest": {}
+    "ghidra-rest": {
+      "Services": {
+        "compose": [
+          "ghidra"
+        ]
+      }
+    }
   },
   "baseArgs": {
     "DEBIAN_BASE": "basewarden-debian:basewarden",
