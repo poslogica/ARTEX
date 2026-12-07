@@ -582,8 +582,11 @@ docker compose -f docker-compose.yml -f docker-compose.rea.yml up -d artex
 
 REA publishes no host port; ARTEX joins the shared `rea-mcp` network, and `ARTEX_REA_URL` seeds
 the MCP server on the panel. REA mounts ARTEX's data directory read-only at `/app/data`, so files
-the agent saves in its run directory are visible to it. Without the overlay the skill stays
-unlinked. See [`docs/rea.md`](docs/rea.md) for the trust boundary, path model and troubleshooting.
+the agent saves in its run directory are visible to it. The REA runtime includes Ghidra 12.3 and
+JDK 25 (`GHIDRA_INSTALL_DIR=/ghidra`), so native targets bind the Ghidra provider and its
+`search_strings`/`list_strings`/`binary_overview`/decompile tools work; ARTEX's own `ghidra_*`
+sidecar remains a separate service. Without the overlay the skill stays unlinked. See
+[`docs/rea.md`](docs/rea.md) for the trust boundary, path model and troubleshooting.
 
 ### Option 3: prebuilt binaries (Releases)
 
