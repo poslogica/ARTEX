@@ -25,9 +25,12 @@ Use the `nuclei` MCP server (`mcp__nuclei__*`) for template-based scanning.
   and the evidence path.
 - `nuclei_environment` — scope, Nuclei version, scanners and template count.
 - `nuclei_templates_status` — mounted template tree and YAML count.
-- `nuclei_update_templates` — explains the offline refresh; it never downloads.
+- `nuclei_update_templates` — asks the authenticated host updater to refresh the local templates image/volume; it never downloads within the MCP. If the updater is not configured, it explains the host command.
 
-## Templates refresh (operator, offline)
+## Templates refresh (offline)
+
+Call `nuclei_update_templates`. It posts to the host updater
+(`nuclei/scripts/templates-updater.py`), which runs the same script:
 
 ```sh
 (cd ../nuclei && scripts/update-templates.sh)
@@ -35,7 +38,8 @@ Use the `nuclei` MCP server (`mcp__nuclei__*`) for template-based scanning.
 
 That script fetches upstream into `poslogica/nuclei-templates`'s basewarden
 branch, builds `nuclei-templates:basewarden` through basewarden, and recreates
-the one-shot volume loader. It never calls `nuclei -update-templates`.
+the one-shot volume loader. It never calls `nuclei -update-templates`. If the
+host updater is not running, run the script directly.
 
 The one-shot `nuclei-templates` service copies the pinned image into the shared
 `nuclei-templates-data` volume. `nuclei` and `nuclei-mcp` mount that volume
