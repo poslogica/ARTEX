@@ -29,7 +29,61 @@ var (
 	fpBarePathRe   = regexp.MustCompile(`(?:^|[\s(\["'])(/[a-zA-Z0-9._~/%{}:-]+(?:\?[a-zA-Z0-9._~=&%-]+)?)`)
 	fpParamRe      = regexp.MustCompile(`(?i)\b(?:param(?:eter)?|field|query\s+param(?:eter)?)\s*(?:=|:|\s+)\s*["'\x60]?([a-zA-Z_][a-zA-Z0-9_.-]{0,63})["'\x60]?`)
 	fpNonAlnumRe   = regexp.MustCompile(`[^a-z0-9]+`)
+	fpScanRunRe    = regexp.MustCompile(`(?i)\brun[_-]?id\b["']?\s*[:=]?\s*["']?([a-z0-9][a-z0-9._:-]{5,})`)
+	fpScanTmplRe   = regexp.MustCompile(`(?mi)^\s*\[(?:critical|high|medium|low|info|unknown)\s*\]\s*([a-z0-9][a-z0-9._-]+)\s+`)
 )
+
+// FindingScanKey groups findings from the same scanner run against the same
+// target with the same template set. It is intentionally separate from
+// FindingFingerprint: a Nuclei run can emit one finding per template, but all
+// hits from the same run/target/template set are one reportable finding group.
+func FindingScanKey(in db.RecordFindingInput) string {
+	corpus := strings.Join([]string{in.Name, in.Summary, in.Evidence}, "\n")
+	run := fpScanRunRe.FindStringSubmatch(corpus)
+	if len(run) < 2 {
+		return ""
+	}
+	target := canonicalFindingAssetKey(in.AssetIDs, corpus)
+	endpoint := canonicalFindingEndpointKey(corpus)
+	if target == "" && endpoint == "" {
+		return ""
+	}
+	tmpl := map[string]struct{}{}
+	for _, m := range fpScanTmplRe.FindAllStringSubmatch(corpus, -1) {
+		tmpl[strings.ToLower(m[1])] = struct{}{}
+	}
+	if len(tmpl) == 0 {
+		return ""
+	}
+	templates := make([]string, 0, len(tmpl))
+	for t := range tmpl {
+		templates = append(templates, t)
+	}
+	sort.Strings(templates)
+	return "scan:" + strings.ToLower(run[1]) + "|" + target + "|" + endpoint + "|" + strings.Join(templates, ",")
+}
+
+// findingActivityReason refuses records that describe execution/verification
+// activity rather than a vulnerability. The finding skill says the same; this
+// is the server-side backstop.
+func findingActivityReason(name, vulnClass, summary, severity string) string {
+	sev := strings.ToLower(strings.TrimSpace(severity))
+	if sev != "info" && sev != "informational" {
+		return ""
+	}
+	hay := strings.ToLower(name + " " + vulnClass + " " + summary)
+	for _, phrase := range []string{
+		"task completion", "task completed", "scan execution", "scan completed",
+		"scan completion", "execution verification", "verification via trace",
+		"trace verification", "trace evidence", "run verification",
+		"scan verification", "evidence retrieval", "tool execution",
+	} {
+		if strings.Contains(hay, phrase) {
+			return "This is an activity/verification record, not a security finding. It was not registered. Use record_fact for an observation and leave scan/task status in the activity trace; report_finding is only for a confirmed vulnerability."
+		}
+	}
+	return ""
+}
 
 // FindingFingerprint returns a deterministic SHA-256 fingerprint for a finding
 // from three required axes (#473):
@@ -228,7 +282,8 @@ func (t *ToolSet) fingerprintDuplicate(in db.RecordFindingInput) (findingFingerp
 		return findingFingerprintMatch{}, false
 	}
 	candFP := FindingFingerprint(in)
-	if candFP == "" {
+	candScan := FindingScanKey(in)
+	if candFP == "" && candScan == "" {
 		return findingFingerprintMatch{}, false
 	}
 	nodes, err := t.ts.ListByKindWithSources(db.KindFinding, 500)
@@ -297,13 +352,23 @@ func (t *ToolSet) fingerprintDuplicate(in db.RecordFindingInput) (findingFingerp
 		if isDismissedFindingStatus(payload.Status) {
 			continue
 		}
-		existingFP := FindingFingerprint(db.RecordFindingInput{
+		existingIn := db.RecordFindingInput{
 			VulnClass: payload.VulnClass,
 			Name:      payload.Name,
 			Summary:   payload.Summary,
 			Evidence:  payload.Evidence.PoC,
 			AssetIDs:  m.AssetIDs,
-		})
+		}
+		if candScan != "" && candScan == FindingScanKey(existingIn) {
+			slog.Info("[dedup] scan group matched existing finding",
+				"finding_id", n.FindingID, "node_id", n.ID, "scan_key", candScan)
+			return findingFingerprintMatch{
+				FindingID:   n.FindingID,
+				NodeID:      n.ID,
+				Fingerprint: candScan,
+			}, true
+		}
+		existingFP := FindingFingerprint(existingIn)
 		if existingFP != "" && existingFP == candFP {
 			slog.Info("[dedup] deterministic fingerprint matched existing finding",
 				"finding_id", n.FindingID, "node_id", n.ID, "fingerprint", candFP)
