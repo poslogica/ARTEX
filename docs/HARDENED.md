@@ -112,6 +112,12 @@ the overlay, the image and the shared `rea-mcp` network are present. The
 overlay only joins ARTEX to that network; it does not start REA. See
 [rea.md](rea.md).
 
+The same applies to the optional Ghidra server: build it with
+`basewarden -C ../ai-reverse-engineering build`, start it from
+`sidecar/docker-compose.yml` on the internal `ghidra-mcp` network, and append
+`-f docker-compose.ghidra.yml` (the update script adds it when the image and
+network exist). See [ghidra.md](ghidra.md).
+
 Do not run upstream's `./update.sh` in this checkout: it builds `artex:local` and
 runs `docker compose up -d artex` against the base file only, which replaces the
 hardened panel with the stock root container. Use `scripts/hardened-update.sh`

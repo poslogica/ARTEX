@@ -357,6 +357,23 @@ ON CONFLICT (name) DO NOTHING`, reaURL); err != nil {
 			return fmt.Errorf("seed rea mcp: %w", err)
 		}
 	}
+	// Seed the Ghidra analysis MCP when the deployment names a sidecar. The
+	// skills/ghidra skill is skill-gated on a server named "ghidra"; the MCP
+	// endpoint is served by the same sidecar as /v1, so derive it from
+	// ARTEX_GHIDRA_URL unless ARTEX_GHIDRA_MCP_URL overrides it. Insert only if
+	// absent, so a URL the operator edited in Settings wins.
+	if ghidraURL := strings.TrimSpace(os.Getenv("ARTEX_GHIDRA_URL")); ghidraURL != "" {
+		mcpURL := strings.TrimSpace(os.Getenv("ARTEX_GHIDRA_MCP_URL"))
+		if mcpURL == "" {
+			mcpURL = strings.TrimRight(ghidraURL, "/") + "/mcp"
+		}
+		if _, err := d.Exec(`
+INSERT INTO mcp_servers(name, transport, url, env, enabled, timeout_seconds)
+VALUES ('ghidra', 'http', $1, '{}', true, 600)
+ON CONFLICT (name) DO NOTHING`, mcpURL); err != nil {
+			return fmt.Errorf("seed ghidra mcp: %w", err)
+		}
+	}
 	// NOTE: the placeholder ScopeSentry data-source MCP (empty URL + empty X-API-Key,
 	// disabled) is seeded directly in schema.sql §F so a raw `psql < schema.sql` init
 	// also gets it. schema.sql is Exec'd on every startup, so it stays idempotent.

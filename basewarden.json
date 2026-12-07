@@ -24,14 +24,6 @@
           "postgres"
         ]
       }
-    },
-    "ghidra": {},
-    "ghidra-rest": {
-      "Services": {
-        "compose": [
-          "ghidra"
-        ]
-      }
     }
   },
   "baseArgs": {
@@ -94,6 +86,11 @@
     {
       "Name": "rea",
       "Tag": "rea:basewarden",
+      "External": true
+    },
+    {
+      "Name": "ghidra-rest",
+      "Tag": "basewarden-ghidra-rest:basewarden",
       "External": true
     }
   ],

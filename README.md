@@ -546,20 +546,25 @@ Legacy SSE servers usually establish the event stream with `GET /sse` and receiv
 
 ### Optional: Ghidra static binary analysis
 
-An optional sidecar adds Ghidra's `analyzeHeadless` behind the built-in `ghidra_*` tools and the
-`ghidra` skill: upload a binary from the run directory, poll the analysis, then decompile functions,
-list strings and rank the attack surface. Binaries are analyzed, never executed.
+An optional sidecar adds Ghidra's `analyzeHeadless` behind the built-in `ghidra_*` tools, and
+serves the same analysis as MCP (`mcp__ghidra__*`) for the `ghidra` skill: analyze a binary, poll
+the job, then decompile functions, read strings and imports, and rank the attack surface. Binaries
+are analyzed, never executed. The sidecar is its own container and compose project, built by
+basewarden from the catalogue's `ghidra` + `ghidra-rest` entries:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.ghidra.yml up -d
+basewarden -C ../ai-reverse-engineering build
+docker network create --internal ghidra-mcp
+(cd ../ai-reverse-engineering && ARTEX_DATA_DIR="$PWD/../artex/data" docker compose -f sidecar/docker-compose.yml -p ghidra up -d)
+docker compose -f docker-compose.yml -f docker-compose.ghidra.yml up -d artex artex-runner
 ```
 
-The opt-in overlay starts the digest-pinned `ghidra-headless-rest` image on an isolated
-`internal: true` Compose network (no host port, no outbound egress, `read_only`, `cap_drop: ALL`,
-`no-new-privileges`, `pids_limit`/`mem_limit`/`cpus`) and attaches `artex` to both `default` and
-`ghidra-internal` (`ARTEX_GHIDRA_URL=http://ghidra:9090`). Without the overlay nothing changes and
-the tools report that the service is not configured. See [`docs/ghidra.md`](docs/ghidra.md) for the
-trust boundary, tool list, resource use and troubleshooting.
+The overlay joins ARTEX to the internal `ghidra-mcp` network (no host port, no egress), sets
+`ARTEX_GHIDRA_URL=http://ghidra:9090`, and gives the runner `ARTEX_GHIDRA_NET=ghidra-mcp` so each
+worker reaches the `/v1` API. The panel seeds the `ghidra` MCP server and discovers its tools.
+Without the overlay nothing changes and the tools report that the service is not configured. See
+[`docs/ghidra.md`](docs/ghidra.md) for the trust boundary, tool list, resource use and
+troubleshooting.
 
 ### Optional: REA reverse engineering
 
