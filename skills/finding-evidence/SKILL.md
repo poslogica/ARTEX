@@ -28,6 +28,17 @@ vulnerability until proven.
   speculative, unreproduced, or `third_party_intel`. `force_register` only to bypass advisory
   **triage**, never the proof rules. Triage `false_positive|duplicate|ignored` blocks goal proof.
 
+## Activity is not a finding
+
+- Task completion, scan execution status, trace/verification records, evidence
+  retrieval, tool success and run summaries are **activity**, not findings.
+  Never call `report_finding` for them; use `record_fact` for an observation or
+  leave them in the activity trace.
+- Multiple template hits from one scan run against one target/template set are
+  one finding group. Before `report_finding`, dedupe by **run_id + target +
+  template set**; check `list_findings` / `list_task_findings` and extend the
+  existing finding rather than registering the same scan group again.
+
 ## Bind exact traffic evidence
 
 - Find captures with `traffic_search`, read `traffic_get`, fetch blobs with `traffic_blob`, read
