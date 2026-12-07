@@ -616,6 +616,7 @@ func (s *Server) seedOrchestrationTools() {
 	s.seedCompanyScopeRebind()
 	s.seedWorkerReadToolsUnbind()  // list_facts/list_companies/list_worker_traces unbound from worker's defaults (one-time)
 	s.seedGhidraRoles()            // ghidra tools/skill for the analysis roles (one-time)
+	s.seedSkillVisibilityPolicy()  // skill visibility per role (one-time)
 	s.seedWorkerReadbackRebind()   // repairs an old migration's wrong removal: re-binds search_all_worker_traces/get_worker_trace/node_detail back onto worker (one-time)
 	s.seedTaskCredentialBindings() // save/list_task_credential onto worker + pentest (one-time, #3)
 	s.healListTaskCredentialsSchema()
@@ -1040,6 +1041,50 @@ func (s *Server) seedPlannerDefaultBindings() {
 	if err := s.m.pg.AddAgentToToolBinding("planner", []string{"report_finding"}); err != nil {
 		log.Printf("[planner] report_finding default binding failed: %v", err)
 		return
+	}
+	_ = s.m.pg.SetSetting(flag, "true")
+}
+
+// seedSkillVisibilityPolicy sets the default skill visibility per role ONCE
+// (flag-guarded): execution skills for the agents that execute, the evidence
+// skill for the report/retest roles, nothing for the planning roles. It runs
+// once so a user's later choice is not fought on every start.
+func (s *Server) seedSkillVisibilityPolicy() {
+	const flag = "skill_visibility_policy_v1"
+	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
+		return
+	}
+	// Execution skills every acting agent gets.
+	acting := []string{
+		"api-recon", "api-security", "bbot-recon", "codeaudit", "finding-evidence",
+		"ghidra", "playwright-cli", "rea", "scopesentry", "third-party-code-review",
+	}
+	// The aggressive ones stay on the executor and pentest roles.
+	full := append(append([]string{}, acting...), "edr-bypass-re", "patch-diff")
+	policy := map[string][]string{
+		"mainagent": acting,
+		"auto":      acting,
+		"worker":    full,
+		"pentest":   full,
+		"retester":  {"finding-evidence", "api-security", "api-recon", "patch-diff"},
+		"reporter":  {"finding-evidence"},
+		"goals":     nil,
+		"planner":   nil,
+	}
+	agents, err := s.m.pg.ListAgents()
+	if err != nil {
+		log.Printf("[skills] seed visibility: list agents: %v", err)
+		return
+	}
+	for _, a := range agents {
+		names, ok := policy[a.Key]
+		if !ok {
+			continue
+		}
+		if err := s.m.pg.SetAgentSkillVisibility(a.ID, names); err != nil {
+			log.Printf("[skills] seed visibility for %s: %v", a.Key, err)
+			return
+		}
 	}
 	_ = s.m.pg.SetSetting(flag, "true")
 }
