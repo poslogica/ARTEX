@@ -71,6 +71,11 @@ func buildBackend() (sandbox.Backend, error) {
 			TaskNetPrefix:     envOr(sandbox.EnvTaskNetPrefix, sandbox.DefaultTaskNetPrefix),
 			EgressNet:         envOr(sandbox.EnvEgressNet, sandbox.DefaultEgressNet),
 			TaskDNS:           parseDNSList(os.Getenv("ARTEX_TASK_DNS")),
+			// Optional Ghidra sidecar: the worker's ghidra_* tools need its URL,
+			// and reach it over the network it runs on (internal-only).
+			GhidraURL:    strings.TrimSpace(os.Getenv("ARTEX_GHIDRA_URL")),
+			GhidraAPIKey: strings.TrimSpace(os.Getenv("ARTEX_GHIDRA_API_KEY")),
+			GhidraNet:    strings.TrimSpace(os.Getenv("ARTEX_GHIDRA_NET")),
 		}), nil
 	case sandbox.BackendKubernetes:
 		cfg, err := sandbox.KubeConfigFromEnv()

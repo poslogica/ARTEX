@@ -34,6 +34,14 @@ type DockerConfig struct {
 	HostAuditRoot     string // host path used in Docker bind mounts for AuditRoot
 	TaskNetPrefix     string // default artex-task-
 	EgressNet         string // default egress-net
+	// GhidraURL and GhidraAPIKey are handed to the worker so its built-in
+	// ghidra_* tools can reach the analysis sidecar; empty disables them.
+	// GhidraNet, when set, is an existing Docker network the sidecar is on:
+	// each task worker joins it (the sidecar is internal-only and the worker
+	// otherwise reaches only the task network and the egress proxy).
+	GhidraURL    string
+	GhidraAPIKey string
+	GhidraNet    string
 	// TaskDNS overrides the DNS servers of the egress proxy. The worker does
 	// not resolve names, so it keeps no DNS configuration. Empty keeps
 	// Docker's default (the embedded resolver at 127.0.0.11). On Docker
@@ -764,12 +772,7 @@ func (b *DockerBackend) ensureTask(ctx context.Context, taskID string, scopeDoma
 		b.removeContainer(ctx, workerName)
 		proxyURL := fmt.Sprintf("http://%s:%d", proxyName, DefaultProxyPort)
 		socksURL := fmt.Sprintf("socks5h://%s:%d", proxyName, DefaultSocksPort)
-		workerSpec := map[string]any{
-			"Image":      b.cfg.WorkerImage,
-			"Cmd":        []string{"/usr/local/bin/artex-exec-wrap", "--init"},
-			"User":       fmt.Sprintf("%d:%d", WorkerUID, WorkerGID),
-			"WorkingDir": "/workspace",
-			"Env": []string{
+		workerEnv := []string{
 				"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 				"HOME=/home/exec",
 				"LANG=C.UTF-8",
@@ -785,7 +788,19 @@ func (b *DockerBackend) ensureTask(ctx context.Context, taskID string, scopeDoma
 				"https_proxy=" + proxyURL,
 				"all_proxy=" + socksURL,
 				"no_proxy=localhost,127.0.0.1",
-			},
+			}
+		if b.cfg.GhidraURL != "" {
+			workerEnv = append(workerEnv, "ARTEX_GHIDRA_URL="+b.cfg.GhidraURL)
+			if b.cfg.GhidraAPIKey != "" {
+				workerEnv = append(workerEnv, "ARTEX_GHIDRA_API_KEY="+b.cfg.GhidraAPIKey)
+			}
+		}
+		workerSpec := map[string]any{
+			"Image":      b.cfg.WorkerImage,
+			"Cmd":        []string{"/usr/local/bin/artex-exec-wrap", "--init"},
+			"User":       fmt.Sprintf("%d:%d", WorkerUID, WorkerGID),
+			"WorkingDir": "/workspace",
+			"Env":        workerEnv,
 			"Labels": map[string]string{
 				LabelTask:      taskID,
 				LabelComponent: ComponentWorker,
@@ -819,6 +834,11 @@ func (b *DockerBackend) ensureTask(ctx context.Context, taskID string, scopeDoma
 		if err := b.startContainer(ctx, wid); err != nil {
 			b.removeContainer(ctx, wid)
 			return nil, err
+		}
+		if b.cfg.GhidraNet != "" {
+			if err := b.connectNetwork(ctx, b.cfg.GhidraNet, wid); err != nil {
+				log.Printf("[runner] task %s: connect worker to %s: %v", taskID, b.cfg.GhidraNet, err)
+			}
 		}
 		tc.workerID = wid
 	}
