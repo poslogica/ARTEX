@@ -92,6 +92,17 @@
       "Name": "ghidra-rest",
       "Tag": "basewarden-ghidra-rest:basewarden",
       "External": true
+    },
+    {
+      "Name": "artex-egress-guard",
+      "Dockerfile": "egress-guard/Dockerfile",
+      "Tag": "artex-egress-guard:basewarden",
+      "Context": "egress-guard",
+      "Services": {
+        "compose": [
+          "egress-guard"
+        ]
+      }
     }
   ],
   "scan": {

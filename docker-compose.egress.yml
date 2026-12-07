@@ -19,9 +19,9 @@ services:
         condition: service_started
 
   egress-guard:
-    build:
-      context: ./egress-guard
-    image: artex-egress-guard:local
+    # Built locally by basewarden (artex-egress-guard:basewarden); compose
+    # must not build it, or the image loses its basewarden provenance.
+    image: artex-egress-guard:basewarden
     network_mode: host
     cap_add:
       - NET_ADMIN
