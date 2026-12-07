@@ -18,18 +18,18 @@ Use the `nuclei` MCP server (`mcp__nuclei__*`) for template-based scanning.
 
 ## Tools
 
-- `nuclei_scan` — `target` (one or several, or `@/scans/list.txt`), optional
+- `mcp__nuclei__nuclei_scan` — `target` (one or several, or `@/scans/list.txt`), optional
   `tags`, `severity`, `templates`, `workflows`, `exclude_tags`, `rate_limit`
   (default 50), `timeout_seconds` (default 600). Findings go to
   `nuclei/scans/<run_id>.jsonl`; the reply gives counts, a deduplicated sample
   and the evidence path.
-- `nuclei_environment` — scope, Nuclei version, scanners and template count.
-- `nuclei_templates_status` — mounted template tree and YAML count.
-- `nuclei_update_templates` — asks the authenticated host updater to refresh the local templates image/volume; it never downloads within the MCP. If the updater is not configured, it explains the host command.
+- `mcp__nuclei__nuclei_environment` — scope, Nuclei version, scanners and template count.
+- `mcp__nuclei__nuclei_templates_status` — mounted template tree and YAML count.
+- `mcp__nuclei__nuclei_update_templates` — asks the authenticated host updater to refresh the local templates image/volume; it never downloads within the MCP. If the updater is not configured, it explains the host command.
 
 ## Templates refresh (offline)
 
-Call `nuclei_update_templates`. It posts to the authenticated host updater
+Call `mcp__nuclei__nuclei_update_templates`. It posts to the authenticated host updater
 (`nuclei/updater`, installed as `~/.local/bin/nuclei-updater` by launchd), which
 runs the same script:
 
