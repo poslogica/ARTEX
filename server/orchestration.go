@@ -615,6 +615,7 @@ func (s *Server) seedOrchestrationTools() {
 	s.seedPlannerListAssetsBinding()
 	s.seedCompanyScopeRebind()
 	s.seedWorkerReadToolsUnbind()  // list_facts/list_companies/list_worker_traces unbound from worker's defaults (one-time)
+	s.seedGhidraRoles()            // ghidra tools/skill for the analysis roles (one-time)
 	s.seedWorkerReadbackRebind()   // repairs an old migration's wrong removal: re-binds search_all_worker_traces/get_worker_trace/node_detail back onto worker (one-time)
 	s.seedTaskCredentialBindings() // save/list_task_credential onto worker + pentest (one-time, #3)
 	s.healListTaskCredentialsSchema()
@@ -1039,6 +1040,42 @@ func (s *Server) seedPlannerDefaultBindings() {
 	if err := s.m.pg.AddAgentToToolBinding("planner", []string{"report_finding"}); err != nil {
 		log.Printf("[planner] report_finding default binding failed: %v", err)
 		return
+	}
+	_ = s.m.pg.SetSetting(flag, "true")
+}
+
+// seedGhidraRoles makes the Ghidra toolset available to the roles that do
+// binary analysis, ONCE on existing DBs (flag-guarded). A fresh DB seeds the
+// tools to worker only (WorkerTools) and the skill to every agent; this
+// backfills Auto/Main/Pentest and hides the skill from the planning/report
+// roles, so a re-seeded deployment matches the intended split. Every step is
+// idempotent (membership-guarded binding, upserting visibility).
+func (s *Server) seedGhidraRoles() {
+	const flag = "ghidra_roles_v1"
+	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
+		return
+	}
+	tools := []string{
+		"ghidra_status", "ghidra_analyze", "ghidra_job", "ghidra_functions",
+		"ghidra_decompile", "ghidra_strings", "ghidra_attack_surface",
+	}
+	for _, key := range []string{"auto", "mainagent", "pentest"} {
+		if err := s.m.pg.AddAgentToToolBinding(key, tools); err != nil {
+			log.Printf("[ghidra] bind tools to %s: %v", key, err)
+			return
+		}
+	}
+	visible := map[string]bool{"mainagent": true, "worker": true, "auto": true, "pentest": true}
+	agents, err := s.m.pg.ListAgents()
+	if err != nil {
+		log.Printf("[ghidra] seed roles: list agents: %v", err)
+		return
+	}
+	for _, a := range agents {
+		if err := s.m.pg.ToggleSkillVisibility(a.ID, "ghidra", visible[a.Key]); err != nil {
+			log.Printf("[ghidra] seed roles: visibility %s: %v", a.Key, err)
+			return
+		}
 	}
 	_ = s.m.pg.SetSetting(flag, "true")
 }
