@@ -8,6 +8,12 @@ mcps: rea
 
 The rea MCP server runs in its own container on the shared `rea-mcp` network, or on the host machine. Its tools are named `mcp__rea__<tool>`. After this skill loads, their names appear as deferred tools: fetch each tool's schema with SearchExtraTools (for example `select:mcp__rea__open_binary`, or keywords like `rea strings`), then invoke it with ExecuteExtraTool. Use the tool that directly answers the question; do not enumerate the whole catalog.
 
+## Provider availability
+
+This deployment's REA container ships the built-in readers, not Ghidra, IDA, Hopper or Kuna. `open_binary` still succeeds (headers, format, architecture), and the provider-free `inspect_*` tools work: `inspect_elf_dependencies`, `inspect_elf_notes`, `inspect_binary_hardening`, `inspect_binary_layout`, `inspect_macho`, `inspect_signature`, `inspect_artifact`, `inspect_apk_signature`, and the other format parsers.
+
+Provider-backed tools — `search_strings`, `list_strings`, `search_procedures`, `binary_overview`, the `procedure_*`/decompile family and the native graph tools — return `provider_unavailable` here. Use ARTEX's `ghidra_*` tools for decompilation and function-level analysis, and `mcp__rea__binary_session` (detail `summary`) to see which tools are available and why. Do not retry a provider-backed tool after `provider_unavailable`.
+
 ## 1. File paths
 
 rea opens files read-only and never modifies or executes them. Only files under the bind-mounted data directory are visible to it.
@@ -21,7 +27,7 @@ Rules:
 ## 2. Session lifecycle
 
 1. `open_binary` with `path` (host path). For native binaries (ELF, PE, Mach-O) set `provider_id: "ghidra"`; if the error lists candidate provider ids, retry with one of them. Packages and bundles (APK, IPA, HAP, zip, JAR, wasm, JavaScript) need no provider.
-2. Run analysis tools (`search_strings`, `list_strings`, `search_procedures`, `inspect_native_*`, `project_managed_application_graph`, family-specific graph tools, ...). Results are Evidence objects: they carry an evidence id, a normalized result, and a limitations section. Record anything task-relevant as facts in the knowledge graph and cite the evidence id in findings.
+2. Run the provider-free inspection tools for the target's format (`inspect_elf_dependencies`, `inspect_elf_notes`, `inspect_binary_hardening`, `inspect_macho`, `inspect_artifact`, ...). If you need strings, functions or decompilation, use ARTEX's `ghidra_*` tools: this REA container has no provider, so `search_strings`/`list_strings`/`binary_overview` answer `provider_unavailable`. Results are Evidence objects: they carry an evidence id, a normalized result, and a limitations section. Record anything task-relevant as facts and cite the evidence id in findings.
 3. `close_binary` when done. One open target per session; close before opening another. Never leave a binary open at the end of a run.
 
 ## 3. What to use it for (authorized targets only)

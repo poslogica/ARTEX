@@ -67,12 +67,16 @@ directory (`/workspace`, the host task directory) is
 `/workspace/<path>` to `/app/data/tasks/$ARTEX_EXEC_TASK/<path>`, where
 `ARTEX_EXEC_TASK` is the task id the worker's shell already has.
 
-REA does not ship Ghidra, IDA or Hopper. Its built-in readers cover the formats
-above; a `provider_id` that needs one of those tools is unavailable in this
-image. Ghidra-backed analysis of native binaries remains ARTEX's own `ghidra_*`
-sidecar ([ghidra.md](ghidra.md)). Frida is not shipped either, so dynamic
-instrumentation tools report their capability as unavailable; static analysis
-is unaffected.
+REA does not ship Ghidra, IDA, Hopper or Kuna. `open_binary` and the built-in
+`inspect_*` parsers work (ELF dependencies and notes, hardening, Mach-O, layout,
+signatures, packages, firmware, ...), but provider-backed tools —
+`search_strings`, `list_strings`, `search_procedures`, `binary_overview`, the
+`procedure_*`/decompile family — answer `provider_unavailable`. Ghidra-backed
+analysis of native binaries remains ARTEX's own `ghidra_*` sidecar
+([ghidra.md](ghidra.md)). Frida is not shipped either, so dynamic
+instrumentation tools report their capability as unavailable; static
+inspection is unaffected. `mcp__rea__binary_session` reports each tool's
+availability.
 
 ## Verifying it
 
