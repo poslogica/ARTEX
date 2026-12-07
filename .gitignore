@@ -78,3 +78,6 @@ benchmark-results/
 
 # basewarden scan reports (generated, one file per run)
 security/reports/
+
+# Local-only egress deployment lists (never commit)
+egress-guard/lists/*.local.txt

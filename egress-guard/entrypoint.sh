@@ -44,7 +44,8 @@ read_list() { [ -f "$1" ] || return 0; sed -e 's/#.*//' -e 's/[[:space:]]//g' "$
 # monitor (with a loud warning) only when scope lists are empty.
 MODE="${EGRESS_MODE:-}"
 if [ -z "$MODE" ]; then
-  if [ -n "$(read_list "$LISTS/scope-domains.txt")" ] || [ -n "$(read_list "$LISTS/scope-cidrs.txt")" ]; then
+  if [ -n "$(read_list "$LISTS/scope-domains.txt")" ] || [ -n "$(read_list "$LISTS/scope-cidrs.txt")" ] \
+     || [ -n "$(read_list "$LISTS/scope-cidrs.local.txt")" ]; then
     MODE="enforce"
     log "EGRESS_MODE unset and scope lists are populated: defaulting to EGRESS_MODE=enforce"
   else
@@ -127,7 +128,7 @@ apply_rules() {
   ipset create artex_scope hash:net -exist
   ipset flush artex_scope
   local n=0
-  while read -r cidr; do ipset add artex_scope "$cidr" -exist && n=$((n+1)); done < <(read_list "$LISTS/scope-cidrs.txt")
+  while read -r cidr; do ipset add artex_scope "$cidr" -exist && n=$((n+1)); done < <(read_list "$LISTS/scope-cidrs.txt"; read_list "$LISTS/scope-cidrs.local.txt")
   log "scope CIDRs loaded: $n"
 
   [ "$MODE" = off ] && { log "mode off: no firewall rules"; return; }
