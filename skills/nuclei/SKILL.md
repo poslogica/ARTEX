@@ -29,8 +29,9 @@ Use the `nuclei` MCP server (`mcp__nuclei__*`) for template-based scanning.
 
 ## Templates refresh (offline)
 
-Call `nuclei_update_templates`. It posts to the host updater
-(`nuclei/scripts/templates-updater.py`), which runs the same script:
+Call `nuclei_update_templates`. It posts to the authenticated host updater
+(`nuclei/updater`, installed as `~/.local/bin/nuclei-updater` by launchd), which
+runs the same script:
 
 ```sh
 (cd ../nuclei && scripts/update-templates.sh)
