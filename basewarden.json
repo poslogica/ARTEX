@@ -8,6 +8,7 @@
       "project": "artex",
       "overrides": [
         "docker-compose.hardened.yml",
+        "docker-compose.egress.yml",
         "docker-compose.ghidra.yml",
         "docker-compose.rea.yml"
       ]
@@ -24,13 +25,15 @@
           "postgres"
         ]
       }
-    }
+    },
+    "alpine": {}
   },
   "baseArgs": {
     "DEBIAN_BASE": "basewarden-debian:basewarden",
     "PYTHON_BASE": "basewarden-python-3.12:basewarden",
     "GOLANG_BASE": "basewarden-golang:basewarden",
-    "NODE_BASE": "basewarden-node-22:basewarden"
+    "NODE_BASE": "basewarden-node-22:basewarden",
+    "ALPINE_BASE": "basewarden-alpine:basewarden"
   },
   "images": [
     {
