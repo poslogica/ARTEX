@@ -5,6 +5,8 @@
 api.deepseek.com
 api.anthropic.com
 api.openai.com
+# docker-compose.hardened.yml sets ARTEX_LLM_BASE_URL to this endpoint.
+inference-api.nousresearch.com
 
 # --- Passive recon sources seen in past runs ---
 crt.sh
