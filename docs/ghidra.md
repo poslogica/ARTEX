@@ -31,7 +31,7 @@ The overlay defaults `ARTEX_GHIDRA_URL` to the bundled service; a value already 
 | `ARTEX_GHIDRA_URL` | Base URL of the sidecar. Empty disables the integration. |
 | `ARTEX_GHIDRA_API_KEY` | Sent as `Authorization: Bearer …` when non-empty. |
 
-Sidecar-side knobs (`MAX_CONCURRENT_ANALYSES`, `MAX_UPLOAD_SIZE`, `ANALYSIS_TIMEOUT`, `RETENTION_SECONDS`, `SECURITY_SCORER_ENABLED`, …) are set in `docker-compose.ghidra.yml`. The overlay analyzes one binary at a time and accepts uploads up to 512 MiB. `docker-compose.ghidra.yml`
+Sidecar-side knobs (`MAX_CONCURRENT_ANALYSES`, `MAX_UPLOAD_SIZE`, `ANALYSIS_TIMEOUT`, `RETENTION_SECONDS`, `SECURITY_SCORER_ENABLED`, …) are set in `docker-compose.ghidra.yml`. The agent tools run in the per-task worker the runner creates, so the overlay also gives `artex-runner` `ARTEX_GHIDRA_URL` and `ARTEX_GHIDRA_NET` (the Docker network the sidecar runs on); the runner passes the URL into each worker's environment and attaches the worker to that network. The ghidra client ignores the worker's egress proxy (`Proxy: nil`), so the sidecar is reached directly and the task's egress scope is unchanged. The overlay analyzes one binary at a time and accepts uploads up to 512 MiB. `docker-compose.ghidra.yml`
 is listed in `basewarden.json`'s `targets.compose.overrides` and the `ghidra` service maps to the
 `ghidra-rest` catalogue image, so `basewarden drift`, `check` and `rollout` keep the sidecar included.
 

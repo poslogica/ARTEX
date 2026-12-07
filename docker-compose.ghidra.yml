@@ -4,6 +4,14 @@
 # Without this overlay the main compose file is unchanged and the ghidra_* tools
 # report that the service is not configured.
 services:
+  # The agent tools run in the per-task worker the runner creates, so the
+  # runner needs the sidecar URL and the network to attach each worker to.
+  artex-runner:
+    environment:
+      ARTEX_GHIDRA_URL: ${ARTEX_GHIDRA_URL:-http://ghidra:9090}
+      ARTEX_GHIDRA_API_KEY: ${ARTEX_GHIDRA_API_KEY:-}
+      ARTEX_GHIDRA_NET: ${ARTEX_GHIDRA_NET:-artex_ghidra-internal}
+
   artex:
     environment:
       # Empty in .env falls back to the bundled sidecar. Point it at an external
