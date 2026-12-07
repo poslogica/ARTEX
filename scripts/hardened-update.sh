@@ -24,6 +24,18 @@ COMPOSE=(docker compose
 if [ -f docker-compose.egress.yml ]; then
   COMPOSE+=(-f docker-compose.egress.yml)
 fi
+# REA is opt-in and runs from its own compose project on the shared
+# rea-mcp network. Include the overlay (which only joins that network and sets
+# ARTEX_REA_URL) when the image and the network exist; otherwise `up -d` would
+# fail on the missing network or leave the panel pointed at nothing.
+if [ -f docker-compose.rea.yml ]; then
+  if docker image inspect rea:basewarden >/dev/null 2>&1 \
+    && docker network inspect rea-mcp >/dev/null 2>&1; then
+    COMPOSE+=(-f docker-compose.rea.yml)
+  else
+    info "REA overlay skipped: build rea:basewarden (basewarden -C ../rea build) and create the rea-mcp network to enable it"
+  fi
+fi
 
 PULL=0
 for arg in "$@"; do

@@ -8,7 +8,8 @@
       "project": "artex",
       "overrides": [
         "docker-compose.hardened.yml",
-        "docker-compose.ghidra.yml"
+        "docker-compose.ghidra.yml",
+        "docker-compose.rea.yml"
       ]
     }
   },
@@ -89,6 +90,11 @@
       "Tag": "artex:basewarden-hardened",
       "Context": ".",
       "Name": "artex-hardened"
+    },
+    {
+      "Name": "rea",
+      "Tag": "rea:basewarden",
+      "External": true
     }
   ],
   "scan": {

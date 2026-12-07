@@ -105,6 +105,13 @@ first: that layer is where the `artex-exec` (10001) identity is defined.
     docker compose -f docker-compose.yml -f docker-compose.hardened.yml \
       -f docker-compose.secrets.yml up -d
 
+With the optional REA server built (`basewarden -C ../rea build`) and running
+from its own compose project, append `-f docker-compose.rea.yml` to every
+run/recreate command, or use `scripts/hardened-update.sh`, which adds it when
+the overlay, the image and the shared `rea-mcp` network are present. The
+overlay only joins ARTEX to that network; it does not start REA. See
+[rea.md](rea.md).
+
 Do not run upstream's `./update.sh` in this checkout: it builds `artex:local` and
 runs `docker compose up -d artex` against the base file only, which replaces the
 hardened panel with the stock root container. Use `scripts/hardened-update.sh`

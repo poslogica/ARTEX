@@ -1,0 +1,23 @@
+# Optional REA MCP wiring. REA runs in its own compose project, on the
+# shared external network `rea-mcp`; this overlay only joins that network and
+# names the MCP URL on the panel. The image is built by the rea project, not
+# by this one:
+#
+#   docker network create rea-mcp                         # once
+#   (cd ../rea && basewarden build && docker compose -p rea up -d)
+#   docker compose -f docker-compose.yml -f docker-compose.rea.yml up -d artex
+#
+# Without the overlay the panel has no ARTEX_REA_URL, no "rea" MCP is seeded,
+# and the rea skill stays unlinked, exactly as before.
+services:
+  artex:
+    environment:
+      # The panel is the MCP client: it connects to REA and relays tool calls.
+      ARTEX_REA_URL: ${ARTEX_REA_URL:-http://rea:8765/mcp}
+    networks:
+      - default
+      - rea-mcp
+
+networks:
+  rea-mcp:
+    external: true

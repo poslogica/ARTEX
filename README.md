@@ -561,6 +561,25 @@ The opt-in overlay starts the digest-pinned `ghidra-headless-rest` image on an i
 the tools report that the service is not configured. See [`docs/ghidra.md`](docs/ghidra.md) for the
 trust boundary, tool list, resource use and troubleshooting.
 
+### Optional: REA reverse engineering
+
+REA runs as its own container and compose project, and ARTEX uses it as an MCP server. The `rea`
+skill links its `mcp__rea__*` tools for static inspection of binaries and application packages
+(ELF, PE, Mach-O, APK, IPA, HAP, archives, JavaScript bundles). The image is built from
+`poslogica/rea` by basewarden:
+
+```bash
+basewarden -C ../rea build
+docker network create rea-mcp
+(cd ../rea && REA_DATA_DIR="$PWD/../artex/data" docker compose -p rea up -d)
+docker compose -f docker-compose.yml -f docker-compose.rea.yml up -d artex
+```
+
+REA publishes no host port; ARTEX joins the shared `rea-mcp` network, and `ARTEX_REA_URL` seeds
+the MCP server on the panel. REA mounts ARTEX's data directory read-only at `/app/data`, so files
+the agent saves in its run directory are visible to it. Without the overlay the skill stays
+unlinked. See [`docs/rea.md`](docs/rea.md) for the trust boundary, path model and troubleshooting.
+
 ### Option 3: prebuilt binaries (Releases)
 
 Download the zip for your platform from [Releases](https://github.com/BaaRai/ARTEX/releases). It

@@ -343,6 +343,20 @@ ON CONFLICT (name) DO NOTHING`,
 	if err := d.migrateStockBrowserMCP(); err != nil {
 		return fmt.Errorf("migrate browser mcp: %w", err)
 	}
+	// Seed the REA reverse-engineering MCP when the deployment opts in. The
+	// skills/rea skill is skill-gated on a server named "rea"; without a row
+	// here the skill loads with no MCP to unlock. ARTEX_REA_URL (set by
+	// docker-compose.rea.yml) keeps a deployment without the sidecar free of a
+	// server that would always fail to connect. Insert only if absent, so a
+	// URL the operator edited in Settings wins.
+	if reaURL := strings.TrimSpace(os.Getenv("ARTEX_REA_URL")); reaURL != "" {
+		if _, err := d.Exec(`
+INSERT INTO mcp_servers(name, transport, url, env, enabled, timeout_seconds)
+VALUES ('rea', 'http', $1, '{}', true, 600)
+ON CONFLICT (name) DO NOTHING`, reaURL); err != nil {
+			return fmt.Errorf("seed rea mcp: %w", err)
+		}
+	}
 	// NOTE: the placeholder ScopeSentry data-source MCP (empty URL + empty X-API-Key,
 	// disabled) is seeded directly in schema.sql §F so a raw `psql < schema.sql` init
 	// also gets it. schema.sql is Exec'd on every startup, so it stays idempotent.
