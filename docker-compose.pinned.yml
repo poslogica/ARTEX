@@ -11,6 +11,6 @@ services:
   artex-worker:
     image: artex-worker:basewarden-v0.7.1-535-ga54dfb5e-bw.2026-W50.a54dfb5e1369
   egress-guard:
-    image: artex-egress-guard:basewarden-v0.7.1-544-g6a90ce35-bw.2026-W50.6a90ce351739
+    image: artex-egress-guard:basewarden-v0.7.1-550-gb5f98143-bw.2026-W50.b5f981436f13
   postgres:
     image: basewarden-postgres-16:basewarden-16.15-bw.2026-W50.03c14368360f
