@@ -67,16 +67,19 @@ directory (`/workspace`, the host task directory) is
 `/workspace/<path>` to `/app/data/tasks/$ARTEX_EXEC_TASK/<path>`, where
 `ARTEX_EXEC_TASK` is the task id the worker's shell already has.
 
-REA does not ship Ghidra, IDA, Hopper or Kuna. `open_binary` and the built-in
-`inspect_*` parsers work (ELF dependencies and notes, hardening, Mach-O, layout,
-signatures, packages, firmware, ...), but provider-backed tools —
-`search_strings`, `list_strings`, `search_procedures`, `binary_overview`, the
-`procedure_*`/decompile family — answer `provider_unavailable`. Ghidra-backed
-analysis of native binaries remains ARTEX's own `ghidra_*` sidecar
-([ghidra.md](ghidra.md)). Frida is not shipped either, so dynamic
-instrumentation tools report their capability as unavailable; static
-inspection is unaffected. `mcp__rea__binary_session` reports each tool's
-availability.
+The REA runtime includes **Ghidra 12.3** at `/ghidra` with JDK 25
+(`GHIDRA_INSTALL_DIR=/ghidra`, `JAVA_HOME=/opt/java/openjdk`), so native
+targets bind the Ghidra provider: `search_strings`, `list_strings`,
+`search_procedures`, `binary_overview`, the `procedure_*`/decompile family
+and the native graph tools work. Set `provider_id: "ghidra"` on
+`open_binary` for a native target (auto also selects it). `binary_session`
+reports the bound provider and its limitations.
+
+The built-in `inspect_*` parsers remain available for formats Ghidra does not
+load (firmware, UEFI, packages, pcaps, ...). ARTEX's own `ghidra_*` sidecar
+([ghidra.md](ghidra.md)) is still a separate service. Frida is not shipped, so
+dynamic instrumentation tools report their capability as unavailable; static
+analysis is unaffected.
 
 ## Verifying it
 
