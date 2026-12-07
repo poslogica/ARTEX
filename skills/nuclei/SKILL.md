@@ -30,10 +30,12 @@ Use the `nuclei` MCP server (`mcp__nuclei__*`) for template-based scanning.
 ## Templates refresh (operator, offline)
 
 ```sh
-# after syncing the templates fork and building the image
-(cd ../nuclei-templates && basewarden build nuclei-templates)
-docker compose -f ../nuclei/docker-compose.yml up -d --force-recreate nuclei-templates
+(cd ../nuclei && scripts/update-templates.sh)
 ```
+
+That script fetches upstream into `poslogica/nuclei-templates`'s basewarden
+branch, builds `nuclei-templates:basewarden` through basewarden, and recreates
+the one-shot volume loader. It never calls `nuclei -update-templates`.
 
 The one-shot `nuclei-templates` service copies the pinned image into the shared
 `nuclei-templates-data` volume. `nuclei` and `nuclei-mcp` mount that volume
