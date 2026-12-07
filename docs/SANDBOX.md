@@ -22,7 +22,11 @@ from disposable per-task **worker** containers (`artex-worker:local`).
    `/home/exec`, mounted **only** with `/app/data/tasks/<id>:/workspace:rw`, and
    attached **only** to the per-task `internal: true` network `artex-task-<id>`.
 4. **`artex-egress-<id>` (`artex-egress-proxy:local`)**: Attached to
-   `artex-task-<id>` and `egress-net`. Enforces the task's domain suffix and CIDR
+   `artex-task-<id>` and `egress-net`. The runner pins `egress-net` to
+   `ARTEX_EGRESS_SUBNET` (default `10.240.0.0/24`) so it never overlaps the
+   egress overlay's fixed default network at `172.31.250.0/24`; Docker's pool
+   would otherwise hand out `172.31.0.0/16` and the next `up` would fail with
+   "Pool overlaps". Enforces the task's domain suffix and CIDR
    allowlists (deny by default, blocking RFC1918, loopback, link-local, metadata
    endpoints `169.254.169.254`, `fd00:ec2::254`, `168.63.129.16`, `100.100.100.200`,
    and non-public/special-use IPv6 outside global unicast `2000::/3` unless explicitly in `ARTEX_SCOPE_CIDRS`) on both HTTP/HTTPS CONNECT

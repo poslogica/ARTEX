@@ -70,6 +70,7 @@ func buildBackend() (sandbox.Backend, error) {
 			HostAuditRoot:     envOr("ARTEX_HOST_AUDIT_ROOT", auditRoot),
 			TaskNetPrefix:     envOr(sandbox.EnvTaskNetPrefix, sandbox.DefaultTaskNetPrefix),
 			EgressNet:         envOr(sandbox.EnvEgressNet, sandbox.DefaultEgressNet),
+			EgressSubnet:      envOr(sandbox.EnvEgressSubnet, sandbox.DefaultEgressSubnet),
 			TaskDNS:           parseDNSList(os.Getenv("ARTEX_TASK_DNS")),
 			// Optional Ghidra sidecar: the worker's ghidra_* tools need its URL,
 			// and reach it over the network it runs on (internal-only).

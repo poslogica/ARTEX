@@ -34,6 +34,7 @@ type DockerConfig struct {
 	HostAuditRoot     string // host path used in Docker bind mounts for AuditRoot
 	TaskNetPrefix     string // default artex-task-
 	EgressNet         string // default egress-net
+	EgressSubnet      string // fixed subnet for the shared egress network ("" = Docker's pool)
 	// GhidraURL and GhidraAPIKey are handed to the worker so its built-in
 	// ghidra_* tools can reach the analysis sidecar; empty disables them.
 	// GhidraNet, when set, is an existing Docker network the sidecar is on:
@@ -230,7 +231,7 @@ func (b *DockerBackend) Recover(ctx context.Context) (int, error) {
 	return n, nil
 }
 
-func (b *DockerBackend) ensureNetwork(ctx context.Context, name string, internal bool, taskID string) error {
+func (b *DockerBackend) ensureNetwork(ctx context.Context, name string, internal bool, taskID, subnet string) error {
 	resp, err := b.dockerDo(ctx, http.MethodGet, "/networks/"+url.PathEscape(name), nil)
 	if err != nil {
 		return err
@@ -266,6 +267,9 @@ func (b *DockerBackend) ensureNetwork(ctx context.Context, name string, internal
 		"Driver":         "bridge",
 		"Internal":       internal,
 		"Labels":         labels,
+	}
+	if subnet != "" {
+		payload["IPAM"] = map[string]any{"Config": []map[string]string{{"Subnet": subnet}}}
 	}
 	cresp, err := b.dockerDo(ctx, http.MethodPost, "/networks/create", payload)
 	if err != nil {
@@ -695,10 +699,10 @@ func (b *DockerBackend) ensureTask(ctx context.Context, taskID string, scopeDoma
 	}
 
 	// Ensure per-task internal network (no direct egress) and shared egress-net for the proxy.
-	if err := b.ensureNetwork(ctx, netName, true, taskID); err != nil {
+	if err := b.ensureNetwork(ctx, netName, true, taskID, ""); err != nil {
 		return nil, err
 	}
-	if err := b.ensureNetwork(ctx, b.cfg.EgressNet, false, ""); err != nil {
+	if err := b.ensureNetwork(ctx, b.cfg.EgressNet, false, "", b.cfg.EgressSubnet); err != nil {
 		return nil, err
 	}
 
@@ -773,22 +777,22 @@ func (b *DockerBackend) ensureTask(ctx context.Context, taskID string, scopeDoma
 		proxyURL := fmt.Sprintf("http://%s:%d", proxyName, DefaultProxyPort)
 		socksURL := fmt.Sprintf("socks5h://%s:%d", proxyName, DefaultSocksPort)
 		workerEnv := []string{
-				"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-				"HOME=/home/exec",
-				"LANG=C.UTF-8",
-				"TERM=xterm",
-				"PYTHONPYCACHEPREFIX=" + WorkerPycachePrefix,
-				"PYTHONDONTWRITEBYTECODE=1",
-				"PYTHONNOUSERSITE=1",
-				"HTTP_PROXY=" + proxyURL,
-				"HTTPS_PROXY=" + proxyURL,
-				"ALL_PROXY=" + socksURL,
-				"NO_PROXY=localhost,127.0.0.1",
-				"http_proxy=" + proxyURL,
-				"https_proxy=" + proxyURL,
-				"all_proxy=" + socksURL,
-				"no_proxy=localhost,127.0.0.1",
-			}
+			"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+			"HOME=/home/exec",
+			"LANG=C.UTF-8",
+			"TERM=xterm",
+			"PYTHONPYCACHEPREFIX=" + WorkerPycachePrefix,
+			"PYTHONDONTWRITEBYTECODE=1",
+			"PYTHONNOUSERSITE=1",
+			"HTTP_PROXY=" + proxyURL,
+			"HTTPS_PROXY=" + proxyURL,
+			"ALL_PROXY=" + socksURL,
+			"NO_PROXY=localhost,127.0.0.1",
+			"http_proxy=" + proxyURL,
+			"https_proxy=" + proxyURL,
+			"all_proxy=" + socksURL,
+			"no_proxy=localhost,127.0.0.1",
+		}
 		if b.cfg.GhidraURL != "" {
 			workerEnv = append(workerEnv, "ARTEX_GHIDRA_URL="+b.cfg.GhidraURL)
 			if b.cfg.GhidraAPIKey != "" {

@@ -21,6 +21,7 @@ const (
 	EnvAuditRoot     = "ARTEX_AUDIT_ROOT"
 	EnvTaskNetPrefix = "ARTEX_TASK_NET_PREFIX"
 	EnvEgressNet     = "ARTEX_EGRESS_NET"
+	EnvEgressSubnet  = "ARTEX_EGRESS_SUBNET"
 	EnvRunnerBackend = "ARTEX_RUNNER_BACKEND"
 
 	BackendDocker     = "docker"
@@ -34,6 +35,7 @@ const (
 	DefaultAuditRoot     = "/app/data/egress-audit"
 	DefaultTaskNetPrefix = "artex-task-"
 	DefaultEgressNet     = "egress-net"
+	DefaultEgressSubnet  = "10.240.0.0/24"
 
 	DefaultProxyPort = 3128
 	DefaultSocksPort = 1080
