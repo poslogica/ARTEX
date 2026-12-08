@@ -64,3 +64,50 @@ func TestFindingActivityReasonRejectsMetaRecords(t *testing.T) {
 		t.Fatal("an observation must not be rejected by the activity guard")
 	}
 }
+
+func scanEvidenceRun(run, target string) string {
+	return "run_id " + run + "   targets: " + target + "\n" +
+		"[INFO    ] default-nginx-page  " + target + "\n" +
+		"[INFO    ] nginx-version  " + target + "\n" +
+		"[INFO    ] tech-detect  " + target + "\n" +
+		"[INFO    ] waf-detect  " + target + "\n"
+}
+
+func TestFindingScanGroupKeyIgnoresRunID(t *testing.T) {
+	a := db.RecordFindingInput{Name: "Nuclei scan results", VulnClass: "tech-detect", Evidence: scanEvidenceRun("20261208T015509Z-5101b1", "http://nuclei-test/")}
+	b := db.RecordFindingInput{Name: "Nuclei scan results", VulnClass: "recon", Evidence: scanEvidenceRun("20261208T033120Z-611649", "http://nuclei-test/")}
+	ga, gb := FindingScanGroupKey(a), FindingScanGroupKey(b)
+	if ga == "" || gb == "" {
+		t.Fatalf("expected scan group keys, got %q / %q", ga, gb)
+	}
+	if ga != gb {
+		t.Fatalf("same target/template set across runs should share a group: %q vs %q", ga, gb)
+	}
+	if FindingScanKey(a) == FindingScanKey(b) {
+		t.Fatal("run-scoped keys should still differ")
+	}
+}
+
+func TestFindingScanGroupKeySeparatesTemplates(t *testing.T) {
+	a := db.RecordFindingInput{Name: "x", Evidence: scanEvidenceRun("20261208T015509Z-5101b1", "http://nuclei-test/")}
+	other := db.RecordFindingInput{Name: "x", Evidence: "run_id 20261208T033120Z-611649 targets: http://nuclei-test/\n[INFO] tech-detect http://nuclei-test/\n"}
+	if FindingScanGroupKey(a) == "" || FindingScanGroupKey(other) == "" {
+		t.Fatal("expected keys")
+	}
+	if FindingScanGroupKey(a) == FindingScanGroupKey(other) {
+		t.Fatal("different template sets must not share a scan group")
+	}
+}
+
+func TestFindingActivityReasonRejectsScanSummaries(t *testing.T) {
+	for _, name := range []string{
+		"Nuclei scan results for http://nuclei-test/",
+		"Nuclei Scan Results Complete",
+		"Scan summary",
+		"Scan report for target",
+	} {
+		if findingActivityReason(name, "recon", "4 info findings", "info") == "" {
+			t.Errorf("expected scan-summary rejection for %q", name)
+		}
+	}
+}

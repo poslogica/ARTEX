@@ -63,6 +63,31 @@ func FindingScanKey(in db.RecordFindingInput) string {
 	return "scan:" + strings.ToLower(run[1]) + "|" + target + "|" + endpoint + "|" + strings.Join(templates, ",")
 }
 
+// FindingScanGroupKey ignores the scanner run id and groups repeated scans of
+// the same target with the same matched template set. One target/template set
+// is one reportable finding, even across several runs.
+func FindingScanGroupKey(in db.RecordFindingInput) string {
+	corpus := strings.Join([]string{in.Name, in.Summary, in.Evidence}, "\n")
+	target := canonicalFindingAssetKey(in.AssetIDs, corpus)
+	endpoint := canonicalFindingEndpointKey(corpus)
+	if target == "" && endpoint == "" {
+		return ""
+	}
+	tmpl := map[string]struct{}{}
+	for _, m := range fpScanTmplRe.FindAllStringSubmatch(corpus, -1) {
+		tmpl[strings.ToLower(m[1])] = struct{}{}
+	}
+	if len(tmpl) == 0 {
+		return ""
+	}
+	templates := make([]string, 0, len(tmpl))
+	for t := range tmpl {
+		templates = append(templates, t)
+	}
+	sort.Strings(templates)
+	return "scan-group:" + target + "|" + endpoint + "|" + strings.Join(templates, ",")
+}
+
 // findingActivityReason refuses records that describe execution/verification
 // activity rather than a vulnerability. The finding skill says the same; this
 // is the server-side backstop.
@@ -77,6 +102,8 @@ func findingActivityReason(name, vulnClass, summary, severity string) string {
 		"scan completion", "execution verification", "verification via trace",
 		"trace verification", "trace evidence", "run verification",
 		"scan verification", "evidence retrieval", "tool execution",
+		"scan results", "scan summary", "scan complete", "scan group",
+		"re-aggregation", "aggregated scan", "scan run", "scan report",
 	} {
 		if strings.Contains(hay, phrase) {
 			return "This is an activity/verification record, not a security finding. It was not registered. Use record_fact for an observation and leave scan/task status in the activity trace; report_finding is only for a confirmed vulnerability."
@@ -283,7 +310,8 @@ func (t *ToolSet) fingerprintDuplicate(in db.RecordFindingInput) (findingFingerp
 	}
 	candFP := FindingFingerprint(in)
 	candScan := FindingScanKey(in)
-	if candFP == "" && candScan == "" {
+	candGroup := FindingScanGroupKey(in)
+	if candFP == "" && candScan == "" && candGroup == "" {
 		return findingFingerprintMatch{}, false
 	}
 	nodes, err := t.ts.ListByKindWithSources(db.KindFinding, 500)
@@ -358,6 +386,15 @@ func (t *ToolSet) fingerprintDuplicate(in db.RecordFindingInput) (findingFingerp
 			Summary:   payload.Summary,
 			Evidence:  payload.Evidence.PoC,
 			AssetIDs:  m.AssetIDs,
+		}
+		if candGroup != "" && candGroup == FindingScanGroupKey(existingIn) {
+			slog.Info("[dedup] scan template group matched existing finding",
+				"finding_id", n.FindingID, "node_id", n.ID, "scan_group", candGroup)
+			return findingFingerprintMatch{
+				FindingID:   n.FindingID,
+				NodeID:      n.ID,
+				Fingerprint: candGroup,
+			}, true
 		}
 		if candScan != "" && candScan == FindingScanKey(existingIn) {
 			slog.Info("[dedup] scan group matched existing finding",
