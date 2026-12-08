@@ -3,7 +3,7 @@
 # Regenerate with: python3 scripts/pin-compose.py <project>
 services:
   artex:
-    image: artex:basewarden-hardened-v0.7.1-686-g16526110-bw.2026-W50.165261108bde
+    image: artex:basewarden-hardened-v0.7.1-688-gf1255ad8-bw.2026-W50.f1255ad86aa7
   artex-egress-proxy:
     image: artex-egress-proxy:basewarden-v0.7.1-647-g13d77ccf-bw.2026-W50.13d77ccf9604
   artex-runner:
