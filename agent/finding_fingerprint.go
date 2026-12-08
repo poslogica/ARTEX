@@ -63,6 +63,34 @@ func FindingScanKey(in db.RecordFindingInput) string {
 	return "scan:" + strings.ToLower(run[1]) + "|" + target + "|" + endpoint + "|" + strings.Join(templates, ",")
 }
 
+// FindingScanRunKey groups INFO-only findings from one scanner run against one
+// target. It deliberately ignores the matched template IDs: a technologies
+// scan is one reportable observation group, not one finding per template.
+// Medium/high findings are never grouped by run, so distinct vulnerabilities
+// found by the same scan stay separate.
+func FindingScanRunKey(in db.RecordFindingInput) string {
+	sev := strings.ToLower(strings.TrimSpace(in.Severity))
+	if sev != "info" && sev != "informational" {
+		return ""
+	}
+	corpus := strings.Join([]string{in.Name, in.Summary, in.Evidence, in.ScanID}, "\n")
+	run := strings.TrimSpace(in.ScanID)
+	if run == "" {
+		if m := fpScanRunRe.FindStringSubmatch(corpus); len(m) >= 2 {
+			run = m[1]
+		}
+	}
+	if run == "" {
+		return ""
+	}
+	target := canonicalFindingAssetKey(in.AssetIDs, corpus)
+	endpoint := canonicalFindingEndpointKey(corpus)
+	if target == "" && endpoint == "" {
+		return ""
+	}
+	return "scan-run:" + strings.ToLower(run) + "|" + target + "|" + endpoint
+}
+
 // FindingScanGroupKey ignores the scanner run id and groups repeated scans of
 // the same target with the same matched template set. One target/template set
 // is one reportable finding, even across several runs.
@@ -311,7 +339,8 @@ func (t *ToolSet) fingerprintDuplicate(in db.RecordFindingInput) (findingFingerp
 	candFP := FindingFingerprint(in)
 	candScan := FindingScanKey(in)
 	candGroup := FindingScanGroupKey(in)
-	if candFP == "" && candScan == "" && candGroup == "" {
+	candRun := FindingScanRunKey(in)
+	if candFP == "" && candScan == "" && candGroup == "" && candRun == "" {
 		return findingFingerprintMatch{}, false
 	}
 	nodes, err := t.ts.ListByKindWithSources(db.KindFinding, 500)
@@ -369,6 +398,7 @@ func (t *ToolSet) fingerprintDuplicate(in db.RecordFindingInput) (findingFingerp
 			VulnClass string `json:"vulnclass"`
 			Name      string `json:"name"`
 			Summary   string `json:"summary"`
+			Severity  string `json:"severity"`
 			Status    string `json:"status"`
 			Evidence  struct {
 				PoC string `json:"poc"`
@@ -386,6 +416,16 @@ func (t *ToolSet) fingerprintDuplicate(in db.RecordFindingInput) (findingFingerp
 			Summary:   payload.Summary,
 			Evidence:  payload.Evidence.PoC,
 			AssetIDs:  m.AssetIDs,
+			Severity:  payload.Severity,
+		}
+		if candRun != "" && candRun == FindingScanRunKey(existingIn) {
+			slog.Info("[dedup] INFO scan run matched existing finding",
+				"finding_id", n.FindingID, "node_id", n.ID, "scan_run", candRun)
+			return findingFingerprintMatch{
+				FindingID:   n.FindingID,
+				NodeID:      n.ID,
+				Fingerprint: candRun,
+			}, true
 		}
 		if candGroup != "" && candGroup == FindingScanGroupKey(existingIn) {
 			slog.Info("[dedup] scan template group matched existing finding",

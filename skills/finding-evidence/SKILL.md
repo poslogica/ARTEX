@@ -23,10 +23,19 @@ vulnerability until proven.
     or scope. Keep `inference`/`unverified` honest.
 - **`report_finding`** — **only** a reproducible, confirmed vulnerability, after scope checks and
   a PoC with **measured impact**. Fields `vulnclass`, `name`, `severity=critical|high|medium|low`,
-  `summary`, `evidence`, `asset_ids`, optional `traffic_refs`, `counterevidence`,
+  `summary`, `evidence`, `asset_ids`, optional `scan_id`, `traffic_refs`, `counterevidence`,
   `confidence_rationale`, `evidence_hint_id`. **Don't** report style/low-quality/no-impact,
   speculative, unreproduced, or `third_party_intel`. `force_register` only to bypass advisory
   **triage**, never the proof rules. Triage `false_positive|duplicate|ignored` blocks goal proof.
+
+## INFO-only scan findings
+
+For an INFO-only scan (for example a Nuclei `http/technologies/` run), register
+**one finding per target and scan run**, not one finding per matched template.
+Set `scan_id` to the scanner run id and use the full run output/all matched
+template IDs as evidence. The server's scan-run key suppresses later INFO
+findings from the same run/target; medium/high findings are never collapsed by
+that key.
 
 ## Activity is not a finding
 

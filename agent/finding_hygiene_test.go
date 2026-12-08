@@ -111,3 +111,30 @@ func TestFindingActivityReasonRejectsScanSummaries(t *testing.T) {
 		}
 	}
 }
+
+func TestFindingScanRunKeyGroupsInfoTemplates(t *testing.T) {
+	a := db.RecordFindingInput{Name: "waf-detection", VulnClass: "waf", Severity: "info", ScanID: "20261208T044837Z-41b0d1", Evidence: "Template: waf-detect. Target: http://nuclei-test/"}
+	b := db.RecordFindingInput{Name: "technology-detection", VulnClass: "tech", Severity: "info", ScanID: "20261208T044837Z-41b0d1", Evidence: "Template: tech-detect. Target: http://nuclei-test/"}
+	ka, kb := FindingScanRunKey(a), FindingScanRunKey(b)
+	if ka == "" || kb == "" {
+		t.Fatalf("expected INFO scan-run keys, got %q / %q", ka, kb)
+	}
+	if ka != kb {
+		t.Fatalf("INFO findings from one scan run should share a group: %q vs %q", ka, kb)
+	}
+	high := db.RecordFindingInput{Name: "x", Severity: "high", ScanID: "20261208T044837Z-41b0d1", Evidence: "Target: http://nuclei-test/"}
+	if FindingScanRunKey(high) != "" {
+		t.Fatal("high findings must not be collapsed by scan run")
+	}
+	other := db.RecordFindingInput{Name: "x", Severity: "info", ScanID: "20261208T000000Z-000000", Evidence: "Target: http://nuclei-test/"}
+	if FindingScanRunKey(a) == FindingScanRunKey(other) {
+		t.Fatal("different runs must not share a scan-run key")
+	}
+}
+
+func TestFindingScanRunKeyUsesEvidenceRunID(t *testing.T) {
+	in := db.RecordFindingInput{Name: "waf-detection", Severity: "info", Evidence: "run_id 20261208T044837Z-41b0d1 targets: http://nuclei-test/\n[INFO] waf-detect http://nuclei-test/"}
+	if FindingScanRunKey(in) == "" {
+		t.Fatal("expected a scan-run key from evidence")
+	}
+}

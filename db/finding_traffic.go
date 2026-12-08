@@ -379,6 +379,7 @@ type RecordFindingInput struct {
 	TaskID, ExplorationID, IntentID                      int64
 	VulnClass, Name, Severity, Summary, Evidence, Worker string
 	Counterevidence, ConfidenceRationale                 string // optional; "" = not given
+	ScanID                                               string // optional scanner run id (dedupe only; not persisted)
 	AssetIDs                                             []int64
 }
 
