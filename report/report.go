@@ -87,6 +87,15 @@ var (
 // zero-findings result. When a finding exists, that claim is stale: the fact
 // may predate report_finding. The report flags it instead of silently showing
 // a contradiction.
+var staleFindingClaimRe = regexp.MustCompile(`(?i)\b(?:0|zero)\s+findings?\b|\bno\s+(?:real\s+)?(?:vulnerabilities|findings?)\b(?:\s+confirmed)?|\bno\s+vulnerabilities\s+confirmed\b`)
+
+// rewriteStaleFindingClaims replaces a pre-finding "0 findings" conclusion in
+// the rendered observation. The raw fact and evidence remain untouched; the
+// correction is explicit in the report.
+func rewriteStaleFindingClaims(s string, findings int) string {
+	return staleFindingClaimRe.ReplaceAllString(s, fmt.Sprintf("%d finding(s) now registered", findings))
+}
+
 func scanObservationClaimsNoFindings(o observationView) bool {
 	low := strings.ToLower(o.Summary + " " + o.Detail + " " + o.Evidence)
 	for _, phrase := range []string{
@@ -272,7 +281,9 @@ func Markdown(in Input) string {
 			}
 			fmt.Fprintf(&b, "**Source:** %s\n\n", source)
 			if len(fs) > 0 && scanObservationClaimsNoFindings(o) {
-				b.WriteString("> This observation was recorded before a finding was registered; its \"no findings\" statement is stale. The finding above is authoritative.\n\n")
+				fmt.Fprintf(&b, "> **Correction:** this observation predates the registered finding(s). Stale \"no findings\" statements below are superseded; %d finding(s) are now registered and the Findings section is authoritative.\n\n", len(fs))
+				o.Summary = rewriteStaleFindingClaims(o.Summary, len(fs))
+				o.Detail = rewriteStaleFindingClaims(o.Detail, len(fs))
 			}
 			fmt.Fprintf(&b, "%s\n\n", nz(o.Summary, "Observed scanner output."))
 			if o.Evidence != "" {
