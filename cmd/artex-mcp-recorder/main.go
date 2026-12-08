@@ -12,6 +12,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -81,7 +82,7 @@ func publishIngest(tr *traffic.Traffic, path string) {
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	for range tick.C {
-		rows, err := tr.DB().Query(`SELECT e.rowid,e.id,e.method,e.url,e.status,b.req_body,b.resp_body
+		rows, err := tr.DB().Query(`SELECT e.rowid,e.id,e.method,e.url,e.status,b.req_head,b.req_body,b.resp_head,b.resp_body
 FROM exchanges e LEFT JOIN exchange_bodies b ON b.id=e.id WHERE e.rowid>? ORDER BY e.rowid`, lastRowID)
 		if err != nil {
 			continue
@@ -90,14 +91,20 @@ FROM exchanges e LEFT JOIN exchange_bodies b ON b.id=e.id WHERE e.rowid>? ORDER 
 			var rowID int64
 			var sourceID, method, rawURL string
 			var status int
+			var reqHead, respHead string
 			var reqBody, respBody []byte
-			if err := rows.Scan(&rowID, &sourceID, &method, &rawURL, &status, &reqBody, &respBody); err != nil {
+			if err := rows.Scan(&rowID, &sourceID, &method, &rawURL, &status, &reqHead, &reqBody, &respHead, &respBody); err != nil {
 				continue
 			}
 			lastRowID = rowID
+			reqHeaders := parseHeadHeaders(reqHead)
+			respHeaders := parseHeadHeaders(respHead)
+			reqBody = decodeRecordedBody(reqHeaders, reqBody)
+			respBody = decodeRecordedBody(respHeaders, respBody)
 			line, err := json.Marshal(map[string]any{
 				"id": sourceID, "method": method, "url": rawURL, "status": status,
-				"requestBody": string(reqBody), "responseBody": string(respBody),
+				"requestHeaders": reqHeaders, "requestBody": string(reqBody),
+				"responseHeaders": respHeaders, "responseBody": string(respBody),
 			})
 			if err != nil {
 				continue
@@ -108,4 +115,35 @@ FROM exchanges e LEFT JOIN exchange_bodies b ON b.id=e.id WHERE e.rowid>? ORDER 
 		_ = w.Flush()
 		_ = f.Sync()
 	}
+}
+
+func parseHeadHeaders(head string) map[string]string {
+	out := map[string]string{}
+	for i, line := range strings.Split(head, "\n") {
+		if i == 0 {
+			continue
+		}
+		k, v, ok := strings.Cut(line, ":")
+		if !ok {
+			continue
+		}
+		out[strings.ToLower(strings.TrimSpace(k))] = strings.TrimSpace(v)
+	}
+	return out
+}
+
+func decodeRecordedBody(headers map[string]string, body []byte) []byte {
+	ce := strings.TrimSpace(headers["content-encoding"])
+	if ce == "" || strings.EqualFold(ce, "identity") || len(body) == 0 {
+		return body
+	}
+	h := http.Header{}
+	h.Set("Content-Encoding", ce)
+	dec, ok := traffic.DecodeBody(h, body, 8<<20)
+	if !ok {
+		return body
+	}
+	delete(headers, "content-encoding")
+	delete(headers, "content-length")
+	return dec
 }

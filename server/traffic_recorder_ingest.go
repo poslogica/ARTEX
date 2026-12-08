@@ -56,23 +56,27 @@ func (s *Server) ingestRecorderJournal(tr *traffic.Traffic, taskID, journal stri
 	sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
 	for sc.Scan() {
 		var e struct {
-			ID           string `json:"id"`
-			Method       string `json:"method"`
-			URL          string `json:"url"`
-			Status       int    `json:"status"`
-			RequestBody  string `json:"requestBody"`
-			ResponseBody string `json:"responseBody"`
+			ID              string            `json:"id"`
+			Method          string            `json:"method"`
+			URL             string            `json:"url"`
+			Status          int               `json:"status"`
+			RequestHeaders  map[string]string `json:"requestHeaders"`
+			RequestBody     string            `json:"requestBody"`
+			ResponseHeaders map[string]string `json:"responseHeaders"`
+			ResponseBody    string            `json:"responseBody"`
 		}
 		if json.Unmarshal(sc.Bytes(), &e) != nil || e.URL == "" {
 			continue // a line can be mid-append; it is read on the next page load
 		}
 		ext := traffic.ExternalExchange{
-			ID:           "mcp-" + taskID + "-" + e.ID,
-			Method:       e.Method,
-			URL:          e.URL,
-			Status:       e.Status,
-			RequestBody:  e.RequestBody,
-			ResponseBody: e.ResponseBody,
+			ID:              "mcp-" + taskID + "-" + e.ID,
+			Method:          e.Method,
+			URL:             e.URL,
+			Status:          e.Status,
+			RequestHeaders:  e.RequestHeaders,
+			RequestBody:     e.RequestBody,
+			ResponseHeaders: e.ResponseHeaders,
+			ResponseBody:    e.ResponseBody,
 		}
 		if err := tr.RecordExternal(ext); err != nil {
 			log.Printf("[traffic] recorder ingest task=%s id=%s: %v", taskID, e.ID, err)

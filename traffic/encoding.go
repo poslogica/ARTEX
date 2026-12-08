@@ -19,6 +19,12 @@ import (
 // unsupported or stacked, or nothing decodes. A truncated or corrupt stream
 // yields what decoded before the error. The output is bounded because the body
 // comes from the target.
+// DecodeBody exposes one Content-Encoding layer for capture handoffs that must
+// store displayable text rather than the wire bytes.
+func DecodeBody(header http.Header, body []byte, limit int) (out []byte, ok bool) {
+	return decodeBody(header, body, limit)
+}
+
 func decodeBody(header http.Header, body []byte, limit int) (out []byte, ok bool) {
 	enc := strings.ToLower(strings.TrimSpace(header.Get("Content-Encoding")))
 	if enc == "" || enc == "identity" || len(body) == 0 || strings.Contains(enc, ",") {
