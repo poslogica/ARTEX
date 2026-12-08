@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"time"
 )
 
@@ -116,16 +117,37 @@ func (b *DockerBackend) ensureMCP(ctx context.Context, tc *taskContainers, name 
 		}
 		m.id = ""
 	}
-	proxy := "artex-egress-" + tc.taskID
+	proxyHost := "artex-egress-" + tc.taskID
+	proxyScheme := "socks5h"
+	caHost := ""
+	if tc.recorderID != "" {
+		proxyHost = "artex-mcp-recorder-" + tc.taskID
+		proxyScheme = "http"
+		caHost = filepath.Join(b.hostRecorderDir(ctx, tc.taskID), "_ca", "mitmproxy-ca-cert.pem")
+	}
+	proxyURL := "http://" + proxyHost + ":3128"
 	env := []string{
 		"HOME=/home/exec", "LANG=C.UTF-8", "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 		"PYTHONPYCACHEPREFIX=" + WorkerPycachePrefix, "PYTHONDONTWRITEBYTECODE=1", "PYTHONNOUSERSITE=1",
 	}
 	for _, key := range []string{"HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"} {
-		env = append(env, key+"=http://"+proxy+":3128")
+		env = append(env, key+"="+proxyURL)
 	}
-	env = append(env, "ALL_PROXY=socks5h://"+proxy+":1080", "all_proxy=socks5h://"+proxy+":1080", "NO_PROXY=localhost,127.0.0.1", "no_proxy=localhost,127.0.0.1")
+	if proxyScheme == "http" {
+		env = append(env,
+			"ALL_PROXY="+proxyURL, "all_proxy="+proxyURL,
+			"SSL_CERT_FILE=/etc/artex/ca.pem", "NODE_EXTRA_CA_CERTS=/etc/artex/ca.pem",
+			"REQUESTS_CA_BUNDLE=/etc/artex/ca.pem", "CURL_CA_BUNDLE=/etc/artex/ca.pem",
+		)
+	} else {
+		env = append(env, "ALL_PROXY=socks5h://"+proxyHost+":1080", "all_proxy=socks5h://"+proxyHost+":1080")
+	}
+	env = append(env, "NO_PROXY=localhost,127.0.0.1", "no_proxy=localhost,127.0.0.1")
 	// The bridge applies only the administrator's explicit process environment.
+	binds := []string{b.hostTaskDir(ctx, tc.taskID) + ":/workspace:rw"}
+	if caHost != "" {
+		binds = append(binds, caHost+":/etc/artex/ca.pem:ro")
+	}
 	containerName := mcpContainerName(tc.taskID, name)
 	id, err := b.createContainer(ctx, containerName, map[string]any{
 		"Image": p.Image, "User": "10001:10001", "WorkingDir": "/workspace", "Env": env,
@@ -135,7 +157,7 @@ func (b *DockerBackend) ensureMCP(ctx context.Context, tc *taskContainers, name 
 			"Init":           true, // reap orphaned MCP children; Docker owns container teardown
 			"ReadonlyRootfs": true, "CapDrop": []string{"ALL"}, "SecurityOpt": []string{"no-new-privileges:true"},
 			"PidsLimit": int64(256), "Memory": p.MemoryMiB << 20, "MemorySwap": p.MemoryMiB << 20, "NanoCpus": int64(2_000_000_000),
-			"NetworkMode": tc.netName, "Binds": []string{b.hostTaskDir(ctx, tc.taskID) + ":/workspace:rw"},
+			"NetworkMode": tc.netName, "Binds": binds,
 			"Tmpfs": map[string]string{"/tmp": "rw,noexec,nosuid,size=128m", "/home/exec": "rw,noexec,nosuid,size=128m,uid=10001,gid=10001,mode=0700"},
 		},
 	})

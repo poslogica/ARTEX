@@ -52,6 +52,8 @@ func buildBackend() (sandbox.Backend, error) {
 	auditRoot := envOr(sandbox.EnvAuditRoot, sandbox.DefaultAuditRoot)
 	workerImage := envOr(sandbox.EnvWorkerImage, sandbox.DefaultWorkerImage)
 	proxyImage := envOr(sandbox.EnvProxyImage, sandbox.DefaultProxyImage)
+	recorderImage := envOr(sandbox.EnvRecorderImage, sandbox.DefaultRecorderImage)
+	recorderRoot := envOr(sandbox.EnvRecorderRoot, sandbox.DefaultRecorderRoot)
 
 	switch kind := strings.ToLower(envOr(sandbox.EnvRunnerBackend, sandbox.BackendDocker)); kind {
 	case sandbox.BackendDocker:
@@ -69,10 +71,13 @@ func buildBackend() (sandbox.Backend, error) {
 			MCPProfiles:       profiles,
 			WorkerImage:       workerImage,
 			ProxyImage:        proxyImage,
+			RecorderImage:     recorderImage,
 			WorkspaceRoot:     wsRoot,
 			HostWorkspaceRoot: envOr("ARTEX_HOST_WORKSPACE_ROOT", wsRoot),
 			AuditRoot:         auditRoot,
 			HostAuditRoot:     envOr("ARTEX_HOST_AUDIT_ROOT", auditRoot),
+			RecorderRoot:      recorderRoot,
+			HostRecorderRoot:  envOr("ARTEX_HOST_MCP_RECORDER_ROOT", recorderRoot),
 			TaskNetPrefix:     envOr(sandbox.EnvTaskNetPrefix, sandbox.DefaultTaskNetPrefix),
 			EgressNet:         envOr(sandbox.EnvEgressNet, sandbox.DefaultEgressNet),
 			EgressSubnet:      envOr(sandbox.EnvEgressSubnet, sandbox.DefaultEgressSubnet),

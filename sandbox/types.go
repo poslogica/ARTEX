@@ -17,6 +17,8 @@ const (
 	EnvRunnerToken   = "ARTEX_RUNNER_TOKEN"
 	EnvWorkerImage   = "ARTEX_WORKER_IMAGE"
 	EnvProxyImage    = "ARTEX_EGRESS_PROXY_IMAGE"
+	EnvRecorderImage = "ARTEX_MCP_RECORDER_IMAGE"
+	EnvRecorderRoot  = "ARTEX_MCP_RECORDER_ROOT"
 	EnvWorkspaceRoot = "ARTEX_WORKSPACE_ROOT"
 	EnvAuditRoot     = "ARTEX_AUDIT_ROOT"
 	EnvTaskNetPrefix = "ARTEX_TASK_NET_PREFIX"
@@ -31,6 +33,8 @@ const (
 	DefaultRunnerAddr    = ":8789"
 	DefaultWorkerImage   = "artex-worker:local"
 	DefaultProxyImage    = "artex-egress-proxy:local"
+	DefaultRecorderImage = "artex-mcp-recorder:local"
+	DefaultRecorderRoot  = "/app/data/mcp-recorder"
 	DefaultWorkspaceRoot = "/app/data/tasks"
 	DefaultAuditRoot     = "/app/data/egress-audit"
 	DefaultTaskNetPrefix = "artex-task-"
@@ -49,9 +53,10 @@ const (
 	LabelComponent = "artex.component"
 	LabelManagedBy = "artex.managed_by"
 
-	ComponentWorker = "worker"
-	ComponentProxy  = "egress-proxy"
-	ManagedByRunner = "artex-runner"
+	ComponentWorker   = "worker"
+	ComponentProxy    = "egress-proxy"
+	ComponentRecorder = "mcp-recorder"
+	ManagedByRunner   = "artex-runner"
 
 	WorkerUID = 10001
 	WorkerGID = 10001
