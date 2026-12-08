@@ -3,6 +3,7 @@ package server
 import (
 	"bufio"
 	"encoding/json"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -16,9 +17,8 @@ import (
 // (<data>/mcp-recorder/<task>/ingest.jsonl); reading that file is safe across
 // containers, while opening the recorder SQLite WAL across a bind mount is not.
 //
-// Exchange IDs are deterministic (mcp-<task>-<source-id>), and RecordExternal
-// uses INSERT OR REPLACE, so refreshing the Traffic page updates rows instead
-// of duplicating them.
+// A persistent byte offset per task means a page load only reads new lines.
+// Re-ingesting the whole journal on every request was the Traffic-page lag.
 func (s *Server) ingestMCPRecorders() {
 	tr := s.m.Traffic()
 	if tr == nil {
@@ -45,16 +45,68 @@ func (s *Server) ingestMCPRecorders() {
 	}
 }
 
+func (s *Server) recorderOffsetsPath() string {
+	return filepath.Join(s.m.dir, "mcp-recorder", "ingest-offsets.json")
+}
+
+func (s *Server) loadRecorderOffsetsLocked() {
+	if s.recorderIngestLoaded {
+		return
+	}
+	s.recorderIngestLoaded = true
+	if s.recorderIngestOffsets == nil {
+		s.recorderIngestOffsets = map[string]int64{}
+	}
+	b, err := os.ReadFile(s.recorderOffsetsPath())
+	if err != nil {
+		return
+	}
+	_ = json.Unmarshal(b, &s.recorderIngestOffsets)
+}
+
+func (s *Server) saveRecorderOffsetsLocked() {
+	b, err := json.Marshal(s.recorderIngestOffsets)
+	if err != nil {
+		return
+	}
+	path := s.recorderOffsetsPath()
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+		return
+	}
+	_ = os.Rename(tmp, path)
+}
+
 func (s *Server) ingestRecorderJournal(tr *traffic.Traffic, taskID, journal string) {
+	s.recorderIngestMu.Lock()
+	defer s.recorderIngestMu.Unlock()
+	s.loadRecorderOffsetsLocked()
+
+	offset := s.recorderIngestOffsets[taskID]
 	f, err := os.Open(journal)
 	if err != nil {
 		log.Printf("[traffic] recorder ingest open task=%s: %v", taskID, err)
 		return
 	}
 	defer f.Close()
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
-	for sc.Scan() {
+	if fi, err := f.Stat(); err == nil && fi.Size() < offset {
+		offset = 0 // journal was truncated or rotated
+	}
+	if offset > 0 {
+		if _, err := f.Seek(offset, io.SeekStart); err != nil {
+			return
+		}
+	}
+	rd := bufio.NewReader(f)
+	for {
+		line, err := rd.ReadString('\n')
+		if len(line) == 0 && (err == nil || err == io.EOF) {
+			break
+		}
+		if !strings.HasSuffix(line, "\n") {
+			break // partial append; the next request reads it
+		}
+		offset += int64(len(line))
 		var e struct {
 			ID              string            `json:"id"`
 			Method          string            `json:"method"`
@@ -65,8 +117,8 @@ func (s *Server) ingestRecorderJournal(tr *traffic.Traffic, taskID, journal stri
 			ResponseHeaders map[string]string `json:"responseHeaders"`
 			ResponseBody    string            `json:"responseBody"`
 		}
-		if json.Unmarshal(sc.Bytes(), &e) != nil || e.URL == "" {
-			continue // a line can be mid-append; it is read on the next page load
+		if json.Unmarshal([]byte(line), &e) != nil || e.URL == "" {
+			continue
 		}
 		ext := traffic.ExternalExchange{
 			ID:              "mcp-" + taskID + "-" + e.ID,
@@ -81,8 +133,10 @@ func (s *Server) ingestRecorderJournal(tr *traffic.Traffic, taskID, journal stri
 		if err := tr.RecordExternal(ext); err != nil {
 			log.Printf("[traffic] recorder ingest task=%s id=%s: %v", taskID, e.ID, err)
 		}
+		if err == io.EOF {
+			break
+		}
 	}
-	if err := sc.Err(); err != nil {
-		log.Printf("[traffic] recorder ingest scan task=%s: %v", taskID, err)
-	}
+	s.recorderIngestOffsets[taskID] = offset
+	s.saveRecorderOffsetsLocked()
 }

@@ -79,6 +79,7 @@ func publishIngest(tr *traffic.Traffic, path string) {
 	defer f.Close()
 	w := bufio.NewWriter(f)
 	var lastRowID int64
+	_ = tr.DB().QueryRow(`SELECT COALESCE(MAX(rowid),0) FROM exchanges`).Scan(&lastRowID)
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	for range tick.C {
