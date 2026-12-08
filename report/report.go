@@ -87,6 +87,44 @@ var (
 // zero-findings result. When a finding exists, that claim is stale: the fact
 // may predate report_finding. The report flags it instead of silently showing
 // a contradiction.
+// internalScanHost identifies infrastructure URLs that appear in scan facts
+// (the task recorder/egress proxy). They must never become the report's
+// observation group key: two facts about the same target would otherwise be
+// split between the target host and a proxy hostname.
+func internalScanHost(h string) bool {
+	h = strings.ToLower(strings.TrimSpace(h))
+	if h == "" || h == "localhost" || h == "127.0.0.1" || h == "::1" {
+		return true
+	}
+	for _, marker := range []string{"artex-mcp-recorder", "artex-egress", "nuclei-mcp", "nuclei-templates"} {
+		if strings.Contains(h, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+func scanObservationHost(corpus string) string {
+	for _, raw := range scanURLRe.FindAllString(corpus, -1) {
+		u, err := url.Parse(strings.TrimRight(raw, ".,;:)"))
+		if err != nil {
+			continue
+		}
+		h := strings.ToLower(u.Hostname())
+		if !internalScanHost(h) {
+			return h
+		}
+	}
+	for _, m := range scanHostRe.FindAllStringSubmatch(corpus, -1) {
+		h := strings.ToLower(strings.Trim(m[1], "."))
+		if internalScanHost(h) || isScanEvidenceFilename(h) {
+			continue
+		}
+		return h
+	}
+	return ""
+}
+
 var staleFindingClaimRe = regexp.MustCompile(`(?i)\b(?:0|zero)\s+findings?\b|\bno\s+(?:real\s+)?(?:vulnerabilities|findings?)\b(?:\s+confirmed)?|\bno\s+vulnerabilities\s+confirmed\b`)
 
 // rewriteStaleFindingClaims replaces a pre-finding "0 findings" conclusion in
@@ -137,22 +175,7 @@ func scanObservation(n *db.Node) (observationView, bool) {
 	if m := scanRunIDRe.FindStringSubmatch(corpus); len(m) >= 2 {
 		runID = strings.ToLower(m[1])
 	}
-	host := ""
-	if m := scanURLRe.FindString(corpus); m != "" {
-		if u, err := url.Parse(strings.TrimRight(m, ".,;:)")); err == nil {
-			host = strings.ToLower(u.Hostname())
-		}
-	}
-	if host == "" {
-		for _, m := range scanHostRe.FindAllStringSubmatch(corpus, -1) {
-			h := strings.ToLower(strings.Trim(m[1], "."))
-			if h == "nuclei-templates" || isScanEvidenceFilename(h) {
-				continue
-			}
-			host = h
-			break
-		}
-	}
+	host := scanObservationHost(corpus)
 	group := host
 	if group == "" {
 		group = runID
