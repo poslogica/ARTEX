@@ -3,13 +3,13 @@
 # Regenerate with: python3 scripts/pin-compose.py <project>
 services:
   artex:
-    image: artex:basewarden-hardened-v0.7.1-653-gbc00ba76-bw.2026-W50.bc00ba76fde2
+    image: artex:basewarden-hardened-v0.7.1-665-g4c7d5b9a-bw.2026-W50.4c7d5b9afcc8
   artex-egress-proxy:
     image: artex-egress-proxy:basewarden-v0.7.1-647-g13d77ccf-bw.2026-W50.13d77ccf9604
   artex-runner:
-    image: artex-runner:basewarden-v0.7.1-653-gbc00ba76-bw.2026-W50.bc00ba76fde2
+    image: artex-runner:basewarden-v0.7.1-665-g4c7d5b9a-bw.2026-W50.4c7d5b9afcc8
   artex-worker:
-    image: artex-worker:basewarden-v0.7.1-653-gbc00ba76-bw.2026-W50.bc00ba76fde2
+    image: artex-worker:basewarden-v0.7.1-665-g4c7d5b9a-bw.2026-W50.4c7d5b9afcc8
   egress-guard:
     image: artex-egress-guard:basewarden-v0.7.1-647-g13d77ccf-bw.2026-W50.13d77ccf9604
   postgres:
