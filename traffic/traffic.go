@@ -272,6 +272,10 @@ type Traffic struct {
 	// request still reaches the target, unrecorded, instead of being killed.
 	// The value is the time the mark expires. After that, interception is tried again.
 	pass sync.Map // hostname(string) -> time.Time
+	// beforeRead, when set, refreshes externally captured task traffic (the MCP
+	// recorder journals) before a tool query. The panel wires this to its
+	// recorder ingest; the Traffic page calls the same ingest before Page.
+	beforeRead atomic.Pointer[func()]
 	// upstream is the global egress proxy every captured request is forwarded
 	// through (nil = dial targets directly). Both the intercepted and the
 	// transparent-passthrough paths honor it (go-mitmproxy's getUpstreamConn),
@@ -532,6 +536,23 @@ func (t *Traffic) ProxyAddr() string {
 		return "http://127.0.0.1" + t.addr
 	}
 	return "http://" + t.addr
+}
+
+// SetBeforeRead registers a callback run before traffic tool queries. The
+// callback must be cheap enough for the tool path; the panel's recorder ingest
+// is local file ingestion with deterministic upserts.
+func (t *Traffic) SetBeforeRead(fn func()) {
+	if fn == nil {
+		t.beforeRead.Store(nil)
+		return
+	}
+	t.beforeRead.Store(&fn)
+}
+
+func (t *Traffic) runBeforeRead() {
+	if p := t.beforeRead.Load(); p != nil {
+		(*p)()
+	}
 }
 
 // SetUpstreamProxy points every captured request at a global egress proxy
@@ -2706,6 +2727,7 @@ func (t *Traffic) Tools() []actool.CoreTool {
 			if strings.TrimSpace(a.Host) == "" {
 				return actool.Errorf("host is a required parameter: specify a bare host, host:port, or full URL to avoid a full-database scan."), nil
 			}
+			t.runBeforeRead()
 			rows, err := t.query(a.Host, a.Contains, a.BodyContains, a.Page, a.Limit)
 			if err != nil {
 				return actool.Errorf(err.Error()), nil

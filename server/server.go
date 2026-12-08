@@ -238,6 +238,9 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 			OnUnavailable: s.pauseTaskForSandboxFailure,
 		})
 	}
+	if m.Traffic() != nil {
+		m.Traffic().SetBeforeRead(s.ingestMCPRecorders)
+	}
 	s.initSetupToken()
 	s.loadPasswordVersion()
 	s.initSideQuestions()
