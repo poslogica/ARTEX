@@ -9,11 +9,15 @@
 package main
 
 import (
+	"bufio"
+	"encoding/json"
 	"log"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/Autumn-27/artex/traffic"
 )
@@ -49,9 +53,55 @@ func main() {
 	}
 
 	log.Printf("[mcp-recorder] task=%s proxy=%s ca=%s upstream=%s", taskID, tr.ProxyAddr(), tr.CACertPath(), upstream)
+	go publishIngest(tr, filepath.Join(dir, "ingest.jsonl"))
 
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	<-sig
 	log.Printf("[mcp-recorder] task=%s stopping", taskID)
+}
+
+// publishIngest mirrors new exchanges to an append-only JSONL file. The panel
+// reads that file instead of opening the recorder SQLite store: SQLite WAL
+// shared-memory locks do not work reliably across two containers on a bind
+// mount, and a read-only open failed with disk I/O error 522.
+func publishIngest(tr *traffic.Traffic, path string) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		log.Printf("[mcp-recorder] open ingest journal: %v", err)
+		return
+	}
+	defer f.Close()
+	w := bufio.NewWriter(f)
+	var lastRowID int64
+	tick := time.NewTicker(time.Second)
+	defer tick.Stop()
+	for range tick.C {
+		rows, err := tr.DB().Query(`SELECT e.rowid,e.id,e.method,e.url,e.status,b.req_body,b.resp_body
+FROM exchanges e LEFT JOIN exchange_bodies b ON b.id=e.id WHERE e.rowid>? ORDER BY e.rowid`, lastRowID)
+		if err != nil {
+			continue
+		}
+		for rows.Next() {
+			var rowID int64
+			var sourceID, method, rawURL string
+			var status int
+			var reqBody, respBody []byte
+			if err := rows.Scan(&rowID, &sourceID, &method, &rawURL, &status, &reqBody, &respBody); err != nil {
+				continue
+			}
+			lastRowID = rowID
+			line, err := json.Marshal(map[string]any{
+				"id": sourceID, "method": method, "url": rawURL, "status": status,
+				"requestBody": string(reqBody), "responseBody": string(respBody),
+			})
+			if err != nil {
+				continue
+			}
+			_, _ = w.Write(append(line, '\n'))
+		}
+		rows.Close()
+		_ = w.Flush()
+		_ = f.Sync()
+	}
 }
