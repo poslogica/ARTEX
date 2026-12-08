@@ -532,3 +532,20 @@ func TestMarkdownInferredScanObservationDedupesRun(t *testing.T) {
 		t.Fatalf("inferred observation missing run/source in\n%s", md)
 	}
 }
+
+func TestMarkdownObservationKeepsNewestRunPerTargetTemplates(t *testing.T) {
+	fact := func(id int64, run, summary string) *db.Node {
+		payload := fmt.Sprintf(`{"source":"inference","summary":%q,"detail":"Nuclei scan target https://pentest-ground.com:4280/ templates: http/technologies/ run_id %s","evidence":"run_id %s"}`, summary, run, run)
+		return &db.Node{ID: id, Kind: db.KindFact, State: "confirmed", Payload: []byte(payload)}
+	}
+	a := fact(300, "20261208T063358Z-14781f", "old run")
+	b := fact(301, "20261208T071413Z-03e1fe", "middle run")
+	c := fact(302, "20261208T072228Z-02f22f", "newest run")
+	md := Markdown(Input{Title: "t", Observations: []*db.Node{a, b, c}})
+	if !strings.Contains(md, "Scanner observations: **1**") || strings.Count(md, "### 1. Scanner observation") != 1 {
+		t.Fatalf("expected one grouped observation:\n%s", md)
+	}
+	if !strings.Contains(md, "20261208T072228Z-02f22f") || strings.Contains(md, "20261208T063358Z-14781f") {
+		t.Fatalf("expected newest run only:\n%s", md)
+	}
+}
