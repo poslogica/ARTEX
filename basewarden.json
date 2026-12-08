@@ -122,6 +122,12 @@
       "Dockerfile": "Dockerfile.mcp-nuclei",
       "Tag": "artex-mcp-nuclei:basewarden",
       "Context": "."
+    },
+    {
+      "Name": "artex-mcp-recorder",
+      "Dockerfile": "Dockerfile.mcp-recorder",
+      "Tag": "artex-mcp-recorder:basewarden",
+      "Context": "."
     }
   ],
   "scan": {

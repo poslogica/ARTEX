@@ -1,0 +1,17 @@
+ARG GOLANG_BASE=basewarden-golang:basewarden
+ARG DEBIAN_BASE=basewarden-debian:basewarden
+
+FROM ${GOLANG_BASE} AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/artex-mcp-recorder ./cmd/artex-mcp-recorder
+
+FROM ${DEBIAN_BASE}
+RUN groupadd -g 10001 exec && useradd -u 10001 -g 10001 -d /nonexistent -s /usr/sbin/nologin exec \
+    && mkdir -p /data/traffic && chown -R 10001:10001 /data/traffic
+COPY --from=build /out/artex-mcp-recorder /usr/local/bin/artex-mcp-recorder
+USER 10001:10001
+EXPOSE 3128
+ENTRYPOINT ["/usr/local/bin/artex-mcp-recorder"]
