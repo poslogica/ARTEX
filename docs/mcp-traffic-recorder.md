@@ -30,8 +30,10 @@ Per task and MCP profile:
 5. The recorder MITMs HTTPS, records request/response bodies and metadata to a
    task-scoped store, and tags every record with `task_id` and `mcp_server`.
 6. The panel/runner query API returns only records for the calling task.
-   `traffic_search`, `traffic_get` and evidence binding read through that API;
-   a snapshot is bound only after the task check succeeds.
+   `traffic_search`, `traffic_get`, the task **Traffic view/tab** and evidence
+   binding read through that API; a snapshot is bound only after the task check
+   succeeds. The Traffic tab must query the task recorder, not only the panel's
+   global traffic store.
 7. Pause/delete removes the recorder container, its CA, and its task store.
 
 ## Storage
@@ -73,7 +75,8 @@ writers. Do not choose this unless the per-task store is unworkable.
 
 ## Acceptance criteria
 
-- `nuclei-task` HTTPS scan produces task-bound requests in `traffic_search`.
+- `nuclei-task` HTTPS scan produces task-bound requests in `traffic_search`
+  and in the task's Traffic view/tab.
 - `traffic_get` returns the request/response bodies.
 - A finding can bind a real snapshot from that task.
 - A second task cannot see or bind the first task's traffic.
