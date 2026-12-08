@@ -494,3 +494,23 @@ func TestMarkdownLeavesOutTriagedFindings(t *testing.T) {
 		t.Errorf("all-triaged report still claims findings:\n%s", md)
 	}
 }
+
+func TestMarkdownScannerObservations(t *testing.T) {
+	payload := `{"source":"tool_output","summary":"Nuclei scan of http://nuclei-test/ completed with run_id=20261208T052451Z-9b5625, 4 INFO findings","detail":"run_id 20261208T052451Z-9b5625 targets: http://nuclei-test/\\n[INFO] tech-detect http://nuclei-test/","evidence":"run_id 20261208T052451Z-9b5625 status: exit 0 findings 4","confidence":"observed"}`
+	fact := &db.Node{ID: 250, Kind: db.KindFact, State: "confirmed", Payload: []byte(payload)}
+	md := Markdown(Input{Title: "t", Observations: []*db.Node{fact}})
+	for _, want := range []string{"Scanner observations: **1**", "## Observations", "20261208T052451Z-9b5625", "tech-detect", "**Source:** tool_output"} {
+		if !strings.Contains(md, want) {
+			t.Errorf("missing %q in\n%s", want, md)
+		}
+	}
+}
+
+func TestMarkdownIgnoresNonScanFacts(t *testing.T) {
+	payload := `{"source":"inference","summary":"target fingerprint","detail":"no scanner run here","evidence":"HTTP 200"}`
+	fact := &db.Node{ID: 1, Kind: db.KindFact, State: "confirmed", Payload: []byte(payload)}
+	md := Markdown(Input{Title: "t", Observations: []*db.Node{fact}})
+	if strings.Contains(md, "## Observations") || strings.Contains(md, "Scanner observations") {
+		t.Errorf("non-scan fact rendered as observation:\n%s", md)
+	}
+}
