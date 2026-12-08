@@ -1,0 +1,14 @@
+{
+  "nuclei": {
+    "image": "artex-mcp-nuclei:basewarden",
+    "command": "/usr/local/bin/nuclei-mcp",
+    "args": ["--stdio"],
+    "env": {
+      "NUCLEI_MCP_TASK_SCOPED": "1",
+      "NUCLEI_MCP_SCAN_DIR": "/workspace/.nuclei-scans",
+      "NUCLEI_MCP_TEMPLATES": "/opt/nuclei-templates",
+      "NUCLEI_MCP_BIN": "/usr/local/bin/nuclei"
+    },
+    "memory_mib": 4096
+  }
+}

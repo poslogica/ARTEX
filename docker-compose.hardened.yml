@@ -125,6 +125,10 @@ services:
     build:
       args:
         ARTEX_VERSION: ${ARTEX_VERSION:-dev}
+    environment:
+      ARTEX_MCP_PROFILES_FILE: /etc/artex/mcp-profiles.json
+    volumes:
+      - ./mcp-profiles.json:/etc/artex/mcp-profiles.json:ro
     read_only: true
     tmpfs:
       - /tmp:mode=0700,size=64m

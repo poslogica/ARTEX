@@ -1,0 +1,31 @@
+ARG GOLANG_BASE=basewarden-golang:basewarden
+ARG NUCLEI_MCP_BASE=nuclei-mcp:basewarden
+ARG NUCLEI_TEMPLATES_BASE=nuclei-templates:basewarden
+
+FROM ${GOLANG_BASE} AS bridge
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY sandbox/ ./sandbox/
+COPY cmd/artex-mcp-bridge/ ./cmd/artex-mcp-bridge/
+COPY cmd/artex-exec-wrap/ ./cmd/artex-exec-wrap/
+RUN CGO_ENABLED=0 go build -trimpath -o /out/artex-mcp-bridge ./cmd/artex-mcp-bridge \
+    && CGO_ENABLED=0 go build -trimpath -o /out/artex-exec-wrap ./cmd/artex-exec-wrap
+
+FROM ${NUCLEI_TEMPLATES_BASE} AS templates
+
+FROM ${NUCLEI_MCP_BASE}
+COPY --from=bridge /out/artex-mcp-bridge /usr/local/bin/artex-mcp-bridge
+COPY --from=bridge /out/artex-exec-wrap /usr/local/bin/artex-exec-wrap
+COPY --from=templates /templates /opt/nuclei-templates
+RUN addgroup -g 10001 -S exec \
+    && adduser -u 10001 -S -G exec -h /workspace exec \
+    && mkdir -p /workspace/.nuclei-scans \
+    && chown -R 10001:10001 /workspace \
+    && chmod 0755 /usr/local/bin/artex-mcp-bridge /usr/local/bin/artex-exec-wrap
+ENV NUCLEI_MCP_TASK_SCOPED=1 \
+    NUCLEI_MCP_SCAN_DIR=/workspace/.nuclei-scans \
+    NUCLEI_MCP_TEMPLATES=/opt/nuclei-templates \
+    NUCLEI_MCP_BIN=/usr/local/bin/nuclei
+WORKDIR /workspace
+USER 10001:10001
