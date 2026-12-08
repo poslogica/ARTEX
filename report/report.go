@@ -1,5 +1,6 @@
 // Package report renders a deliverable Markdown report from the exploration
-// graph: confirmed findings (with severity/evidence) (docs §15 P5).
+// graph: confirmed findings (with severity/evidence) and confirmed scanner
+// observations (docs §15 P5).
 package report
 
 import (
@@ -14,12 +15,13 @@ import (
 
 // Input bundles what the report needs.
 type Input struct {
-	Title       string
-	Goal        string
-	GeneratedAt time.Time
-	AssetCounts map[string]int
-	Findings    []*db.Node
-	Coverage    *db.CoverageLedger // nil when the task's coverage feature is off
+	Title        string
+	Goal         string
+	GeneratedAt  time.Time
+	AssetCounts  map[string]int
+	Findings     []*db.Node
+	Observations []*db.Node
+	Coverage     *db.CoverageLedger // nil when the task's coverage feature is off
 
 	// Quality carries the standalone findings-row data (poe level, verification
 	// state, the two attestations, both evidence versions and the reporter-written
@@ -63,6 +65,36 @@ func parseFinding(n *db.Node) findingView {
 	return findingView{VulnClass: p.VulnClass, Name: p.Name, Severity: p.Severity, Summary: p.Summary, PoC: p.Evidence.PoC, Status: p.Status}
 }
 
+type observationView struct {
+	Summary  string
+	Detail   string
+	Evidence string
+	Source   string
+}
+
+// scanObservation keeps confirmed tool-output facts that describe a scanner
+// run. INFO scanner hits are observations, not vulnerabilities; they still
+// belong in the deliverable, under Observations instead of Findings.
+func scanObservation(n *db.Node) (observationView, bool) {
+	if n == nil || n.Kind != db.KindFact || n.State != "confirmed" {
+		return observationView{}, false
+	}
+	var p struct {
+		Summary  string `json:"summary"`
+		Detail   string `json:"detail"`
+		Evidence string `json:"evidence"`
+		Source   string `json:"source"`
+	}
+	if json.Unmarshal(n.Payload, &p) != nil {
+		return observationView{}, false
+	}
+	lower := strings.ToLower(p.Summary + " " + p.Detail + " " + p.Evidence)
+	if p.Source != "tool_output" || (!strings.Contains(lower, "run_id") && !strings.Contains(lower, "nuclei scan")) {
+		return observationView{}, false
+	}
+	return observationView{Summary: p.Summary, Detail: p.Detail, Evidence: p.Evidence, Source: p.Source}, true
+}
+
 var sevRank = map[string]int{"critical": 0, "high": 1, "medium": 2, "low": 3}
 
 // severityRank orders a severity for the report and the exports: critical
@@ -104,6 +136,15 @@ func Markdown(in Input) string {
 	// summary
 	fmt.Fprintf(&b, "## Summary\n\n")
 	fmt.Fprintf(&b, "- Confirmed findings: **%d**\n", len(fs))
+	obs := make([]observationView, 0, len(in.Observations))
+	for _, n := range in.Observations {
+		if v, ok := scanObservation(n); ok {
+			obs = append(obs, v)
+		}
+	}
+	if len(obs) > 0 {
+		fmt.Fprintf(&b, "- Scanner observations: **%d**\n", len(obs))
+	}
 	if excluded > 0 {
 		fmt.Fprintf(&b, "- Left out after triage (false positive, duplicate or ignored): %d\n", excluded)
 	}
@@ -139,6 +180,21 @@ func Markdown(in Input) string {
 			// report written against older evidence is stale on both surfaces or on neither.
 			b.WriteString(staleReportNotice(f.Q.ReportStale()))
 			b.WriteString(detailedReport(f.Q.Report, "**Detailed report:**"))
+		}
+	}
+
+	if len(obs) > 0 {
+		fmt.Fprintf(&b, "## Observations\n\n")
+		for i, o := range obs {
+			fmt.Fprintf(&b, "### %d. Scanner observation\n\n", i+1)
+			fmt.Fprintf(&b, "**Source:** %s\n\n", nz(o.Source, "tool_output"))
+			fmt.Fprintf(&b, "%s\n\n", nz(o.Summary, "Observed scanner output."))
+			if o.Evidence != "" {
+				fmt.Fprintf(&b, "**Evidence:**\n\n%s\n", fencedBlock(o.Evidence))
+			}
+			if o.Detail != "" && o.Detail != o.Summary {
+				fmt.Fprintf(&b, "**Detail:**\n\n%s\n", o.Detail)
+			}
 		}
 	}
 

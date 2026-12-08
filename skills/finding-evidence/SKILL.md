@@ -28,14 +28,14 @@ vulnerability until proven.
   speculative, unreproduced, or `third_party_intel`. `force_register` only to bypass advisory
   **triage**, never the proof rules. Triage `false_positive|duplicate|ignored` blocks goal proof.
 
-## INFO-only scan findings
+## INFO-only scan observations
 
-For an INFO-only scan (for example a Nuclei `http/technologies/` run), register
-**one finding per target and scan run**, not one finding per matched template.
-Set `scan_id` to the scanner run id and use the full run output/all matched
-template IDs as evidence. The server's scan-run key suppresses later INFO
-findings from the same run/target; medium/high findings are never collapsed by
-that key.
+For an INFO-only scan (for example a Nuclei `http/technologies/` run), record
+**one confirmed fact** with `source=tool_output`, the run id, counts, template
+count and evidence path; do **not** call `report_finding`. The deliverable
+renders confirmed tool-output scan facts under **Observations**, separately
+from confirmed vulnerabilities. Never turn a scanner's INFO match into a
+finding merely to make it appear in the report.
 
 ## Activity is not a finding
 

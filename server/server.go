@@ -4904,6 +4904,10 @@ func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "report unavailable: could not load findings, retry")
 		return
 	}
+	observations, obsErr := t.Store.ListAllByKind(db.KindFact, 1000)
+	if obsErr != nil {
+		log.Printf("[report] task=%s observations: %v", t.ID, obsErr)
+	}
 	taskID, _ := strconv.ParseInt(t.ID, 10, 64)
 	counts, _ := s.m.Assets().CountsByTypeForTask(taskID)
 	var ledger *db.CoverageLedger
@@ -4932,7 +4936,7 @@ func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
 	}
 	md := report.Markdown(report.Input{
 		Title: t.Description, Goal: t.Goal, GeneratedAt: time.Now(),
-		AssetCounts: counts, Findings: findings, Coverage: ledger,
+		AssetCounts: counts, Findings: findings, Observations: observations, Coverage: ledger,
 		Quality: quality,
 	})
 	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
