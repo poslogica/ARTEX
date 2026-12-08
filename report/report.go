@@ -120,7 +120,7 @@ func scanObservation(n *db.Node) (observationView, bool) {
 	if host == "" {
 		for _, m := range scanHostRe.FindAllStringSubmatch(corpus, -1) {
 			h := strings.ToLower(strings.Trim(m[1], "."))
-			if h == "nuclei-templates" || strings.HasSuffix(h, ".yaml") {
+			if h == "nuclei-templates" || isScanEvidenceFilename(h) {
 				continue
 			}
 			host = h
@@ -135,6 +135,15 @@ func scanObservation(n *db.Node) (observationView, bool) {
 		group = p.Summary
 	}
 	return observationView{Summary: p.Summary, Detail: p.Detail, Evidence: p.Evidence, Source: p.Source, RunID: runID, GroupKey: group, NodeID: n.ID}, true
+}
+
+func isScanEvidenceFilename(h string) bool {
+	for _, ext := range []string{".jsonl", ".json", ".yaml", ".yml", ".txt", ".log", ".csv", ".xml", ".md", ".png", ".svg", ".html", ".htm", ".gz", ".zip"} {
+		if strings.HasSuffix(h, ext) {
+			return true
+		}
+	}
+	return false
 }
 
 var sevRank = map[string]int{"critical": 0, "high": 1, "medium": 2, "low": 3}
