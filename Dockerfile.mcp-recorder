@@ -6,6 +6,9 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY traffic/ ./traffic/
+COPY db/ ./db/
+COPY egress/ ./egress/
+COPY intercept/ ./intercept/
 COPY cmd/artex-mcp-recorder/ ./cmd/artex-mcp-recorder/
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/artex-mcp-recorder ./cmd/artex-mcp-recorder
 
