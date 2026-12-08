@@ -1,5 +1,5 @@
 {
-  "nuclei": {
+  "nuclei-task": {
     "image": "artex-mcp-nuclei:basewarden-v0.7.1-658-g3cb31eab-bw.2026-W50.3cb31eab4de5",
     "command": "/usr/local/bin/nuclei-mcp",
     "args": [
