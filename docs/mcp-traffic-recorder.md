@@ -29,23 +29,26 @@ Per task and MCP profile:
    scope domains/CIDRs, never-list, DNS pinning, and denial audit.
 5. The recorder MITMs HTTPS, records request/response bodies and metadata to a
    task-scoped store, and tags every record with `task_id` and `mcp_server`.
-6. The panel/runner query API returns only records for the calling task.
-   `traffic_search`, `traffic_get`, the task **Traffic view/tab** and evidence
-   binding read through that API; a snapshot is bound only after the task check
-   succeeds. The Traffic tab must query the task recorder, not only the panel's
-   global traffic store.
+6. The recorder publishes each captured exchange to the panel traffic store
+   with `task_id` and `mcp_server`. The **Global Traffic page** then shows it
+   (all traffic), and the task Traffic tab filters it by task. `traffic_search`,
+   `traffic_get` and evidence binding read the same records; binding verifies
+   the task tag before attaching a snapshot.
 7. Pause/delete removes the recorder container, its CA, and its task store.
 
 ## Storage
 
-Preferred: a per-task SQLite store under
-`data/traffic-tasks/<task_id>/traffic.db`, using the existing `traffic` package
-schema plus a `task_id` column and an `mcp_server` tag. This avoids concurrent
-writers on the panel's global traffic DB. The panel reads it through the
-runner/recorder API; it is not mounted into the MCP container.
+The existing **Global Traffic view** must show these records. The recorder
+therefore captures into its own task-local buffer and publishes task-tagged
+snapshots to the panel through an authenticated ingest API. The panel writes
+them to the shared traffic store with `task_id` and `mcp_server`, using the
+existing serialized store writer; the Global Traffic page and the task Traffic
+tab then read the same store.
 
-Fallback: the shared panel traffic DB with a `task_id` column and serialized
-writers. Do not choose this unless the per-task store is unworkable.
+A separate per-task SQLite database that the Traffic view does not read is not
+acceptable: it would capture data that never appears in the product. If the
+ingest API is deferred, the recorder may write the shared store directly only
+with the same `task_id` tag and SQLite busy/serialization rules.
 
 ## Security boundaries
 
@@ -75,8 +78,8 @@ writers. Do not choose this unless the per-task store is unworkable.
 
 ## Acceptance criteria
 
-- `nuclei-task` HTTPS scan produces task-bound requests in `traffic_search`
-  and in the task's Traffic view/tab.
+- `nuclei-task` HTTPS scan produces task-bound requests in `traffic_search`,
+  in the task Traffic tab, and in the existing Global Traffic page.
 - `traffic_get` returns the request/response bodies.
 - A finding can bind a real snapshot from that task.
 - A second task cannot see or bind the first task's traffic.
