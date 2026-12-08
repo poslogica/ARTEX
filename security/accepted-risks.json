@@ -1090,5 +1090,19 @@
     "package": "tar",
     "reason": "npm's own bundled dependency (npm 10.9.9 and npm@12.2.3 both ship tar 7.5.22; the fix is tar 8.0.0, which no current npm bundles). Not used by ARTEX or its tools directly; a real fix needs a Node/npm release that ships tar 8. Accepted for 90 days.",
     "expires": "2027-03-07"
+  },
+  {
+    "cve": "CVE-2026-140118",
+    "image": "artex:basewarden*",
+    "package": "tar",
+    "reason": "npm's own bundled dependency (npm 10.9.9 and npm@12.2.3 both ship tar 7.5.22; the fix is tar 8.0.0, which no current npm bundles). Not used by ARTEX or its tools directly; a real fix needs a Node/npm release that ships tar 8. Accepted for 90 days.",
+    "expires": "2027-03-07"
+  },
+  {
+    "cve": "CVE-2026-140119",
+    "image": "artex:basewarden*",
+    "package": "tar",
+    "reason": "npm's own bundled dependency (npm 10.9.9 and npm@12.2.3 both ship tar 7.5.22; the fix is tar 8.0.0, which no current npm bundles). Not used by ARTEX or its tools directly; a real fix needs a Node/npm release that ships tar 8. Accepted for 90 days.",
+    "expires": "2027-03-07"
   }
 ]
