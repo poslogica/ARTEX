@@ -558,3 +558,16 @@ func TestMarkdownObservationGroupsByHostWithoutURL(t *testing.T) {
 		t.Fatalf("expected one host-grouped observation:\n%s", md)
 	}
 }
+
+func TestMarkdownFlagsStaleZeroFindingsObservation(t *testing.T) {
+	fact := &db.Node{ID: 500, Kind: db.KindFact, State: "confirmed", Payload: []byte(`{"source":"inference","summary":"Nuclei scan of pentest-ground.com:81 completed with 0 findings","detail":"all 7 were INFO; no real vulnerabilities confirmed","evidence":"run_id 20261208T174004Z-007bdd"}`)}
+	md := Markdown(Input{Title: "t", Observations: []*db.Node{fact}, Findings: []*db.Node{reportNode(1, "high", "Werkzeug console")}})
+	if !strings.Contains(md, "stale") || !strings.Contains(md, "finding above is authoritative") {
+		t.Fatalf("expected stale-observation warning:\n%s", md)
+	}
+	// With no finding, the same observation is not stale.
+	md = Markdown(Input{Title: "t", Observations: []*db.Node{fact}})
+	if strings.Contains(md, "stale") {
+		t.Fatalf("unexpected stale warning with no findings:\n%s", md)
+	}
+}

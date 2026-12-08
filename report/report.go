@@ -83,6 +83,23 @@ var (
 	scanHostRe  = regexp.MustCompile(`(?i)\b(?:https?://)?([a-z0-9][a-z0-9.-]*\.[a-z]{2,})(?::\d+)?`)
 )
 
+// scanObservationClaimsNoFindings detects a scan fact that asserts a final
+// zero-findings result. When a finding exists, that claim is stale: the fact
+// may predate report_finding. The report flags it instead of silently showing
+// a contradiction.
+func scanObservationClaimsNoFindings(o observationView) bool {
+	low := strings.ToLower(o.Summary + " " + o.Detail + " " + o.Evidence)
+	for _, phrase := range []string{
+		"0 findings", "zero findings", "no findings", "no real vulnerabilities",
+		"no vulnerabilities confirmed", "0 real vulnerabilities",
+	} {
+		if strings.Contains(low, phrase) {
+			return true
+		}
+	}
+	return false
+}
+
 // scanObservation keeps confirmed tool-output facts that describe a scanner
 // run. INFO scanner hits are observations, not vulnerabilities; they still
 // belong in the deliverable, under Observations instead of Findings.
@@ -254,6 +271,9 @@ func Markdown(in Input) string {
 				source = "inference (scan output; provenance not raw tool output)"
 			}
 			fmt.Fprintf(&b, "**Source:** %s\n\n", source)
+			if len(fs) > 0 && scanObservationClaimsNoFindings(o) {
+				b.WriteString("> This observation was recorded before a finding was registered; its \"no findings\" statement is stale. The finding above is authoritative.\n\n")
+			}
 			fmt.Fprintf(&b, "%s\n\n", nz(o.Summary, "Observed scanner output."))
 			if o.Evidence != "" {
 				fmt.Fprintf(&b, "**Evidence:**\n\n%s\n", fencedBlock(o.Evidence))

@@ -35,7 +35,10 @@ For an INFO-only scan (for example a Nuclei `http/technologies/` run), record
 count and evidence path; do **not** call `report_finding`. The deliverable
 renders confirmed tool-output scan facts under **Observations**, separately
 from confirmed vulnerabilities. Never turn a scanner's INFO match into a
-finding merely to make it appear in the report.
+finding merely to make it appear in the report. Do not state a final findings
+count in the observation fact. After registering a finding, record a newer scan
+observation fact for the same host/run naming that finding, so the report's
+host-dedupe does not keep a stale "0 findings" statement.
 
 ## Activity is not a finding
 
