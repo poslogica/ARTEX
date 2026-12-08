@@ -1,7 +1,6 @@
 ---
 name: nuclei
 description: "Run authorized Nuclei scans through the locally mounted, basewarden-built nuclei-mcp server. Use for template-based vulnerability checks, technology/exposure detection, and reproducible evidence without fetching templates from the network."
-mcps: nuclei
 ---
 
 # Nuclei (local MCP)
