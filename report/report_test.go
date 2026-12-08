@@ -574,3 +574,18 @@ func TestMarkdownFlagsStaleZeroFindingsObservation(t *testing.T) {
 		t.Fatalf("observation changed without findings:\n%s", md)
 	}
 }
+
+func TestScanObservationHostIgnoresProxyURL(t *testing.T) {
+	corpus := "-proxy http://artex-mcp-recorder-15:3128 -u https://pentest-ground.com:9000/console"
+	if got := scanObservationHost(corpus); got != "pentest-ground.com" {
+		t.Fatalf("host = %q, want pentest-ground.com", got)
+	}
+	// The real anomaly: one fact starts with the proxy URL and the other starts
+	// with the target. Both must group under the target host.
+	a := &db.Node{ID: 1, Kind: db.KindFact, State: "confirmed", Payload: []byte(`{"source":"tool_output","summary":"FINAL RETURN proxy http://artex-mcp-recorder-15:3128 target https://pentest-ground.com:9000/","detail":"target https://pentest-ground.com:9000/console","evidence":"run_id x"}`)}
+	b := &db.Node{ID: 2, Kind: db.KindFact, State: "confirmed", Payload: []byte(`{"source":"inference","summary":"FINAL RETURN target https://pentest-ground.com:9000/","detail":"proxy http://artex-mcp-recorder-15:3128","evidence":"run_id x"}`)}
+	md := Markdown(Input{Title: "t", Observations: []*db.Node{a, b}})
+	if !strings.Contains(md, "Scanner observations: **1**") {
+		t.Fatalf("proxy URL split the observation group:\n%s", md)
+	}
+}
