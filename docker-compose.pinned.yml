@@ -5,12 +5,12 @@ services:
   artex:
     image: artex:basewarden-hardened-v0.7.1-560-gf648c3f6-bw.2026-W50.f648c3f633e2
   artex-egress-proxy:
-    image: artex-egress-proxy:basewarden-v0.7.1-535-ga54dfb5e-bw.2026-W50.a54dfb5e1369
+    image: artex-egress-proxy:basewarden-v0.7.1-562-g983ce30f-bw.2026-W50.983ce30fd442
   artex-runner:
-    image: artex-runner:basewarden-v0.7.1-539-ge28213c3-bw.2026-W50.e28213c304f5
+    image: artex-runner:basewarden-v0.7.1-562-g983ce30f-bw.2026-W50.983ce30fd442
   artex-worker:
-    image: artex-worker:basewarden-v0.7.1-535-ga54dfb5e-bw.2026-W50.a54dfb5e1369
+    image: artex-worker:basewarden-v0.7.1-562-g983ce30f-bw.2026-W50.983ce30fd442
   egress-guard:
-    image: artex-egress-guard:basewarden-v0.7.1-550-gb5f98143-bw.2026-W50.b5f981436f13
+    image: artex-egress-guard:basewarden-v0.7.1-562-g983ce30f-bw.2026-W50.983ce30fd442
   postgres:
     image: basewarden-postgres-16:basewarden-16.15-bw.2026-W50.03c14368360f
