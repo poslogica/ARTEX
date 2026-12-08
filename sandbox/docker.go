@@ -29,10 +29,13 @@ type DockerConfig struct {
 	SocketPath        string                // default /var/run/docker.sock
 	WorkerImage       string                // default artex-worker:local
 	ProxyImage        string                // default artex-egress-proxy:local
+	RecorderImage     string                // default artex-mcp-recorder:local
 	WorkspaceRoot     string                // panel/runner path, default /app/data/tasks
 	HostWorkspaceRoot string                // host path used in Docker bind mounts (defaults to WorkspaceRoot)
 	AuditRoot         string                // proxy-only egress audit log dir (never mounted into worker)
 	HostAuditRoot     string                // host path used in Docker bind mounts for AuditRoot
+	RecorderRoot      string                // task MCP recorder store/CA root (never mounted into worker)
+	HostRecorderRoot  string                // host path used in Docker bind mounts for RecorderRoot
 	TaskNetPrefix     string                // default artex-task-
 	EgressNet         string                // default egress-net
 	EgressSubnet      string                // fixed subnet for the shared egress network ("" = Docker's pool)
@@ -54,13 +57,14 @@ type DockerConfig struct {
 }
 
 type taskContainers struct {
-	mcps      map[string]*mcpContainer // protected by cleanupMu
-	mcpEpoch  uint64                   // protected by mu; invalidates calls arriving before pause/delete
-	taskID    string
-	workerID  string
-	proxyID   string
-	netName   string
-	scopeHash string
+	mcps       map[string]*mcpContainer // protected by cleanupMu
+	mcpEpoch   uint64                   // protected by mu; invalidates calls arriving before pause/delete
+	taskID     string
+	workerID   string
+	proxyID    string
+	recorderID string
+	netName    string
+	scopeHash  string
 	// cleanupMu serializes creation, recovery on exec, and cleanup for this task.
 	// Commands may execute concurrently, but lifecycle changes share this lock.
 	cleanupMu sync.Mutex
@@ -99,6 +103,9 @@ func NewDockerBackend(cfg DockerConfig) *DockerBackend {
 	if cfg.ProxyImage == "" {
 		cfg.ProxyImage = DefaultProxyImage
 	}
+	if cfg.RecorderImage == "" {
+		cfg.RecorderImage = DefaultRecorderImage
+	}
 	if cfg.WorkspaceRoot == "" {
 		cfg.WorkspaceRoot = DefaultWorkspaceRoot
 	}
@@ -107,6 +114,9 @@ func NewDockerBackend(cfg DockerConfig) *DockerBackend {
 	}
 	if cfg.AuditRoot == "" {
 		cfg.AuditRoot = DefaultAuditRoot
+	}
+	if cfg.RecorderRoot == "" {
+		cfg.RecorderRoot = DefaultRecorderRoot
 	}
 	if cfg.HostAuditRoot == "" {
 		cfg.HostAuditRoot = cfg.AuditRoot
@@ -222,6 +232,10 @@ func (b *DockerBackend) Recover(ctx context.Context) (int, error) {
 			// the task's next command. It stays tracked in case removal fails.
 			tc.proxyID = c.ID
 			proxies = append(proxies, c.ID)
+		case ComponentRecorder:
+			// The CA/store live in the recorder data dir; keep it and let
+			// ensureTask restart it if needed.
+			tc.recorderID = c.ID
 		case componentMCP:
 			name := c.Labels[labelMCPName]
 			if mcpNameRE.MatchString(name) {
@@ -646,6 +660,91 @@ func (b *DockerBackend) localAuditDir(taskID string) string {
 	return filepath.Join(b.cfg.AuditRoot, taskID)
 }
 
+func (b *DockerBackend) hostRecorderDir(ctx context.Context, taskID string) string {
+	root := b.cfg.HostRecorderRoot
+	if root == "" {
+		root = b.resolveHostAuditRoot(ctx)
+	}
+	return filepath.Join(root, taskID)
+}
+
+func (b *DockerBackend) localRecorderDir(taskID string) string {
+	return filepath.Join(b.cfg.RecorderRoot, taskID)
+}
+
+// ensureRecorder starts the per-task MITM recorder when administrator MCP
+// profiles exist. The recorder chains to the task egress proxy, so the existing
+// scope and never-list policy still decide every target. Only its CA
+// certificate is ever mounted into an MCP container.
+func (b *DockerBackend) ensureRecorder(ctx context.Context, tc *taskContainers) error {
+	if len(b.cfg.MCPProfiles) == 0 {
+		return nil
+	}
+	if tc.recorderID != "" {
+		if err := b.startContainer(ctx, tc.recorderID); err == nil {
+			return nil
+		}
+		_ = b.removeContainer(ctx, tc.recorderID)
+		tc.recorderID = ""
+	}
+	name := "artex-mcp-recorder-" + tc.taskID
+	b.removeContainer(ctx, name)
+	hostDir := b.hostRecorderDir(ctx, tc.taskID)
+	upstream := "http://artex-egress-" + tc.taskID + ":" + strconv.Itoa(DefaultProxyPort)
+	spec := map[string]any{
+		"Image": b.cfg.RecorderImage,
+		"User":  fmt.Sprintf("%d:%d", WorkerUID, WorkerGID),
+		"Env": []string{
+			"ARTEX_TASK_ID=" + tc.taskID,
+			"ARTEX_MCP_RECORDER_DIR=/data/traffic",
+			"ARTEX_MCP_RECORDER_ADDR=:3128",
+			"ARTEX_MCP_RECORDER_UPSTREAM=" + upstream,
+		},
+		"Labels": map[string]string{
+			LabelTask:      tc.taskID,
+			LabelComponent: ComponentRecorder,
+			LabelManagedBy: ManagedByRunner,
+		},
+		"HostConfig": map[string]any{
+			"ReadonlyRootfs": true,
+			"CapDrop":        []string{"ALL"},
+			"SecurityOpt":    []string{"no-new-privileges:true"},
+			"PidsLimit":      int64(128),
+			"Memory":         int64(512 << 20),
+			"NanoCpus":       int64(500_000_000),
+			"NetworkMode":    tc.netName,
+			"Binds":          []string{hostDir + ":/data/traffic:rw"},
+			"Tmpfs":          map[string]string{"/tmp": "rw,noexec,nosuid,size=64m,uid=10001,gid=10001,mode=0700"},
+		},
+	}
+	id, err := b.createContainer(ctx, name, spec)
+	if err != nil {
+		return err
+	}
+	if err := b.startContainer(ctx, id); err != nil {
+		_ = b.removeContainer(ctx, id)
+		return err
+	}
+	tc.recorderID = id
+	// traffic.Open creates the CA before the proxy starts accepting. Do not hand
+	// the MCP container a bind path that does not exist yet.
+	cert := filepath.Join(hostDir, "_ca", "mitmproxy-ca-cert.pem")
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		if _, err := os.Stat(cert); err == nil {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("MCP recorder CA did not appear at %s", cert)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+}
+
 func scopeFingerprint(domains, cidrs []string) string {
 	d := append([]string(nil), domains...)
 	c := append([]string(nil), cidrs...)
@@ -691,6 +790,9 @@ func (b *DockerBackend) ensureTaskState(ctx context.Context, tc *taskContainers,
 			tc.proxyID = ""
 		}
 		if proxyOK {
+			if err := b.ensureRecorder(ctx, tc); err != nil {
+				return nil, err
+			}
 			if err := b.ensureWorkerStarted(ctx, tc); err != nil {
 				return nil, err
 			}
@@ -713,6 +815,12 @@ func (b *DockerBackend) ensureTaskState(ctx context.Context, tc *taskContainers,
 		log.Printf("[runner] mkdir audit %s: %v", localAudit, err)
 	} else {
 		_ = os.Chown(localAudit, WorkerUID, WorkerGID)
+	}
+	localRecorder := b.localRecorderDir(taskID)
+	if err := os.MkdirAll(localRecorder, 0o770); err != nil {
+		log.Printf("[runner] mkdir recorder %s: %v", localRecorder, err)
+	} else {
+		_ = os.Chown(localRecorder, WorkerUID, WorkerGID)
 	}
 
 	// Ensure per-task internal network (no direct egress) and shared egress-net for the proxy.
@@ -779,6 +887,12 @@ func (b *DockerBackend) ensureTaskState(ctx context.Context, tc *taskContainers,
 		}
 		tc.proxyID = pid
 		tc.scopeHash = sh
+	}
+
+	// The task recorder must be up before any MCP container is created: the MCP
+	// container receives only its CA certificate and its proxy address.
+	if err := b.ensureRecorder(ctx, tc); err != nil {
+		return nil, err
 	}
 
 	// Recover does not know the proxy's scope. After reconciling the proxy,
@@ -1187,6 +1301,11 @@ func (b *DockerBackend) Delete(ctx context.Context, taskID string) error {
 		errs = append(errs, err)
 	} else {
 		tc.proxyID = ""
+	}
+	if err := b.removeContainer(cctx, tc.recorderID); err != nil {
+		errs = append(errs, err)
+	} else {
+		tc.recorderID = ""
 	}
 	if err := b.removeNetwork(cctx, tc.netName); err != nil {
 		errs = append(errs, err)
