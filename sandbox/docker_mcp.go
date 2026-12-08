@@ -106,8 +106,24 @@ func (b *DockerBackend) ensureMCP(ctx context.Context, tc *taskContainers, name 
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
+	proxyHost := "artex-egress-" + tc.taskID
+	proxyScheme := "socks5h"
+	caHost := ""
+	if tc.recorderID != "" {
+		proxyHost = "artex-mcp-recorder-" + tc.taskID
+		proxyScheme = "http"
+		caHost = filepath.Join(b.hostRecorderDir(ctx, tc.taskID), "_ca", "mitmproxy-ca-cert.pem")
+	}
 	config, _ := json.Marshal(p)
-	fingerprint := fmt.Sprintf("%x", sha256.Sum256(config))
+	mode := "egress"
+	if caHost != "" {
+		mode = "recorder:" + caHost
+	}
+	fingerprintInput, _ := json.Marshal(struct {
+		Profile MCPProfile `json:"profile"`
+		Mode    string     `json:"mode"`
+	}{p, mode})
+	fingerprint := fmt.Sprintf("%x", sha256.Sum256(fingerprintInput))
 	if m.id != "" {
 		if m.fingerprint == fingerprint && b.startContainer(ctx, m.id) == nil {
 			return m.id, nil
@@ -116,14 +132,6 @@ func (b *DockerBackend) ensureMCP(ctx context.Context, tc *taskContainers, name 
 			return "", err
 		}
 		m.id = ""
-	}
-	proxyHost := "artex-egress-" + tc.taskID
-	proxyScheme := "socks5h"
-	caHost := ""
-	if tc.recorderID != "" {
-		proxyHost = "artex-mcp-recorder-" + tc.taskID
-		proxyScheme = "http"
-		caHost = filepath.Join(b.hostRecorderDir(ctx, tc.taskID), "_ca", "mitmproxy-ca-cert.pem")
 	}
 	proxyURL := "http://" + proxyHost + ":3128"
 	env := []string{

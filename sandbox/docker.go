@@ -729,7 +729,7 @@ func (b *DockerBackend) ensureRecorder(ctx context.Context, tc *taskContainers) 
 	// traffic.Open creates the CA before the proxy starts accepting. Do not hand
 	// the MCP container a bind path that does not exist yet.
 	cert := filepath.Join(hostDir, "_ca", "mitmproxy-ca-cert.pem")
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(30 * time.Second)
 	for {
 		if _, err := os.Stat(cert); err == nil {
 			return nil
