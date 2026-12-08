@@ -16,6 +16,7 @@ import (
 // casing is accepted; bodies are raw text (binary capture is skipped by the
 // extension, not handled here).
 type ExternalExchange struct {
+	ID              string            `json:"id,omitempty"`
 	Method          string            `json:"method"`
 	URL             string            `json:"url"`
 	Status          int               `json:"status"`
@@ -66,7 +67,10 @@ func (t *Traffic) RecordExternal(e ExternalExchange) error {
 
 	n := t.seq.Add(1)
 	now := time.Now()
-	id := fmt.Sprintf("%d-%04d", now.Unix(), n%10000)
+	id := strings.TrimSpace(e.ID)
+	if id == "" {
+		id = fmt.Sprintf("%d-%04d", now.Unix(), n%10000)
+	}
 
 	if err := t.insertExchange(id, now.Unix(), host, method, db.TemplatePath(u.EscapedPath()), u.String(), status, respCT, len(e.RequestBody), len(e.ResponseBody), reqHead, reqB, respHead, respB); err != nil {
 		slog.Error("[traffic] failed to ingest external exchange", "url", u.String(), "err", err)
