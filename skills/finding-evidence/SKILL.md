@@ -35,9 +35,11 @@ vulnerability until proven.
   Never call `report_finding` for them; use `record_fact` for an observation or
   leave them in the activity trace.
 - Multiple template hits from one scan run against one target/template set are
-  one finding group. Before `report_finding`, dedupe by **run_id + target +
-  template set**; check `list_findings` / `list_task_findings` and extend the
-  existing finding rather than registering the same scan group again.
+  one finding group. Before `report_finding`, dedupe repeated scans by
+  **target + template set** (ignore the run_id; keep the run_id only as
+  evidence for that scan); check `list_findings` / `list_task_findings` and
+  extend the existing finding rather than registering the same scan group
+  again.
 
 ## Bind exact traffic evidence
 
