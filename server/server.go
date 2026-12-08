@@ -3797,6 +3797,9 @@ func (s *Server) getTraffic(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
+	// Pull task-local MCP recorder exchanges into the shared store before the
+	// page is read, so the existing Traffic page sees them.
+	s.ingestMCPRecorders()
 	pq := parseTrafficPageQuery(q)
 	pq.Hosts = hosts
 	pq.MatchNone = q.Get("company") != "" && len(hosts) == 0 // a company owning no host matches nothing
