@@ -6,6 +6,7 @@ package report
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -70,7 +71,10 @@ type observationView struct {
 	Detail   string
 	Evidence string
 	Source   string
+	RunID    string
 }
+
+var scanRunIDRe = regexp.MustCompile(`(?i)\brun[_-]?id\b["']?\s*[:=]?\s*["']?([a-z0-9][a-z0-9._:-]{5,})`)
 
 // scanObservation keeps confirmed tool-output facts that describe a scanner
 // run. INFO scanner hits are observations, not vulnerabilities; they still
@@ -89,10 +93,17 @@ func scanObservation(n *db.Node) (observationView, bool) {
 		return observationView{}, false
 	}
 	lower := strings.ToLower(p.Summary + " " + p.Detail + " " + p.Evidence)
-	if p.Source != "tool_output" || (!strings.Contains(lower, "run_id") && !strings.Contains(lower, "nuclei scan")) {
+	if p.Source != "tool_output" && p.Source != "inference" {
 		return observationView{}, false
 	}
-	return observationView{Summary: p.Summary, Detail: p.Detail, Evidence: p.Evidence, Source: p.Source}, true
+	if !strings.Contains(lower, "run_id") && !strings.Contains(lower, "nuclei scan") {
+		return observationView{}, false
+	}
+	runID := ""
+	if m := scanRunIDRe.FindStringSubmatch(p.Summary + " " + p.Detail + " " + p.Evidence); len(m) >= 2 {
+		runID = strings.ToLower(m[1])
+	}
+	return observationView{Summary: p.Summary, Detail: p.Detail, Evidence: p.Evidence, Source: p.Source, RunID: runID}, true
 }
 
 var sevRank = map[string]int{"critical": 0, "high": 1, "medium": 2, "low": 3}
@@ -137,8 +148,21 @@ func Markdown(in Input) string {
 	fmt.Fprintf(&b, "## Summary\n\n")
 	fmt.Fprintf(&b, "- Confirmed findings: **%d**\n", len(fs))
 	obs := make([]observationView, 0, len(in.Observations))
+	seen := map[string]int{}
 	for _, n := range in.Observations {
 		if v, ok := scanObservation(n); ok {
+			key := v.RunID
+			if key == "" {
+				key = v.Summary
+			}
+			if i, ok := seen[key]; ok {
+				// Prefer the fact whose source is the raw tool output.
+				if obs[i].Source != "tool_output" && v.Source == "tool_output" {
+					obs[i] = v
+				}
+				continue
+			}
+			seen[key] = len(obs)
 			obs = append(obs, v)
 		}
 	}
@@ -187,7 +211,11 @@ func Markdown(in Input) string {
 		fmt.Fprintf(&b, "## Observations\n\n")
 		for i, o := range obs {
 			fmt.Fprintf(&b, "### %d. Scanner observation\n\n", i+1)
-			fmt.Fprintf(&b, "**Source:** %s\n\n", nz(o.Source, "tool_output"))
+			source := nz(o.Source, "tool_output")
+			if source == "inference" {
+				source = "inference (scan output; provenance not raw tool output)"
+			}
+			fmt.Fprintf(&b, "**Source:** %s\n\n", source)
 			fmt.Fprintf(&b, "%s\n\n", nz(o.Summary, "Observed scanner output."))
 			if o.Evidence != "" {
 				fmt.Fprintf(&b, "**Evidence:**\n\n%s\n", fencedBlock(o.Evidence))
