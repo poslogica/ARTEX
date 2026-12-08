@@ -72,9 +72,15 @@ type observationView struct {
 	Evidence string
 	Source   string
 	RunID    string
+	GroupKey string
+	NodeID   int64
 }
 
-var scanRunIDRe = regexp.MustCompile(`(?i)\brun[_-]?id\b["']?\s*[:=]?\s*["']?([a-z0-9][a-z0-9._:-]{5,})`)
+var (
+	scanRunIDRe    = regexp.MustCompile(`(?i)\brun[_-]?id\b["']?\s*[:=]?\s*["']?([a-z0-9][a-z0-9._:-]{5,})`)
+	scanTargetRe   = regexp.MustCompile(`(?i)https?://[^\s"'<>)]+`)
+	scanTemplateRe = regexp.MustCompile(`(?i)(?:templates?|template\s+tree)\s*[:=]?\s*([a-z0-9_./-]*http/[a-z0-9_./-]+)`)
+)
 
 // scanObservation keeps confirmed tool-output facts that describe a scanner
 // run. INFO scanner hits are observations, not vulnerabilities; they still
@@ -99,11 +105,26 @@ func scanObservation(n *db.Node) (observationView, bool) {
 	if !strings.Contains(lower, "run_id") && !strings.Contains(lower, "nuclei scan") {
 		return observationView{}, false
 	}
+	corpus := p.Summary + " " + p.Detail + " " + p.Evidence
 	runID := ""
-	if m := scanRunIDRe.FindStringSubmatch(p.Summary + " " + p.Detail + " " + p.Evidence); len(m) >= 2 {
+	if m := scanRunIDRe.FindStringSubmatch(corpus); len(m) >= 2 {
 		runID = strings.ToLower(m[1])
 	}
-	return observationView{Summary: p.Summary, Detail: p.Detail, Evidence: p.Evidence, Source: p.Source, RunID: runID}, true
+	target, templates := "", ""
+	if m := scanTargetRe.FindString(corpus); m != "" {
+		target = strings.TrimRight(m, ".,;:)")
+	}
+	if m := scanTemplateRe.FindStringSubmatch(corpus); len(m) >= 2 {
+		templates = strings.ToLower(m[1])
+	}
+	group := target + "|" + templates
+	if target == "" && templates == "" {
+		group = runID
+	}
+	if group == "" {
+		group = p.Summary
+	}
+	return observationView{Summary: p.Summary, Detail: p.Detail, Evidence: p.Evidence, Source: p.Source, RunID: runID, GroupKey: group, NodeID: n.ID}, true
 }
 
 var sevRank = map[string]int{"critical": 0, "high": 1, "medium": 2, "low": 3}
@@ -151,13 +172,11 @@ func Markdown(in Input) string {
 	seen := map[string]int{}
 	for _, n := range in.Observations {
 		if v, ok := scanObservation(n); ok {
-			key := v.RunID
-			if key == "" {
-				key = v.Summary
-			}
+			key := v.GroupKey
 			if i, ok := seen[key]; ok {
-				// Prefer the fact whose source is the raw tool output.
-				if obs[i].Source != "tool_output" && v.Source == "tool_output" {
+				// One observation per target/template set; keep the newest run,
+				// preferring raw tool output when the run ids tie.
+				if v.NodeID > obs[i].NodeID || (v.NodeID == obs[i].NodeID && obs[i].Source != "tool_output" && v.Source == "tool_output") {
 					obs[i] = v
 				}
 				continue
