@@ -236,6 +236,10 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	}
 	s.engine.SetKillSwitchConfig(dataDir, s.execPriv)
 	s.engine.SetSandbox(s.sandboxClient, s.sandboxMode, dataDir)
+	m.SetTerminalCleanup(func(taskID string) {
+		time.AfterFunc(45*time.Second, func() { s.cleanupTerminalSandbox(taskID) })
+	})
+	s.startTerminalSandboxSweep()
 	if s.sandboxMode != "" {
 		agent.SetSandboxExecutor(&agent.SandboxExecutor{
 			Mode:          s.sandboxMode,
