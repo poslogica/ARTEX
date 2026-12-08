@@ -1,7 +1,8 @@
 package server
 
 import (
-	"database/sql"
+	"bufio"
+	"encoding/json"
 	"log"
 	"os"
 	"path/filepath"
@@ -11,9 +12,9 @@ import (
 )
 
 // ingestMCPRecorders copies exchanges captured by per-task MCP recorders into
-// the global traffic store. Recorder stores are task-local SQLite databases
-// under <data>/mcp-recorder/<task>/_index/index.sqlite; the panel owns the data
-// directory, so this is a local read, not a network ingest.
+// the global traffic store. The recorder publishes an append-only JSONL journal
+// (<data>/mcp-recorder/<task>/ingest.jsonl); reading that file is safe across
+// containers, while opening the recorder SQLite WAL across a bind mount is not.
 //
 // Exchange IDs are deterministic (mcp-<task>-<source-id>), and RecordExternal
 // uses INSERT OR REPLACE, so refreshing the Traffic page updates rows instead
@@ -36,49 +37,48 @@ func (s *Server) ingestMCPRecorders() {
 		if strings.ContainsAny(taskID, "/\\") || taskID == "" {
 			continue
 		}
-		dbPath := filepath.Join(root, taskID, "_index", "index.sqlite")
-		if _, err := os.Stat(dbPath); err != nil {
+		journal := filepath.Join(root, taskID, "ingest.jsonl")
+		if _, err := os.Stat(journal); err != nil {
 			continue
 		}
-		s.ingestRecorderDB(tr, taskID, dbPath)
+		s.ingestRecorderJournal(tr, taskID, journal)
 	}
 }
 
-func (s *Server) ingestRecorderDB(tr *traffic.Traffic, taskID, dbPath string) {
-	db, err := sql.Open("sqlite", "file:"+dbPath+"?mode=ro&_pragma=busy_timeout(5000)")
+func (s *Server) ingestRecorderJournal(tr *traffic.Traffic, taskID, journal string) {
+	f, err := os.Open(journal)
 	if err != nil {
 		log.Printf("[traffic] recorder ingest open task=%s: %v", taskID, err)
 		return
 	}
-	defer db.Close()
-
-	rows, err := db.Query(`SELECT e.id,e.method,e.url,e.status,b.req_body,b.resp_body
-FROM exchanges e LEFT JOIN exchange_bodies b ON b.id=e.id ORDER BY e.ts`)
-	if err != nil {
-		log.Printf("[traffic] recorder ingest query task=%s: %v", taskID, err)
-		return
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
+	for sc.Scan() {
+		var e struct {
+			ID           string `json:"id"`
+			Method       string `json:"method"`
+			URL          string `json:"url"`
+			Status       int    `json:"status"`
+			RequestBody  string `json:"requestBody"`
+			ResponseBody string `json:"responseBody"`
+		}
+		if json.Unmarshal(sc.Bytes(), &e) != nil || e.URL == "" {
+			continue // a line can be mid-append; it is read on the next page load
+		}
+		ext := traffic.ExternalExchange{
+			ID:           "mcp-" + taskID + "-" + e.ID,
+			Method:       e.Method,
+			URL:          e.URL,
+			Status:       e.Status,
+			RequestBody:  e.RequestBody,
+			ResponseBody: e.ResponseBody,
+		}
+		if err := tr.RecordExternal(ext); err != nil {
+			log.Printf("[traffic] recorder ingest task=%s id=%s: %v", taskID, e.ID, err)
+		}
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var sourceID, method, rawURL string
-		var status int
-		var reqBody, respBody []byte
-		if err := rows.Scan(&sourceID, &method, &rawURL, &status, &reqBody, &respBody); err != nil {
-			continue
-		}
-		e := traffic.ExternalExchange{
-			ID:           "mcp-" + taskID + "-" + sourceID,
-			Method:       method,
-			URL:          rawURL,
-			Status:       status,
-			RequestBody:  string(reqBody),
-			ResponseBody: string(respBody),
-		}
-		if err := tr.RecordExternal(e); err != nil {
-			log.Printf("[traffic] recorder ingest task=%s id=%s: %v", taskID, sourceID, err)
-		}
-	}
-	if err := rows.Err(); err != nil {
-		log.Printf("[traffic] recorder ingest rows task=%s: %v", taskID, err)
+	if err := sc.Err(); err != nil {
+		log.Printf("[traffic] recorder ingest scan task=%s: %v", taskID, err)
 	}
 }

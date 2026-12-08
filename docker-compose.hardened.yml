@@ -144,7 +144,7 @@ services:
       ARTEX_HOST_WORKSPACE_ROOT: ${ARTEX_HOST_WORKSPACE_ROOT:-${PWD}/data/tasks}
       ARTEX_HOST_AUDIT_ROOT: ${ARTEX_HOST_AUDIT_ROOT:-${PWD}/data/egress-audit}
       ARTEX_MCP_PROFILES_FILE: /etc/artex/mcp-profiles.json
-      ARTEX_MCP_RECORDER_IMAGE: ${ARTEX_MCP_RECORDER_IMAGE:-artex-mcp-recorder:basewarden-v0.7.1-700-gcc85d29a-bw.2026-W50.cc85d29a0907}
+      ARTEX_MCP_RECORDER_IMAGE: ${ARTEX_MCP_RECORDER_IMAGE:-artex-mcp-recorder:basewarden-v0.7.1-711-ga0922ead-bw.2026-W50.a0922eada574}
       ARTEX_MCP_RECORDER_ROOT: ${ARTEX_MCP_RECORDER_ROOT:-/app/data/mcp-recorder}
       ARTEX_HOST_MCP_RECORDER_ROOT: ${ARTEX_HOST_MCP_RECORDER_ROOT:-${PWD}/data/mcp-recorder}
     volumes:
