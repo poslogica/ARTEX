@@ -287,12 +287,13 @@ type Manager struct {
 	// taskStateMu preserves commit order between PostgreSQL lifecycle writes and
 	// their in-memory mirrors. lifecycleMu makes snapshots race-free, but without
 	// this outer write lock an older request could commit first and publish last.
-	taskStateMu sync.Mutex
-	mu          sync.RWMutex
-	tasks       map[string]*Task
-	active      string
-	trafficOn   bool // traffic capture switch (off by default; settings.traffic_capture)
-	llmRecOn    bool // LLM recording switch (off by default; settings.llm_record)
+	taskStateMu     sync.Mutex
+	terminalCleanup func(string) // set by Server; removes a finished task's sandbox
+	mu              sync.RWMutex
+	tasks           map[string]*Task
+	active          string
+	trafficOn       bool // traffic capture switch (off by default; settings.traffic_capture)
+	llmRecOn        bool // LLM recording switch (off by default; settings.llm_record)
 	// Web search switch and source (off by default; settings.web_search_*). brave-free needs braveKey; tavily needs tavilyKey;
 	// keenable works keyless or with keenableKey.
 	// webSearchProxy is a separate egress proxy (http/https/socks5), unrelated to the MITM proxy that records traffic.
@@ -1774,6 +1775,16 @@ func (m *Manager) StampTaskFirstRun(id string) (int64, error) {
 	return dlUnix, nil
 }
 
+// SetTerminalCleanup registers the sandbox cleanup hook for terminal tasks.
+// The hook is set once at Server startup and must not block the status write.
+func (m *Manager) SetTerminalCleanup(fn func(string)) { m.terminalCleanup = fn }
+
+func (m *Manager) runTerminalCleanup(id string) {
+	if fn := m.terminalCleanup; fn != nil {
+		fn(id)
+	}
+}
+
 // SetTaskStatusGuarded sets a TERMINAL status only if the task isn't already terminal
 // (resolves the completed↔timeout race — first terminal writer wins). Reflects the
 // won status on the live handle. won=false means another terminal already stuck.
@@ -1799,7 +1810,10 @@ func (m *Manager) SetTaskStatusGuarded(id, status, endReason string) (won bool, 
 		})
 	}
 	m.mu.Unlock()
-	m.extractLessons(n)
+	if pgdb.IsTerminal(status) {
+		m.extractLessons(n)
+		m.runTerminalCleanup(id)
+	}
 	return true, nil
 }
 
@@ -1833,6 +1847,7 @@ func (m *Manager) SetTaskStatus(id, status string) error {
 	m.mu.Unlock()
 	if pgdb.IsTerminal(status) {
 		m.extractLessons(n)
+		m.runTerminalCleanup(id)
 	}
 	return nil
 }
