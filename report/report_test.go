@@ -549,3 +549,12 @@ func TestMarkdownObservationKeepsNewestRunPerTargetTemplates(t *testing.T) {
 		t.Fatalf("expected newest run only:\n%s", md)
 	}
 }
+
+func TestMarkdownObservationGroupsByHostWithoutURL(t *testing.T) {
+	withURL := &db.Node{ID: 402, Kind: db.KindFact, State: "confirmed", Payload: []byte(`{"source":"tool_output","summary":"run_id 20261208T072228Z-02f22f target https://pentest-ground.com:4280/","detail":"templates http/technologies/","evidence":"run_id 20261208T072228Z-02f22f"}`)}
+	bare := &db.Node{ID: 401, Kind: db.KindFact, State: "confirmed", Payload: []byte(`{"source":"inference","summary":"scan of pentest-ground.com run_id 20261208T063358Z-14781f","detail":"templates /opt/nuclei-templates","evidence":"run_id 20261208T063358Z-14781f"}`)}
+	md := Markdown(Input{Title: "t", Observations: []*db.Node{withURL, bare}})
+	if !strings.Contains(md, "Scanner observations: **1**") || !strings.Contains(md, "20261208T072228Z-02f22f") {
+		t.Fatalf("expected one host-grouped observation:\n%s", md)
+	}
+}

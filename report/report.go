@@ -6,6 +6,7 @@ package report
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"regexp"
 	"sort"
 	"strings"
@@ -77,9 +78,9 @@ type observationView struct {
 }
 
 var (
-	scanRunIDRe    = regexp.MustCompile(`(?i)\brun[_-]?id\b["']?\s*[:=]?\s*["']?([a-z0-9][a-z0-9._:-]{5,})`)
-	scanTargetRe   = regexp.MustCompile(`(?i)https?://[^\s"'<>)]+`)
-	scanTemplateRe = regexp.MustCompile(`(?i)(?:templates?|template\s+tree)\s*[:=]?\s*([a-z0-9_./-]*http/[a-z0-9_./-]+)`)
+	scanRunIDRe = regexp.MustCompile(`(?i)\brun[_-]?id\b["']?\s*[:=]?\s*["']?([a-z0-9][a-z0-9._:-]{5,})`)
+	scanURLRe   = regexp.MustCompile(`(?i)https?://[^\s"'<>)]+`)
+	scanHostRe  = regexp.MustCompile(`(?i)\b(?:https?://)?([a-z0-9][a-z0-9.-]*\.[a-z]{2,})(?::\d+)?`)
 )
 
 // scanObservation keeps confirmed tool-output facts that describe a scanner
@@ -110,15 +111,24 @@ func scanObservation(n *db.Node) (observationView, bool) {
 	if m := scanRunIDRe.FindStringSubmatch(corpus); len(m) >= 2 {
 		runID = strings.ToLower(m[1])
 	}
-	target, templates := "", ""
-	if m := scanTargetRe.FindString(corpus); m != "" {
-		target = strings.TrimRight(m, ".,;:)")
+	host := ""
+	if m := scanURLRe.FindString(corpus); m != "" {
+		if u, err := url.Parse(strings.TrimRight(m, ".,;:)")); err == nil {
+			host = strings.ToLower(u.Hostname())
+		}
 	}
-	if m := scanTemplateRe.FindStringSubmatch(corpus); len(m) >= 2 {
-		templates = strings.ToLower(m[1])
+	if host == "" {
+		for _, m := range scanHostRe.FindAllStringSubmatch(corpus, -1) {
+			h := strings.ToLower(strings.Trim(m[1], "."))
+			if h == "nuclei-templates" || strings.HasSuffix(h, ".yaml") {
+				continue
+			}
+			host = h
+			break
+		}
 	}
-	group := target + "|" + templates
-	if target == "" && templates == "" {
+	group := host
+	if group == "" {
 		group = runID
 	}
 	if group == "" {
