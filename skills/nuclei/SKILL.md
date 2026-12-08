@@ -7,6 +7,15 @@ description: "Run authorized Nuclei scans through the locally mounted, basewarde
 
 Use the `nuclei` MCP server (`mcp__nuclei__*`) for template-based scanning.
 
+## Recorded task-scoped scans
+
+For scans whose HTTP(S) traffic must be recorded and bound to the task, use the
+`nuclei-task` MCP (`mcp__nuclei-task__*`) inside a task. The runner starts it in
+the task network behind the task recording proxy; the target must be externally
+routable and in the task scope. Private/internal targets are refused by the
+task egress policy (`10/8`, `172.16/12`, `192.168/16`, etc.), so use the shared
+`nuclei` MCP for local lab targets that intentionally bypass the task proxy.
+
 ## Before scanning
 
 - Authorized targets are listed in `nuclei/scope.txt` (hostname, `*.wildcard`, or

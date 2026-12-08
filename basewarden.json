@@ -106,6 +106,22 @@
           "egress-guard"
         ]
       }
+    },
+    {
+      "Name": "nuclei-mcp",
+      "Tag": "nuclei-mcp:basewarden",
+      "External": true
+    },
+    {
+      "Name": "nuclei-templates",
+      "Tag": "nuclei-templates:basewarden",
+      "External": true
+    },
+    {
+      "Name": "artex-mcp-nuclei",
+      "Dockerfile": "Dockerfile.mcp-nuclei",
+      "Tag": "artex-mcp-nuclei:basewarden",
+      "Context": "."
     }
   ],
   "scan": {

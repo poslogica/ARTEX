@@ -143,6 +143,9 @@ services:
       # proxy never depend on mountinfo resolution inside the runner container.
       ARTEX_HOST_WORKSPACE_ROOT: ${ARTEX_HOST_WORKSPACE_ROOT:-${PWD}/data/tasks}
       ARTEX_HOST_AUDIT_ROOT: ${ARTEX_HOST_AUDIT_ROOT:-${PWD}/data/egress-audit}
+      ARTEX_MCP_PROFILES_FILE: /etc/artex/mcp-profiles.json
+    volumes:
+      - ./mcp-profiles.json:/etc/artex/mcp-profiles.json:ro
     logging:
       driver: "json-file"
       options:
