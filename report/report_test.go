@@ -514,3 +514,21 @@ func TestMarkdownIgnoresNonScanFacts(t *testing.T) {
 		t.Errorf("non-scan fact rendered as observation:\n%s", md)
 	}
 }
+
+func TestMarkdownInferredScanObservationDedupesRun(t *testing.T) {
+	payload := func(summary string) []byte {
+		return []byte(`{"source":"inference","summary":"` + summary + `","detail":"Nuclei scan run ID: 20261208T054753Z-4bb627, target https://pentest-ground.com:4280/","evidence":"run_id 20261208T054753Z-4bb627","confidence":"inferred"}`)
+	}
+	a := &db.Node{ID: 258, Kind: db.KindFact, State: "confirmed", Payload: payload("Nuclei scan of pentest-ground.com returned 6 INFO findings")}
+	b := &db.Node{ID: 260, Kind: db.KindFact, State: "confirmed", Payload: payload("Evidence file for run 20261208T054753Z-4bb627")}
+	md := Markdown(Input{Title: "t", Observations: []*db.Node{a, b}})
+	if n := strings.Count(md, "### 1. Scanner observation"); n != 1 {
+		t.Fatalf("expected one deduped observation, got %d in\n%s", n, md)
+	}
+	if strings.Contains(md, "### 2. Scanner observation") {
+		t.Fatalf("duplicate run rendered twice:\n%s", md)
+	}
+	if !strings.Contains(md, "20261208T054753Z-4bb627") || !strings.Contains(md, "Source:** inference") {
+		t.Fatalf("inferred observation missing run/source in\n%s", md)
+	}
+}
