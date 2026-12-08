@@ -48,9 +48,13 @@ func main() {
 			log.Fatalf("[mcp-recorder] upstream egress proxy: %v", err)
 		}
 	}
-	if err := tr.Start(); err != nil {
-		log.Fatalf("[mcp-recorder] start: %v", err)
-	}
+	// Traffic.Start blocks while the proxy serves. Keep the recorder's own
+	// journal writer and signal handler on the main goroutine.
+	go func() {
+		if err := tr.Start(); err != nil {
+			log.Printf("[mcp-recorder] proxy stopped: %v", err)
+		}
+	}()
 
 	log.Printf("[mcp-recorder] task=%s proxy=%s ca=%s upstream=%s", taskID, tr.ProxyAddr(), tr.CACertPath(), upstream)
 	go publishIngest(tr, filepath.Join(dir, "ingest.jsonl"))
