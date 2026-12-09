@@ -1,6 +1,7 @@
 package traffic
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -81,5 +82,42 @@ func TestRecordExternalRejectsBadInput(t *testing.T) {
 	}
 	if n, _ := tr.Count(); n != 0 {
 		t.Fatalf("rejected exchanges were stored: count=%d", n)
+	}
+}
+
+// TestRecordExternalReplayReplacesFTSRow covers recorder-journal replay: a
+// repeated id replaces the exchange row, which gets a new rowid, so the previous
+// full-text row must be dropped or every replay leaks an orphan index row.
+func TestRecordExternalReplayReplacesFTSRow(t *testing.T) {
+	tr, _ := openTraffic(t)
+	e := ExternalExchange{
+		ID:              "mcp-4-1",
+		Method:          "GET",
+		URL:             "https://example.com/search?q=x",
+		Status:          200,
+		ResponseHeaders: map[string]string{"content-type": "text/plain"},
+	}
+	for i := 0; i < 3; i++ {
+		e.ResponseBody = fmt.Sprintf("replay body %d", i)
+		if err := tr.RecordExternal(e); err != nil {
+			t.Fatalf("replay %d: %v", i, err)
+		}
+	}
+	var n int
+	if err := tr.DB().QueryRow(`SELECT COUNT(*) FROM ex_fts`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("ex_fts rows = %d after 3 replays of one id, want 1", n)
+	}
+	rows, total, err := tr.Page(PageQuery{Body: "replay body 2", RespMin: -1, RespMax: -1}, 0, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 1 || len(rows) != 1 {
+		t.Fatalf("body search after replay = %d rows (total %d), want 1", len(rows), total)
+	}
+	if _, total, _ := tr.Page(PageQuery{Body: "replay body 0", RespMin: -1, RespMax: -1}, 0, 10); total != 0 {
+		t.Fatalf("a body replaced by a replay is still searchable")
 	}
 }
