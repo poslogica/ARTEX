@@ -55,6 +55,16 @@ func TestExtractDeclaredURLs(t *testing.T) {
 
 // A name that a name rule blocks is blocked on the name as written: no lookup
 // is made for it, nor for another name of the same call that no rule blocks.
+func TestSandboxProxyHostIsNotATarget(t *testing.T) {
+	in, _ := json.Marshal(map[string]string{
+		"command": "curl -x http://artex-mcp-recorder-22:3128 -m 30 https://192.168.90.213:22/",
+	})
+	want := []Target{{Kind: "ip", Host: "192.168.90.213", Port: 22}}
+	if got := ExtractTargets("Bash", in); !slices.Equal(got, want) {
+		t.Fatalf("targets = %+v, want %+v", got, want)
+	}
+}
+
 func TestBlockRuleOnDeclaredNameNeedsNoLookup(t *testing.T) {
 	for _, rule := range []db.AssetInterceptRule{
 		{Enabled: true, Kind: "exact_domain", Pattern: "blocked.example.com"},
