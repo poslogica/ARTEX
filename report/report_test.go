@@ -589,3 +589,14 @@ func TestScanObservationHostIgnoresProxyURL(t *testing.T) {
 		t.Fatalf("proxy URL split the observation group:\n%s", md)
 	}
 }
+
+func TestScanObservationAcceptsConsolidatedNucleiRun(t *testing.T) {
+	// The consolidated close-out fact often says "Nuclei run ..." without the
+	// literal run_id or "nuclei scan" tokens. It must still supersede the
+	// earlier per-phase fact in the report.
+	fact := &db.Node{ID: 385, Kind: db.KindFact, State: "confirmed", Payload: []byte(`{"source":"tool_output","summary":"Consolidated observation for https://pentest-ground.com:7001/: worker curl root=404/robots=404, traffic IDs mcp-17-0001/0002; Nuclei run 20261209T012529Z-097bc8 completed, 2 info matches","detail":"worker curl via $HTTPS_PROXY; SOCKS check succeeded; evidence 2 lines","evidence":"mcp-17-0001 GET / -> 404"}`)}
+	md := Markdown(Input{Title: "t", Observations: []*db.Node{fact}})
+	if !strings.Contains(md, "Scanner observations: **1**") {
+		t.Fatalf("consolidated Nuclei run fact was filtered out:\n%s", md)
+	}
+}
