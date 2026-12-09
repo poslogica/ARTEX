@@ -119,7 +119,8 @@ func fencedCodeEnd(s string, p, n int) int {
 		(c != '`' || strings.IndexByte(s[p+n:lineEnd(s, p)], '`') < 0)
 	span := -1
 	for k := p + n; k < len(s); {
-		if s[k] == '\n' {
+		switch s[k] {
+		case '\n':
 			if !container {
 				// Inside a paragraph, a fence line starts a block of its own. In
 				// a list item or a blockquote it is content of the fence that is
@@ -134,13 +135,13 @@ func fencedCodeEnd(s string, p, n int) int {
 				return e
 			}
 			k++
-		} else if s[k] == c {
+		case c:
 			m := runLen(s, k)
 			if m == n && span < 0 {
 				span = k + m
 			}
 			k += m
-		} else {
+		default:
 			k++
 		}
 		if span >= 0 && !container {

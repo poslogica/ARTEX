@@ -817,7 +817,7 @@ func (s *Server) runHTTPTool(ctx context.Context, key string, execRaw json.RawMe
 	// The current egress governor paces every request and redirect hop per host
 	// under the noise profile (off by default: the base transport itself). It is
 	// resolved per request, so a changed profile applies to the next call.
-	var base http.RoundTripper = http.DefaultTransport
+	var base = http.DefaultTransport
 	tr, recorder := s.httpToolTransport(ctx, key, toolProxy)
 	if httpToolTransportHook != nil {
 		httpToolTransportHook()

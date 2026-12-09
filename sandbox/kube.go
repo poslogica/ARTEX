@@ -1101,7 +1101,7 @@ func (b *KubernetesBackend) setupTask(ctx context.Context, kt *kubeTask, sh stri
 	}
 	for _, p := range pods.Items {
 		m := p.Metadata
-		if !(keepProxy && m.Name == kt.proxyPod) && !(keepWorker && m.Name == kt.workerPod) {
+		if (!keepProxy || m.Name != kt.proxyPod) && (!keepWorker || m.Name != kt.workerPod) {
 			if _, err := b.deletePodAndWait(ctx, m.Name, m.UID); err != nil {
 				return err
 			}

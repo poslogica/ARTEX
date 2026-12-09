@@ -162,7 +162,7 @@ func TestSideUsageRecordedOnceOnConsumerCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pg.Close()
+	defer func() { _ = pg.Close() }()
 	// full: read to the end. cancel: cancel ctx, then stop reading.
 	// abandon: stop reading before message_stop with ctx still live.
 	for _, mode := range []string{"full", "cancel", "abandon"} {

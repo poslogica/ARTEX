@@ -39,7 +39,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.Int64Var(&limits.MaxManifestBytes, "max-manifest-bytes", limits.MaxManifestBytes, "fail a binding whose manifest.json is larger than this")
 	fs.Int64Var(&limits.MaxExpandedBytes, "max-expanded-bytes", limits.MaxExpandedBytes, "refuse a ZIP whose entries expand past this in total")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "usage: artex-evidence-verify [flags] findings.zip")
+		_, _ = fmt.Fprintln(stderr, "usage: artex-evidence-verify [flags] findings.zip")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -50,7 +50,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if _, err := exportverify.ParsePin(*expected); err != nil {
-		fmt.Fprintln(stderr, "artex-evidence-verify: -sha256:", err)
+		_, _ = fmt.Fprintln(stderr, "artex-evidence-verify: -sha256:", err)
 		return 2
 	}
 
@@ -82,7 +82,7 @@ func printText(w io.Writer, res exportverify.Result) {
 		fmt.Fprintf(w, "archive sha256: %s (%d bytes)\n", res.SHA256, res.ArchiveBytes)
 		switch res.Pin {
 		case exportverify.PinMatched:
-			fmt.Fprintln(w, "independent digest: matched; these are the bytes the supplied SHA-256 names")
+			_, _ = fmt.Fprintln(w, "independent digest: matched; these are the bytes the supplied SHA-256 names")
 		case exportverify.PinMismatched:
 			fmt.Fprintln(w, "independent digest: MISMATCHED; this is not the file the supplied SHA-256 names")
 		default:

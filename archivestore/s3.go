@@ -70,7 +70,7 @@ func New(c Config) (*Store, error) {
 		}
 	}
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") ||
-		(u.Scheme != "https" && !(u.Scheme == "http" && loopback)) {
+		(u.Scheme != "https" && (u.Scheme != "http" || !loopback)) {
 		return nil, errors.New("archive S3 endpoint must be an HTTPS origin (HTTP allowed only on loopback)")
 	}
 	c.Prefix = strings.Trim(c.Prefix, "/")

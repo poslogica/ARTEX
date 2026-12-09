@@ -21,7 +21,7 @@ func clearPGComponentEnv(t *testing.T) {
 func TestPostgresDSNPrecedence(t *testing.T) {
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "config.json")
-	os.WriteFile(cfgPath, []byte(`{"database":{"host":"10.1.2.3","port":6000,"user":"u","password":"p","dbname":"d","sslmode":"require"}}`), 0o644)
+	_ = os.WriteFile(cfgPath, []byte(`{"database":{"host":"10.1.2.3","port":6000,"user":"u","password":"p","dbname":"d","sslmode":"require"}}`), 0o644)
 	t.Setenv("ARTEX_CONFIG", cfgPath)
 	clearPGComponentEnv(t)
 
@@ -47,7 +47,7 @@ func TestPostgresDSNPrecedence(t *testing.T) {
 	}
 
 	// full dsn in config file is used verbatim
-	os.WriteFile(cfgPath, []byte(`{"database":{"dsn":"postgres://full/dsn"}}`), 0o644)
+	_ = os.WriteFile(cfgPath, []byte(`{"database":{"dsn":"postgres://full/dsn"}}`), 0o644)
 	t.Setenv("ARTEX_CONFIG", cfgPath)
 	if got, _, err := PostgresDSN(); err != nil || got != "postgres://full/dsn" {
 		t.Fatalf("file dsn verbatim, got %q err %v", got, err)
@@ -185,7 +185,7 @@ func TestRedactUnicodeCaseFoldedSecrets(t *testing.T) {
 func TestMalformedConfigIsAnError(t *testing.T) {
 	cfgPath := filepath.Join(t.TempDir(), "config.json")
 	// What install.sh used to write for a password containing a double quote.
-	os.WriteFile(cfgPath, []byte(`{"database":{"host":"h","password":"a"b","dbname":"d"},"skill_dir":"/s"}`), 0o644)
+	_ = os.WriteFile(cfgPath, []byte(`{"database":{"host":"h","password":"a"b","dbname":"d"},"skill_dir":"/s"}`), 0o644)
 	t.Setenv("ARTEX_CONFIG", cfgPath)
 	t.Setenv("ARTEX_PG_DSN", "")
 	clearPGComponentEnv(t)

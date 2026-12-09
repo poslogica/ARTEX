@@ -244,7 +244,7 @@ func TestTaskProxyScanNoRouteInconclusive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer silent.Close()
+	defer func() { _ = silent.Close() }()
 	var held []net.Conn
 	var heldMu sync.Mutex
 	go func() {

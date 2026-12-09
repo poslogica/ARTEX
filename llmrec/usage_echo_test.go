@@ -94,7 +94,7 @@ func TestStreamUsageEchoLedgerRow(t *testing.T) {
 	if err != nil {
 		db.SkipPGUnavailable(t, err)
 	}
-	defer pg.Close()
+	defer func() { _ = pg.Close() }()
 	if err := pg.EnsureLLMUsageTable(); err != nil {
 		t.Fatal(err)
 	}

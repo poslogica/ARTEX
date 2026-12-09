@@ -70,7 +70,7 @@ func TestClient_UploadPostsMultipartFile(t *testing.T) {
 			t.Errorf("form file: %v", err)
 			return
 		}
-		defer file.Close()
+		defer func() { _ = file.Close() }()
 		if header.Filename != "sample.bin" {
 			t.Errorf("filename = %q", header.Filename)
 		}

@@ -401,7 +401,7 @@ FROM intercept_pending WHERE task_id=$1 ORDER BY id`, g.task)
 	if err != nil {
 		g.t.Fatal(err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []approvalRow
 	for rows.Next() {
 		var r approvalRow

@@ -193,7 +193,7 @@ func captureRunSession(ctx context.Context, s *agentcore.Session, input string, 
 				}
 				u := ev.Terminal.Usage // cumulative token usage for this session
 				code, _, _, hasAbort := AbortReason(ctx)
-				isErr := ev.Terminal.Err != nil && !(hasAbort && code == "operator_handoff")
+				isErr := ev.Terminal.Err != nil && (!hasAbort || code != "operator_handoff")
 				rec(db.Activity{Kind: "result", IsError: isErr,
 					Summary: firstLine(sum, 400), Detail: detail,
 					InputTokens: &u.InputTokens, OutputTokens: &u.OutputTokens,

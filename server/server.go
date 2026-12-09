@@ -2215,7 +2215,7 @@ func (s *Server) seed(t *Task, text string) {
 	}
 
 	u := scheme + "://" + host
-	if !(scheme == "https" && port == 443) && !(scheme == "http" && port == 80) {
+	if (scheme != "https" || port != 443) && (scheme != "http" || port != 80) {
 		u += ":" + strconv.Itoa(port)
 	}
 	var rootID int64

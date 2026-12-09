@@ -105,7 +105,7 @@ func serve(name, encoded string) error {
 	if err != nil {
 		return err
 	}
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 	tctx, tcancel := context.WithTimeout(ctx, 30*time.Second)
 	tools, err := client.Tools(tctx)
 	tcancel()
@@ -123,7 +123,7 @@ func serve(name, encoded string) error {
 	if err != nil {
 		return err
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 	defer os.Remove(socket)
 	if err := os.Chmod(socket, 0600); err != nil {
 		return err
@@ -184,7 +184,7 @@ func bridgeHandler(name string, descriptors []sandbox.MCPTool, lookup map[string
 		}
 		b, err := json.Marshal(out)
 		if err != nil || len(b) > sandbox.MCPMaxBytes {
-			http.Error(w, "MCP response exceeds limit", 502)
+			http.Error(w, "MCP response exceeds limit", http.StatusBadGateway)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")

@@ -93,19 +93,19 @@ func buildCombinedCA(recorderCA, out string, systemCandidates []string) (string,
 	tmp := f.Name()
 	cleanup := func() { _ = os.Remove(tmp) }
 	if _, err := f.Write(system); err != nil {
-		f.Close()
+		_ = f.Close()
 		cleanup()
 		return "", err
 	}
 	ca, err := os.ReadFile(recorderCA)
 	if err != nil {
-		f.Close()
+		_ = f.Close()
 		cleanup()
 		return "", err
 	}
 	if len(system) > 0 && system[len(system)-1] != '\n' {
 		if _, err := f.Write([]byte("\n")); err != nil {
-			f.Close()
+			_ = f.Close()
 			cleanup()
 			return "", err
 		}

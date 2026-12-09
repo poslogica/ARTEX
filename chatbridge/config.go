@@ -57,7 +57,7 @@ func PrepareConfigUpdate(kind string, stored, incoming map[string]any) (map[stri
 		if !present {
 			continue
 		}
-		if fmt.Sprint(in) != fmt.Sprint(stored[k]) && !(in == "" && stored[k] == nil) {
+		if fmt.Sprint(in) != fmt.Sprint(stored[k]) && (in != "" || stored[k] != nil) {
 			changed = true
 		}
 	}

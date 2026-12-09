@@ -33,12 +33,12 @@ func TestLegacySSEClientDiscoverAndCall(t *testing.T) {
 			mu.Unlock()
 			w.Header().Set("Content-Type", "text/event-stream")
 			w.Header().Set("Cache-Control", "no-cache")
-			fmt.Fprintf(w, "event: endpoint\ndata: %s/message?sessionId=%s\n\n", "http://"+r.Host, id)
+			_, _ = fmt.Fprintf(w, "event: endpoint\ndata: %s/message?sessionId=%s\n\n", "http://"+r.Host, id)
 			flusher.Flush()
 			for {
 				select {
 				case payload := <-messages:
-					fmt.Fprintf(w, "event: message\ndata: %s\n\n", payload)
+					_, _ = fmt.Fprintf(w, "event: message\ndata: %s\n\n", payload)
 					flusher.Flush()
 				case <-r.Context().Done():
 					return
@@ -96,7 +96,7 @@ func TestLegacySSEClientDiscoverAndCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	tools, err := c.Tools(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -215,7 +215,7 @@ func TestParseMCPURL(t *testing.T) {
 func TestLegacySSERefusesCrossOriginEndpoint(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
-		fmt.Fprint(w, "event: endpoint\ndata: http://evil.invalid/message\n\n")
+		_, _ = fmt.Fprint(w, "event: endpoint\ndata: http://evil.invalid/message\n\n")
 		w.(http.Flusher).Flush()
 		<-r.Context().Done()
 	}))

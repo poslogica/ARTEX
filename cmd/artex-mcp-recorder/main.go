@@ -43,7 +43,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("[mcp-recorder] open traffic store: %v", err)
 	}
-	defer tr.Close()
+	defer func() { _ = tr.Close() }()
 	if upstream != "" {
 		if err := tr.SetUpstreamProxy(upstream); err != nil {
 			log.Fatalf("[mcp-recorder] upstream egress proxy: %v", err)
@@ -112,7 +112,7 @@ FROM exchanges e LEFT JOIN exchange_bodies b ON b.id=e.id WHERE e.rowid>? ORDER 
 			}
 			_, _ = w.Write(append(line, '\n'))
 		}
-		rows.Close()
+		_ = rows.Close()
 		_ = w.Flush()
 		_ = f.Sync()
 	}

@@ -177,7 +177,7 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	now := time.Now()
 	state := "retrying"
 	next := now.Add(30 * time.Second)
-	var nextPtr *time.Time = &next
+	var nextPtr = &next
 	var empty *PlanningNoProgressError
 	if errors.As(err, &empty) {
 		state = "stalled"

@@ -505,8 +505,8 @@ func drain(e *zip.File, h hash.Hash) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer rc.Close()
-	var w io.Writer = io.Discard
+	defer func() { _ = rc.Close() }()
+	var w = io.Discard
 	if h != nil {
 		w = h
 	}
@@ -538,7 +538,7 @@ func checkGroup(g *group, limits Limits, res *Result) {
 		return
 	}
 	raw, err := io.ReadAll(rc)
-	rc.Close()
+	_ = rc.Close()
 	if err != nil {
 		fail("manifest.json", "zip-entry", "%s", readReason(err))
 		return
@@ -596,7 +596,7 @@ func checkRendered(e *zip.File, file, head, wantHash string, wantLen int64, fail
 		fail(file, "zip-entry", "%s", readReason(err))
 		return
 	}
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 	want := []byte(strings.TrimRight(head, "\r\n") + "\n\n")
 	got := make([]byte, len(want))
 	n, err := io.ReadFull(rc, got)

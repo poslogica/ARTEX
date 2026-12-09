@@ -107,9 +107,10 @@ func TestParseAutoScopeLine(t *testing.T) {
 				t.Fatalf("kind=%q want %q", rule.Kind, tc.kind)
 			}
 			got := rule.Value
-			if rule.Kind == "domain" {
+			switch rule.Kind {
+			case "domain":
 				got = rule.Domain
-			} else if rule.Kind == "ip" || rule.Kind == "cidr" {
+			case "ip", "cidr":
 				got = rule.Net
 			}
 			if got != tc.normalized {

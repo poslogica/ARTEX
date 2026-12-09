@@ -207,7 +207,7 @@ func TestContextTelemetryFlagOffAndOnPostgres(t *testing.T) {
 	if err != nil {
 		db.SkipPGUnavailable(t, err)
 	}
-	defer pg.Close()
+	defer func() { _ = pg.Close() }()
 
 	stamp := time.Now().UnixNano()
 	taskOff := fmt.Sprintf("ctx-off-%d", stamp)
@@ -317,7 +317,7 @@ FROM llm_context WHERE task_id=$1 ORDER BY id`, taskOn)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var got []db.LLMContext
 	for rows.Next() {
 		var c db.LLMContext

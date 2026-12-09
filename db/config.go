@@ -188,7 +188,7 @@ ORDER BY is_default DESC, priority DESC, id ASC`)
 // SaveProfile inserts (id==0) or updates a profile. Empty apiKey on update keeps existing.
 func (d *DB) SaveProfile(p *LLMProfile) (int64, error) {
 	{
-		opts, err := p.Options.Normalize(p.SessionHeaderKey)
+		opts, err := p.Normalize(p.SessionHeaderKey)
 		if err != nil {
 			return 0, err
 		}
