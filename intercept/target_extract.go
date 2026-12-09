@@ -109,7 +109,35 @@ func extractDeclared(toolName string, input []byte) targetList {
 	default:
 		out.scanStrings(input)
 	}
+	out.dropSandboxTargets()
 	return out
+}
+
+// sandboxHosts are the per-task service names the runner creates (the egress
+// proxy, the traffic recorder and the MCP sidecars). A command that names one
+// as its proxy (curl -x http://artex-mcp-recorder-22:3128) is pointing at
+// sandbox plumbing, not at an engagement target: the panel cannot even resolve
+// the name, so treating it as a target only produces an approval that can never
+// be pinned.
+var sandboxHosts = regexp.MustCompile(`^artex-(?:mcp-recorder|egress|worker)-\d+$|^artex-mcp-[0-9a-f]{8,}$`)
+
+func isSandboxHost(host string) bool { return sandboxHosts.MatchString(host) }
+
+// dropSandboxTargets removes those service names from the declared targets.
+func (l *targetList) dropSandboxTargets() {
+	kept := l.targets[:0]
+	for _, t := range l.targets {
+		if isSandboxHost(t.Host) {
+			continue
+		}
+		kept = append(kept, t)
+	}
+	l.targets = kept
+	for t := range l.seen {
+		if isSandboxHost(t.Host) {
+			delete(l.seen, t)
+		}
+	}
 }
 
 // declaredInput holds the fields of the built-in tools that carry a target.
