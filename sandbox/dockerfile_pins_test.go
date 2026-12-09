@@ -33,6 +33,11 @@ func TestDockerfileBaseImagesArePinnedByDigest(t *testing.T) {
 	// the same compose run builds first; a local tag has no registry digest, so
 	// pinning it is impossible and the parent's own bases are what the pin protects.
 	localBases := map[string]bool{"artex:local": true}
+	// basewarden builds these forks locally and pins them by image ID with
+	// provenance labels (see basewarden.json baseArgs and docs/images.md), so the
+	// Dockerfile names them through ARGs rather than tag@sha256. A ${NAME} FROM is
+	// therefore a locally provided base, not an unpinned registry tag.
+	argBase := regexp.MustCompile(`^\$\{[A-Za-z_][A-Za-z0-9_]*\}$`)
 	for _, f := range files {
 		raw, err := os.ReadFile(f)
 		if err != nil {
@@ -55,7 +60,7 @@ func TestDockerfileBaseImagesArePinnedByDigest(t *testing.T) {
 				continue
 			}
 			image := args[0]
-			if localBases[image] {
+			if localBases[image] || argBase.MatchString(image) || strings.HasPrefix(image, "artex:basewarden") {
 				continue
 			}
 			if !stages[strings.ToLower(image)] && image != "scratch" && !digest.MatchString(image) {
