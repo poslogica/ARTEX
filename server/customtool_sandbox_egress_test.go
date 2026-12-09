@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -98,6 +99,9 @@ func TestSandboxHTTPToolRefusesScopedNameResolvingToLoopback(t *testing.T) {
 // A redirect from an in-scope URL to a host outside the scope fails; the
 // outside host never receives the request.
 func TestSandboxHTTPToolRefusesRedirectOutOfScope(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("needs a second loopback address (127.0.0.2); run scripts/test-linux.sh")
+	}
 	sandboxRequired(t)
 	outside, outsideHits := canaryServer(t, "127.0.0.2", nil)
 	inScope, inHits := canaryServer(t, "127.0.0.1", func(w http.ResponseWriter, r *http.Request) {
@@ -120,6 +124,9 @@ func TestSandboxHTTPToolRefusesRedirectOutOfScope(t *testing.T) {
 // A proxy configured on the tool is a connection the panel opens too: a proxy
 // outside the scope is not dialed, even for an in-scope target.
 func TestSandboxHTTPToolRefusesOutOfScopeProxy(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("needs a second loopback address (127.0.0.2); run scripts/test-linux.sh")
+	}
 	sandboxRequired(t)
 	target, targetHits := canaryServer(t, "127.0.0.1", nil)
 	proxy, proxyHits := canaryServer(t, "127.0.0.2", nil)
@@ -156,6 +163,9 @@ func TestSandboxHTTPToolAllowsInScopeURL(t *testing.T) {
 // Sandbox off: the tool behaves as before, a loopback URL with no task scope
 // and a redirect to another loopback host both go through.
 func TestHTTPToolSandboxOffUnchanged(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("needs a second loopback address (127.0.0.2); run scripts/test-linux.sh")
+	}
 	prev := agent.CurrentSandboxExecutor()
 	agent.SetSandboxExecutor(nil)
 	t.Cleanup(func() { agent.SetSandboxExecutor(prev) })

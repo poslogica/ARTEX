@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -237,6 +238,9 @@ func TestTaskArchivePackageSkipsOutsideSymlinks(t *testing.T) {
 // may hold them (tool output, extracted target data), and refusing them would make
 // the task impossible to archive.
 func TestTaskArchivePackageKeepsNonUTF8Names(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("APFS rejects invalid UTF-8 filenames; run scripts/test-linux.sh")
+	}
 	payload, _ := archiveSymlinkFixture(t)
 	dir := filepath.Join(payload, "main", "\xfe-dir")
 	if err := os.MkdirAll(dir, 0o755); err != nil {

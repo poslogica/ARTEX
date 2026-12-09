@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -139,6 +140,9 @@ func TestNativeHTTPReceiptRealSends(t *testing.T) {
 // The observer must see only responses that passed the required sandbox
 // transport. A task may allow the target but still forbid the recorder proxy.
 func TestNativeHTTPReceiptRequiredSandbox(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("needs a second loopback address (127.0.0.2); run scripts/test-linux.sh")
+	}
 	sandboxRequired(t)
 	previous := egress.CurrentProfile()
 	egress.SetProfile(egress.Profile{Name: "off"})
