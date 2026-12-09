@@ -167,7 +167,7 @@ func scanObservation(n *db.Node) (observationView, bool) {
 	if p.Source != "tool_output" && p.Source != "inference" {
 		return observationView{}, false
 	}
-	if !strings.Contains(lower, "run_id") && !strings.Contains(lower, "nuclei scan") {
+	if !strings.Contains(lower, "run_id") && !strings.Contains(lower, "nuclei scan") && !strings.Contains(lower, "nuclei run") {
 		return observationView{}, false
 	}
 	corpus := p.Summary + " " + p.Detail + " " + p.Evidence
