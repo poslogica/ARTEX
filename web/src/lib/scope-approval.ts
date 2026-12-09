@@ -28,6 +28,15 @@ export function scopeApprovalTarget(row: TaskScopeRow): { kind: TaskScopeRow["ki
   }
 }
 
+// An agent may record a target as an ip row while the operator's approval lands
+// as a cidr row (POST /api/tasks/{id}/scope normalizes a value with a prefix to
+// cidr), or the other way round. Both grant the same egress, so the approved
+// mask has to ignore that difference or the banner never clears.
+function approvalKey(kind: TaskScopeRow["kind"], value: string): string {
+  if (kind === "ip" || kind === "cidr") return `net:${value}`;
+  return `${kind}:${value}`;
+}
+
 // Egress is granted only by an approved, unexpanded row of THIS task (db/task_scope_egress.go);
 // an approved row inherited from a source task grants nothing, so it must not mask a pending
 // own row. A key approved here still clears identical inherited rows from the list.
@@ -37,7 +46,7 @@ export function pendingScopeApprovals(rows: TaskScopeRow[], taskId: string): Sco
   for (const row of rows) {
     if (row.task_id !== ownTaskID || row.approved_by_operator !== true || row.expanded === true) continue;
     const target = scopeApprovalTarget(row);
-    if (target) approved.add(`${target.kind}:${target.value}`);
+    if (target) approved.add(approvalKey(target.kind, target.value));
   }
   const seen = new Set<string>();
   const pending: ScopeApproval[] = [];
@@ -45,7 +54,7 @@ export function pendingScopeApprovals(rows: TaskScopeRow[], taskId: string): Sco
     if (row.approved_by_operator === true) continue;
     const target = scopeApprovalTarget(row);
     if (!target) continue;
-    const key = `${target.kind}:${target.value}`;
+    const key = approvalKey(target.kind, target.value);
     if (approved.has(key) || seen.has(key)) continue;
     seen.add(key);
     pending.push({
