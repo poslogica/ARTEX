@@ -57,6 +57,13 @@ const (
 	// ("egress"). A worker created before the recorder existed carries no label
 	// and is recreated, so an upgraded runner records HTTP without a task restart.
 	LabelWorkerProxy = "artex.worker_proxy"
+	// LabelWorkerCA records how the worker trusts the recorder CA. "combined"
+	// means exec-wrap builds system roots + recorder CA per exec; a worker
+	// created before that (or by an older runner) carries no label and is
+	// recreated so it does not lose public roots for SOCKS/direct HTTPS.
+	LabelWorkerCA = "artex.worker_ca"
+	// WorkerCACombined is the LabelWorkerCA value for the combined bundle.
+	WorkerCACombined = "combined"
 
 	ComponentWorker   = "worker"
 	ComponentProxy    = "egress-proxy"

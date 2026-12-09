@@ -57,15 +57,17 @@ type DockerConfig struct {
 }
 
 type taskContainers struct {
-	mcps        map[string]*mcpContainer // protected by cleanupMu
-	mcpEpoch    uint64                   // protected by mu; invalidates calls arriving before pause/delete
-	taskID      string
-	workerID    string
-	workerProxy string // cached LabelWorkerProxy of workerID ("" until inspected)
-	proxyID     string
-	recorderID  string
-	netName     string
-	scopeHash   string
+	mcps         map[string]*mcpContainer // protected by cleanupMu
+	mcpEpoch     uint64                   // protected by mu; invalidates calls arriving before pause/delete
+	taskID       string
+	workerID     string
+	workerProxy  string // cached LabelWorkerProxy of workerID ("" until inspected)
+	workerCA     string // cached LabelWorkerCA of workerID ("" until inspected)
+	workerLabels bool   // the two label caches above are populated
+	proxyID      string
+	recorderID   string
+	netName      string
+	scopeHash    string
 	// cleanupMu serializes creation, recovery on exec, and cleanup for this task.
 	// Commands may execute concurrently, but lifecycle changes share this lock.
 	cleanupMu sync.Mutex
@@ -922,6 +924,10 @@ func (b *DockerBackend) ensureTaskState(ctx context.Context, tc *taskContainers,
 		if proxyMode == "recorder" {
 			proxyURL = fmt.Sprintf("http://artex-mcp-recorder-%s:%d", taskID, DefaultProxyPort)
 		}
+		caMode := ""
+		if proxyMode == "recorder" {
+			caMode = WorkerCACombined
+		}
 		workerEnv := []string{
 			"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 			"HOME=/home/exec",
@@ -967,6 +973,7 @@ func (b *DockerBackend) ensureTaskState(ctx context.Context, tc *taskContainers,
 				LabelComponent:   ComponentWorker,
 				LabelManagedBy:   ManagedByRunner,
 				LabelWorkerProxy: proxyMode,
+				LabelWorkerCA:    caMode,
 			},
 			"HostConfig": map[string]any{
 				"ReadonlyRootfs": true,
@@ -1005,6 +1012,8 @@ func (b *DockerBackend) ensureTaskState(ctx context.Context, tc *taskContainers,
 		}
 		tc.workerID = wid
 		tc.workerProxy = proxyMode
+		tc.workerCA = caMode
+		tc.workerLabels = true
 	}
 
 	return tc, nil
@@ -1019,16 +1028,16 @@ func workerProxyModeFor(recorderID string) string {
 	return "egress"
 }
 
-// workerProxyMode reads the proxy-mode label of an existing worker container.
-// "" means the container is missing or predates the label (an older runner).
-func (b *DockerBackend) workerProxyMode(ctx context.Context, id string) string {
+// workerLabels reads the proxy and CA labels of an existing worker container.
+// Empty values mean the container is missing or predates a label (older runner).
+func (b *DockerBackend) workerLabels(ctx context.Context, id string) (proxy, ca string) {
 	resp, err := b.dockerDo(ctx, http.MethodGet, "/containers/"+url.PathEscape(id)+"/json", nil)
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		return ""
+		return "", ""
 	}
 	var info struct {
 		Config struct {
@@ -1036,9 +1045,9 @@ func (b *DockerBackend) workerProxyMode(ctx context.Context, id string) string {
 		} `json:"Config"`
 	}
 	if json.NewDecoder(resp.Body).Decode(&info) != nil {
-		return ""
+		return "", ""
 	}
-	return info.Config.Labels[LabelWorkerProxy]
+	return info.Config.Labels[LabelWorkerProxy], info.Config.Labels[LabelWorkerCA]
 }
 
 // ensureWorkerStarted runs under the task lifecycle lock. Clear a stale ID only
@@ -1047,19 +1056,27 @@ func (b *DockerBackend) ensureWorkerStarted(ctx context.Context, tc *taskContain
 	if tc.workerID == "" {
 		return nil
 	}
-	// A worker created before the recorder existed (or before its proxy mode
-	// changed) still points at the egress proxy. Recreate it so HTTP(S) is
-	// recorded; /workspace is a bind mount, so the task's files survive.
-	if tc.workerProxy == "" {
-		tc.workerProxy = b.workerProxyMode(ctx, tc.workerID)
+	// A worker created before the recorder existed, or before its CA bundle and
+	// proxy mode were set, still runs without them. Recreate it; /workspace is a
+	// bind mount so the task's files survive, but in-flight commands in it die.
+	wantProxy := workerProxyModeFor(tc.recorderID)
+	wantCA := ""
+	if wantProxy == "recorder" {
+		wantCA = WorkerCACombined
 	}
-	if want := workerProxyModeFor(tc.recorderID); tc.workerProxy != want {
+	if !tc.workerLabels {
+		tc.workerProxy, tc.workerCA = b.workerLabels(ctx, tc.workerID)
+		tc.workerLabels = true
+	}
+	if tc.workerProxy != wantProxy || tc.workerCA != wantCA {
 		if err := b.removeContainer(ctx, tc.workerID); err != nil {
 			return err
 		}
-		log.Printf("[runner] task %s: recreating worker for proxy mode %s", tc.taskID, want)
+		log.Printf("[runner] task %s: recreating worker for proxy mode %q (CA %q)", tc.taskID, wantProxy, wantCA)
 		tc.workerID = ""
 		tc.workerProxy = ""
+		tc.workerCA = ""
+		tc.workerLabels = false
 		return nil
 	}
 	if startErr := b.startContainer(ctx, tc.workerID); startErr != nil {

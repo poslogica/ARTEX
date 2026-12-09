@@ -200,13 +200,17 @@ func TestWorkerProxyFollowsRecorder(t *testing.T) {
 	if !found {
 		t.Fatalf("second worker binds = %v, want one entry %q", workerBinds[1], wantBind)
 	}
-	var recorderLabel string
+	var recorderLabel, caLabel string
 	for id, l := range labels {
 		if l[LabelComponent] == ComponentWorker && id == ids["artex-worker-6"] {
 			recorderLabel = l[LabelWorkerProxy]
+			caLabel = l[LabelWorkerCA]
 		}
 	}
 	if recorderLabel != "recorder" {
 		t.Fatalf("worker %s proxy label = %q, want recorder", ids["artex-worker-6"], recorderLabel)
+	}
+	if caLabel != WorkerCACombined {
+		t.Fatalf("worker %s CA label = %q, want %q", ids["artex-worker-6"], caLabel, WorkerCACombined)
 	}
 }
