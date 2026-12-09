@@ -2,15 +2,20 @@ package ghidra
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 )
 
-func TestComposeOverlayConfigHasInternalNetworkAndHardening(t *testing.T) {
+// The sidecar runs in its own compose project (ai-reverse-engineering/sidecar)
+// on the shared external network `ghidra-mcp`. This overlay only joins ARTEX to
+// that network and points the panel and the task runner at it; the sidecar's
+// own hardening (read-only rootfs, tmpfs, resource limits, no host port) is
+// asserted where that compose file lives.
+func TestComposeOverlayJoinsExternalGhidraNetwork(t *testing.T) {
 	root := filepath.Join("..")
 	baseFile := filepath.Join(root, "docker-compose.yml")
 	overlayFile := filepath.Join(root, "docker-compose.ghidra.yml")
@@ -21,27 +26,21 @@ func TestComposeOverlayConfigHasInternalNetworkAndHardening(t *testing.T) {
 	}
 	text := string(raw)
 	for _, needle := range []string{
-		"internal: true",
-		"ghidra-internal:",
-		"read_only: true",
-		"cap_drop:",
-		"- ALL",
-		"no-new-privileges:true",
-		"pids_limit:",
-		"mem_limit:",
-		"cpus:",
-		"tmpfs:",
-		"/home/ghidra:",
-		"uid=10001",
+		"ghidra-mcp:",
+		"external: true",
+		"ARTEX_GHIDRA_URL",
+		"ARTEX_GHIDRA_NET",
+		"ARTEX_GHIDRA_MCP_URL",
 	} {
 		if !strings.Contains(text, needle) {
 			t.Errorf("docker-compose.ghidra.yml missing %q", needle)
 		}
 	}
-	for _, line := range strings.Split(text, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "- /home" || strings.HasPrefix(trimmed, "- /home:") {
-			t.Errorf("docker-compose.ghidra.yml must not mount /home tmpfs (masks /home/ghidra): %q", trimmed)
+	// The overlay must not (re)define the sidecar: its project owns the image,
+	// hardening and network membership.
+	for _, forbidden := range []string{"ghidra-internal:", "read_only:", "image: basewarden-ghidra-rest"} {
+		if strings.Contains(text, forbidden) {
+			t.Errorf("docker-compose.ghidra.yml must not declare the sidecar itself, found %q", forbidden)
 		}
 	}
 
@@ -56,71 +55,54 @@ func TestComposeOverlayConfigHasInternalNetworkAndHardening(t *testing.T) {
 	}
 	var cfg struct {
 		Networks map[string]struct {
+			External bool `json:"external"`
 			Internal bool `json:"internal"`
 		} `json:"networks"`
 		Services map[string]struct {
-			Networks    map[string]any  `json:"networks"`
-			Ports       []any           `json:"ports"`
-			ReadOnly    bool            `json:"read_only"`
-			CapDrop     []string        `json:"cap_drop"`
-			SecurityOpt []string        `json:"security_opt"`
-			PidsLimit   int64           `json:"pids_limit"`
-			MemLimit    json.RawMessage `json:"mem_limit"`
-			CPUs        json.RawMessage `json:"cpus"`
-			Tmpfs       []string        `json:"tmpfs"`
+			Networks    map[string]any `json:"networks"`
+			Environment map[string]any `json:"environment"`
 		} `json:"services"`
 	}
 	if err := json.Unmarshal(out, &cfg); err != nil {
 		t.Fatalf("parse compose json: %v\n%s", err, out)
 	}
-	net, ok := cfg.Networks["ghidra-internal"]
-	if !ok || !net.Internal {
-		t.Fatalf("expected networks.ghidra-internal.internal=true, got %+v", cfg.Networks)
-	}
-	ghidraSvc, ok := cfg.Services["ghidra"]
+
+	net, ok := cfg.Networks["ghidra-mcp"]
 	if !ok {
-		t.Fatalf("missing ghidra service in rendered compose config")
+		t.Fatalf("expected networks.ghidra-mcp, got %+v", cfg.Networks)
 	}
-	if _, hasGhidraNet := ghidraSvc.Networks["ghidra-internal"]; len(ghidraSvc.Networks) != 1 || !hasGhidraNet {
-		t.Fatalf("ghidra service must attach ONLY to ghidra-internal (no egress), got %+v", ghidraSvc.Networks)
+	if !net.External {
+		t.Fatalf("networks.ghidra-mcp must be external: true (shared with the sidecar project)")
 	}
-	if len(ghidraSvc.Ports) != 0 {
-		t.Fatalf("ghidra service must expose no host ports, got %+v", ghidraSvc.Ports)
+	if net.Internal {
+		t.Fatalf("networks.ghidra-mcp must not be internal: isolation is the sidecar project's job")
 	}
-	if !ghidraSvc.ReadOnly {
-		t.Fatalf("ghidra service must set read_only: true")
+	if _, ok := cfg.Services["ghidra"]; ok {
+		t.Fatalf("the overlay must not define a ghidra service; the sidecar runs in its own project")
 	}
-	if !slices.Contains(ghidraSvc.CapDrop, "ALL") {
-		t.Fatalf("ghidra service must drop ALL capabilities, got %v", ghidraSvc.CapDrop)
-	}
-	if !slices.Contains(ghidraSvc.SecurityOpt, "no-new-privileges:true") {
-		t.Fatalf("ghidra service must set no-new-privileges:true, got %v", ghidraSvc.SecurityOpt)
-	}
-	if ghidraSvc.PidsLimit <= 0 || len(ghidraSvc.MemLimit) == 0 || len(ghidraSvc.CPUs) == 0 {
-		t.Fatalf("ghidra service missing resource limits: pids=%d mem=%s cpus=%s", ghidraSvc.PidsLimit, ghidraSvc.MemLimit, ghidraSvc.CPUs)
-	}
-	if len(ghidraSvc.Tmpfs) == 0 {
-		t.Fatalf("ghidra service missing tmpfs mounts for read_only rootfs")
-	}
-	hasHomeGhidra := false
-	for _, entry := range ghidraSvc.Tmpfs {
-		if entry == "/home" || strings.HasPrefix(entry, "/home:") {
-			t.Fatalf("ghidra tmpfs must not mount /home (masks /home/ghidra): %q", entry)
-		}
-		if strings.HasPrefix(entry, "/home/ghidra:") && strings.Contains(entry, "uid=10001") {
-			hasHomeGhidra = true
-		}
-	}
-	if !hasHomeGhidra {
-		t.Fatalf("ghidra service must mount /home/ghidra tmpfs with uid=10001, got %v", ghidraSvc.Tmpfs)
-	}
-	artexSvc, ok := cfg.Services["artex"]
+
+	artex, ok := cfg.Services["artex"]
 	if !ok {
-		t.Fatalf("missing artex service in rendered compose config")
+		t.Fatalf("missing artex service")
 	}
-	_, hasDefault := artexSvc.Networks["default"]
-	_, hasInternal := artexSvc.Networks["ghidra-internal"]
-	if !hasDefault || !hasInternal {
-		t.Fatalf("artex service must attach to both default and ghidra-internal, got %+v", artexSvc.Networks)
+	if _, ok := artex.Networks["default"]; !ok {
+		t.Fatalf("artex must keep its default network, got %+v", artex.Networks)
+	}
+	if _, ok := artex.Networks["ghidra-mcp"]; !ok {
+		t.Fatalf("artex must attach to ghidra-mcp, got %+v", artex.Networks)
+	}
+	if got := fmt.Sprint(artex.Environment["ARTEX_GHIDRA_URL"]); got != "http://ghidra:9090" {
+		t.Fatalf("artex ARTEX_GHIDRA_URL = %q", got)
+	}
+
+	runner, ok := cfg.Services["artex-runner"]
+	if !ok {
+		t.Fatalf("missing artex-runner service")
+	}
+	if got := fmt.Sprint(runner.Environment["ARTEX_GHIDRA_URL"]); got != "http://ghidra:9090" {
+		t.Fatalf("artex-runner ARTEX_GHIDRA_URL = %q", got)
+	}
+	if got := fmt.Sprint(runner.Environment["ARTEX_GHIDRA_NET"]); got != "ghidra-mcp" {
+		t.Fatalf("artex-runner ARTEX_GHIDRA_NET = %q", got)
 	}
 }
