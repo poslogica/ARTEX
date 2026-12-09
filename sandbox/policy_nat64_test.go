@@ -145,7 +145,7 @@ func TestEgressPolicyNAT64DialPinned(t *testing.T) {
 	p.Dialer = func(_ context.Context, _, addr string) (net.Conn, error) {
 		dialled = append(dialled, addr)
 		c, s := net.Pipe()
-		s.Close()
+		_ = s.Close()
 		return c, nil
 	}
 	for _, h := range []string{"64:ff9b::a9fe:a9fe", "[64:ff9b::7f00:1]", "64:ff9b::169.254.169.254", "private.allowed.example"} {
@@ -160,7 +160,7 @@ func TestEgressPolicyNAT64DialPinned(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DialPinned(public) = %v, want allowed", err)
 	}
-	c.Close()
+	_ = c.Close()
 	if len(dialled) != 1 || dialled[0] != "[64:ff9b::cb00:710a]:443" {
 		t.Fatalf("dialled %v, want [64:ff9b::cb00:710a]:443", dialled)
 	}

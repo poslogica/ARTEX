@@ -43,7 +43,7 @@ func TestDockerSandboxE2EContainment(t *testing.T) {
 	t.Cleanup(func() {
 		_ = backend.Delete(context.Background(), taskA)
 		_ = backend.Delete(context.Background(), taskB)
-		backend.removeNetwork(context.Background(), "artex-test-egress-net")
+		_ = backend.removeNetwork(context.Background(), "artex-test-egress-net")
 	})
 
 	// Pre-create taskA workspace and proxy-only audit dir writable by uid 10001
@@ -318,7 +318,7 @@ open("__pycache__/mod.%s.pyc" % sys.implementation.cache_tag, "wb").write(be._co
 	backend.mu.Lock()
 	deadWorkerID := backend.tasks[taskA].workerID
 	backend.mu.Unlock()
-	backend.removeContainer(ctx, deadWorkerID)
+	_ = backend.removeContainer(ctx, deadWorkerID)
 
 	recRes, err := backend.Exec(ctx, taskA, ExecRequest{
 		Argv:      []string{"bash", "-c", "cat /workspace/a.txt"},

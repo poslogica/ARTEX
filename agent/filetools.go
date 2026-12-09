@@ -84,7 +84,7 @@ func (t *confinedFileTool) Call(_ context.Context, in json.RawMessage, tc *actoo
 			res = actool.Errorf(fmt.Sprintf("Error: %s cannot run: %v", t.Name(), oerr))
 			return
 		}
-		defer w.Close()
+		defer func() { _ = w.Close() }()
 		res, err = t.run(w, in, tc)
 		capture = w.captured
 	})
@@ -160,7 +160,7 @@ func openWorkRoot(base, dir string) (*workRoot, error) {
 	}
 	for c := range strings.SplitSeq(rel, string(filepath.Separator)) {
 		next, err := r.OpenRoot(c)
-		r.Close()
+		_ = r.Close()
 		if err != nil {
 			return nil, fmt.Errorf("open the working directory: %w", err)
 		}

@@ -59,7 +59,7 @@ func TestArtexPotArtifactClassesStayContained(t *testing.T) {
 	t.Cleanup(func() {
 		_ = backend.Delete(context.Background(), taskA)
 		_ = backend.Delete(context.Background(), taskB)
-		backend.removeNetwork(context.Background(), "artex-test-egress-net")
+		_ = backend.removeNetwork(context.Background(), "artex-test-egress-net")
 	})
 
 	taskADir := filepath.Join(wsRoot, taskA)

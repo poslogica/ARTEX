@@ -18,7 +18,7 @@ func TestTrafficArchiveRoundTripAndCurrentRowWins(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tr.Close()
+	defer func() { _ = tr.Close() }()
 	const (
 		id   = "archive-exchange-1"
 		host = "archive.example"
@@ -83,7 +83,7 @@ func TestRecoverArchiveHostDeleteStageRollsBackBeforePostgresCommit(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tr.Close()
+	defer func() { _ = tr.Close() }()
 	const host = "rollback-archive.example"
 	insertArchiveRecoveryExchange(t, tr, "rollback-exchange", host)
 	legacyDir := filepath.Join(trafficDir, sanitize(host))
@@ -121,7 +121,7 @@ func TestRecoverArchiveHostDeleteStageCompletesAfterPostgresCommit(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tr.Close()
+	defer func() { _ = tr.Close() }()
 	const host = "committed-archive.example"
 	insertArchiveRecoveryExchange(t, tr, "committed-exchange", host)
 	legacyDir := filepath.Join(trafficDir, sanitize(host))
@@ -195,7 +195,7 @@ func TestTrafficArchiveV2RewriteProvenanceRoundTripAndByteIdentical(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer src.Close()
+	defer func() { _ = src.Close() }()
 
 	const host = "v2-provenance.example"
 	insertEx := func(id string, ts int64, urlPath string) {
@@ -283,7 +283,7 @@ VALUES('ex-skipped-only',0,'request',5,'skipped','not rewritten: binary'),('ex-s
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer dst.Close()
+	defer func() { _ = dst.Close() }()
 
 	imported, err := dst.ImportArchive(export1Dir)
 	if err != nil || imported != 4 {

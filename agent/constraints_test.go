@@ -18,7 +18,7 @@ func TestConstraintBlockEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer d.DeleteTask(task.ID)
+	defer func() { _ = d.DeleteTask(task.ID) }()
 	ts := d.Exploration(task.ExplorationID)
 	if got := constraintBlock(ts); got != "" {
 		t.Fatalf("empty constraints: %q", got)
@@ -63,7 +63,7 @@ func TestConstraintBlockReachesPlannerAndWorker(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					defer d.DeleteTask(task.ID)
+					defer func() { _ = d.DeleteTask(task.ID) }()
 					ts := d.Exploration(task.ExplorationID)
 					rules := []db.Constraint{
 						{Kind: "allow", Text: "Public proxies may be used."},

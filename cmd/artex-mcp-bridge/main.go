@@ -124,7 +124,7 @@ func serve(name, encoded string) error {
 		return err
 	}
 	defer func() { _ = ln.Close() }()
-	defer os.Remove(socket)
+	defer func() { _ = os.Remove(socket) }()
 	if err := os.Chmod(socket, 0600); err != nil {
 		return err
 	}

@@ -1659,7 +1659,7 @@ func (s *Server) fsUploadSkill(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	defer os.RemoveAll(tmp) // no-op after a successful rename
+	defer func() { _ = os.RemoveAll(tmp) }() // no-op after a successful rename
 
 	var total int64
 	entries := 0

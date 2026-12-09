@@ -2516,7 +2516,7 @@ func (t *Traffic) gcBlobs() error {
 		}
 		h := strings.TrimSuffix(d.Name(), ".bin")
 		if _, ok := refs[h]; !ok {
-			os.Remove(p)
+			_ = os.Remove(p)
 		}
 		return nil
 	}); err != nil {
@@ -2527,7 +2527,7 @@ func (t *Traffic) gcBlobs() error {
 	// to avoid deleting a bucket that still holds live blobs.
 	sort.Slice(buckets, func(i, j int) bool { return len(buckets[i]) > len(buckets[j]) })
 	for _, b := range buckets {
-		os.Remove(b)
+		_ = os.Remove(b)
 	}
 	return nil
 }

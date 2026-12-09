@@ -45,7 +45,7 @@ func TestPinnedDialerDirectAtDialsOnlyTheComparedAddress(t *testing.T) {
 				if err != nil {
 					t.Fatalf("dial: %v", err)
 				}
-				conn.Close()
+				_ = conn.Close()
 				if got := rec.calls(); !slices.Equal(got, []string{at}) {
 					t.Fatalf("dialled %v, want %s only", got, at)
 				}

@@ -41,7 +41,7 @@ func LoadMCPProfiles(path string) (map[string]MCPProfile, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	var profiles map[string]MCPProfile
 	d := json.NewDecoder(io.LimitReader(f, 1<<20))
 	d.DisallowUnknownFields()

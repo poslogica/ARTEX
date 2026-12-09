@@ -217,8 +217,8 @@ func (t *bedrockGatewayTransport) RoundTrip(req *http.Request) (*http.Response, 
 	}
 	reader, writer := io.Pipe()
 	go func() {
-		defer resp.Body.Close()
-		defer writer.Close()
+		defer func() { _ = resp.Body.Close() }()
+		defer func() { _ = writer.Close() }()
 		decoder := eventstream.NewDecoder()
 		chat := &chatChunkWriter{w: writer}
 		sawChat := false

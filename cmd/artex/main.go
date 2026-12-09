@@ -260,7 +260,7 @@ func run() int {
 	if err != nil {
 		log.Fatalf("open stores: %v", err)
 	}
-	defer mgr.Close()
+	defer func() { _ = mgr.Close() }()
 
 	// This log is a startup snapshot. The operator UI reads current posture through
 	// the authenticated API, so later task changes never rely on this old count.
@@ -399,7 +399,7 @@ func runExportEgressGuardScope(tasksCSV string, out io.Writer) int {
 		slog.Error("[egress-guard-export] open database failed", "err", err)
 		return 1
 	}
-	defer pg.Close()
+	defer func() { _ = pg.Close() }()
 
 	scope, err := server.ExportEgressGuardScope(pg, taskIDs)
 	if err != nil {
@@ -450,7 +450,7 @@ func runRotateSecrets(oldPath, newPath string) int {
 		slog.Error("[rotate-secrets] open database failed", "err", err)
 		return 1
 	}
-	defer pg.Close()
+	defer func() { _ = pg.Close() }()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()

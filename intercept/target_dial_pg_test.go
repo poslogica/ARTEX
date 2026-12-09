@@ -44,7 +44,7 @@ func TestPinnedDialGateSwitchedOffAfterRequestUsesBaseDialer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("dial after the post-open gate switch-off: %v", err)
 	}
-	conn.Close()
+	_ = conn.Close()
 	if reads.Load() < 3 {
 		t.Fatalf("the gate was read %d times, want the post-open re-read", reads.Load())
 	}

@@ -286,10 +286,10 @@ func (g *coldGraph) group(set map[int64]bool, p coldParams) []block {
 func blockSignature(b block, contentVer map[int64]int) string {
 	h := sha256.New()
 	for _, m := range b.Members {
-		fmt.Fprintf(h, "m:%d:%d;", m, contentVer[m])
+		_, _ = fmt.Fprintf(h, "m:%d:%d;", m, contentVer[m])
 	}
 	for _, a := range b.Anchors {
-		fmt.Fprintf(h, "a:%d:%d;", a, contentVer[a])
+		_, _ = fmt.Fprintf(h, "a:%d:%d;", a, contentVer[a])
 	}
 	return hex.EncodeToString(h.Sum(nil))
 }

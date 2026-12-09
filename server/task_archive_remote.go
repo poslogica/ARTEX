@@ -56,7 +56,7 @@ func (s *Server) writeRemoteArchiveJournal(j remoteArchiveJournal) (string, erro
 		return "", err
 	}
 	tmp := f.Name()
-	defer os.Remove(tmp)
+	defer func() { _ = os.Remove(tmp) }()
 	encodeErr := json.NewEncoder(f).Encode(j)
 	syncErr := f.Sync()
 	if err := errors.Join(encodeErr, syncErr, f.Close()); err != nil {

@@ -69,7 +69,7 @@ func (p *EgressProxy) handleConnect(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusForbidden)
 		return
 	}
-	defer up.Close()
+	defer func() { _ = up.Close() }()
 
 	hj, ok := w.(http.Hijacker)
 	if !ok {
@@ -80,7 +80,7 @@ func (p *EgressProxy) handleConnect(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	defer clientConn.Close()
+	defer func() { _ = clientConn.Close() }()
 
 	_, _ = io.WriteString(clientConn, "HTTP/1.1 200 Connection Established\r\n\r\n")
 	n := relayBidirectional(clientConn, buf, up)
@@ -106,7 +106,7 @@ func (p *EgressProxy) handlePlainHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusForbidden)
 		return
 	}
-	defer up.Close()
+	defer func() { _ = up.Close() }()
 
 	outReq := r.Clone(r.Context())
 	outReq.RequestURI = ""
@@ -152,7 +152,7 @@ func (p *EgressProxy) ServeSOCKS5(ctx context.Context, ln net.Listener) error {
 }
 
 func (p *EgressProxy) handleSOCKS5Conn(ctx context.Context, c net.Conn) {
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	_ = c.SetDeadline(time.Now().Add(15 * time.Second))
 	br := bufio.NewReader(c)
 
@@ -225,7 +225,7 @@ func (p *EgressProxy) handleSOCKS5Conn(ctx context.Context, c net.Conn) {
 		_, _ = c.Write([]byte{0x05, 0x02, 0x00, 0x01, 0, 0, 0, 0, 0, 0})
 		return
 	}
-	defer up.Close()
+	defer func() { _ = up.Close() }()
 
 	_ = c.SetDeadline(time.Time{})
 	_, _ = c.Write([]byte{0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0})

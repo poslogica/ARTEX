@@ -28,7 +28,7 @@ import (
 // messages, not dozens of fragments.
 func captureRun(ctx context.Context, opts agentcore.Options, input string, emit func(db.Activity)) (string, harness.TerminalReason, error) {
 	s := newSession(opts)
-	defer s.Close() // release the session's background-task manager (temp dir + processes)
+	defer func() { _ = s.Close() }() // release the session's background-task manager (temp dir + processes)
 	return captureRunSession(ctx, s, input, emit)
 }
 

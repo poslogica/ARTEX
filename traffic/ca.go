@@ -45,7 +45,7 @@ func loadCA(dir string) (cert.CA, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer ca.Close()
+	defer func() { _ = ca.Close() }()
 	data, err := readCAKey(ca)
 	created := false
 	if errors.Is(err, fs.ErrNotExist) {
@@ -100,7 +100,7 @@ func createFile(ca *os.Root, name string, data []byte, perm os.FileMode) error {
 		err = cerr
 	}
 	if err != nil {
-		ca.Remove(name)
+		_ = ca.Remove(name)
 	}
 	return err
 }

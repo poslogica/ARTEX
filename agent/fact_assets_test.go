@@ -18,7 +18,7 @@ func TestRecordFactAssetAliases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer d.DeleteTask(task.ID)
+	defer func() { _ = d.DeleteTask(task.ID) }()
 	assets := d.Assets()
 	first, err := assets.UpsertRootDomain(db.UpsertRootDomainReq{Domain: "fact-alias-one.example", TaskID: task.ID})
 	if err != nil {
@@ -28,7 +28,7 @@ func TestRecordFactAssetAliases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer assets.DeleteByIDs([]int64{first, second})
+	defer func() { _, _ = assets.DeleteByIDs([]int64{first, second}) }()
 	store := d.Exploration(task.ExplorationID)
 	tools := NewToolSet(store, "worker")
 	check := func(t *testing.T, id int64, want []int64) {
@@ -145,7 +145,7 @@ func TestRecordFactRejectsMissingAssets(t *testing.T) {
 		}
 		ids = append(ids, id)
 	}
-	defer assets.DeleteByIDs(ids)
+	defer func() { _, _ = assets.DeleteByIDs(ids) }()
 	if _, err := assets.DeleteByIDs(ids[:2]); err != nil {
 		t.Fatal(err)
 	}

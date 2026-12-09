@@ -56,7 +56,7 @@ time.sleep(10)`
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer r.Body.Close()
+	defer func() { _ = r.Body.Close() }()
 	if r.StatusCode != http.StatusNotFound {
 		t.Fatalf("timed-out worker still exists: HTTP %d", r.StatusCode)
 	}
@@ -112,7 +112,7 @@ func TestDockerCommandExit124KeepsWorker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer r.Body.Close()
+	defer func() { _ = r.Body.Close() }()
 	if r.StatusCode != http.StatusOK {
 		t.Fatalf("worker removed after the command's own exit 124: HTTP %d", r.StatusCode)
 	}

@@ -124,7 +124,7 @@ func (c *execPermissionCache) share(path string, gid int, migrate func() error) 
 	if err != nil {
 		return err
 	}
-	defer c.root.Remove(tmp)
+	defer func() { _ = c.root.Remove(tmp) }()
 	_, writeErr := io.WriteString(f, fmt.Sprintf("%d %d\n%s", c.uid, gid, signature))
 	syncErr := f.Sync()
 	closeErr := f.Close()

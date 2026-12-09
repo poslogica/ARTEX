@@ -16,7 +16,7 @@ func TestHARRoundTripPlainBase64BinaryEmptyAndLargeBlob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer src.Close()
+	defer func() { _ = src.Close() }()
 
 	// Install an enabled capture rewrite rule to prove HAR import NEVER runs rules
 	// or writes exchange_rewrites rows.
@@ -304,7 +304,7 @@ func TestHARRoundTripPlainBase64BinaryEmptyAndLargeBlob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer dst.Close()
+	defer func() { _ = dst.Close() }()
 
 	reimpFresh, err := dst.ImportHAR(rawExported, HARImportOptions{})
 	if err != nil {
@@ -502,7 +502,7 @@ func TestHARTwoIdenticalExchangesRoundTripPreservesBoth(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer src.Close()
+	defer func() { _ = src.Close() }()
 
 	// Two distinct ARTEX exchanges recorded in the same second with identical
 	// method, URL, status, headers, and bodies.

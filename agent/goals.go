@@ -193,7 +193,7 @@ func DecomposeGoalsWithProvider(ctx context.Context, prov llm.Provider, dataDir,
 		NonStreaming: nonStreaming, // when this profile selects non-streaming, use Provider.Complete
 		MaxTokens:    maxTokens,    // 0 = send no cap, the server's default decides
 	})
-	defer session.Close()
+	defer func() { _ = session.Close() }()
 
 	_, _, runErr := captureRunSession(ctx, session, userMsg, captureEmit)
 	if ctx.Err() != nil {

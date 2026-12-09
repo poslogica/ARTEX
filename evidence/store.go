@@ -46,7 +46,7 @@ func verifyFile(path, hash string, length int64) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	h := sha256.New()
 	n, err := io.Copy(h, f)
 	if err != nil {
@@ -69,7 +69,7 @@ func (s *Store) writeBody(r io.Reader, expectedLength int64, expectedHash string
 	if err != nil {
 		return "", err
 	}
-	defer func() { f.Close(); os.Remove(f.Name()) }()
+	defer func() { _ = f.Close(); _ = os.Remove(f.Name()) }()
 	h := sha256.New()
 	n, err := io.Copy(io.MultiWriter(f, h), r)
 	if err != nil {
@@ -112,7 +112,7 @@ func (s *Store) writeBody(r io.Reader, expectedLength int64, expectedHash string
 	if err != nil {
 		return "", err
 	}
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 	return hash, d.Sync()
 }
 
@@ -393,13 +393,13 @@ AND NOT EXISTS(SELECT 1 FROM finding_traffic_bindings b WHERE b.snapshot_id=s.id
 		for rows.Next() {
 			var hash string
 			if err := rows.Scan(&hash); err != nil {
-				rows.Close()
+				_ = rows.Close()
 				return err
 			}
 			refs[hash] = true
 		}
 		err = rows.Err()
-		rows.Close()
+		_ = rows.Close()
 		if err != nil {
 			return err
 		}

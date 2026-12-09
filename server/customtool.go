@@ -670,7 +670,7 @@ func execPython(ctx context.Context, interp, key, code string, params map[string
 		return "", err
 	}
 	tmp := f.Name()
-	defer os.Remove(tmp)
+	defer func() { _ = os.Remove(tmp) }()
 	if _, err := f.WriteString(code); err != nil {
 		f.Close()
 		return "", err
@@ -1270,11 +1270,11 @@ func execScriptInSandbox(ctx context.Context, key, code string, rawParams []byte
 	if err := writeFile(scriptName, []byte(code)); err != nil {
 		return sandbox.ExecResponse{}, fmt.Errorf("sandbox script tool: stage script: %w", err)
 	}
-	defer root.Remove(scriptName)
+	defer func() { _ = root.Remove(scriptName) }()
 	if err := writeFile(paramsName, rawParams); err != nil {
 		return sandbox.ExecResponse{}, fmt.Errorf("sandbox script tool: stage params: %w", err)
 	}
-	defer root.Remove(paramsName)
+	defer func() { _ = root.Remove(paramsName) }()
 
 	wrapper := "import sys; p, s = sys.argv[1], sys.argv[2]; sys.stdin = open(p, 'r', encoding='utf-8'); code = open(s, 'r', encoding='utf-8').read(); exec(compile(code, '<custom-tool>', 'exec'), {'__name__': '__main__'})"
 	argv := []string{"python3", "-P", "-c", wrapper, "/workspace/" + paramsName, "/workspace/" + scriptName}

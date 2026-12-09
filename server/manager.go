@@ -607,7 +607,7 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	})
 	// Reconcile the seeded browser MCP with the persisted capture state, so a
 	// restart with capture already on keeps Playwright routed through the proxy.
-	m.syncBrowserMCPProxy()
+	_, _ = m.syncBrowserMCPProxy()
 	return m, nil
 }
 
@@ -636,7 +636,7 @@ func (m *Manager) SetTrafficEnabled(on bool) error {
 	// Playwright routes through the MITM. Must run after the flag flip above, since
 	// ProxyAddr/ProxyCACert honor it. putSettings rebuilds agents next (applyLLM),
 	// which re-spawns the MCP with the new args/env.
-	m.syncBrowserMCPProxy()
+	_, _ = m.syncBrowserMCPProxy()
 	return nil
 }
 

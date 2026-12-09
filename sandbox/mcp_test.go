@@ -713,7 +713,7 @@ func TestMCPProfilesRejectControlCharacters(t *testing.T) {
 			}
 			raw, _ := json.Marshal(map[string]any{"test": profile})
 			path := filepath.Join(t.TempDir(), "profiles.json")
-			os.WriteFile(path, raw, 0600)
+			_ = os.WriteFile(path, raw, 0600)
 			if _, err := LoadMCPProfiles(path); err == nil {
 				t.Fatalf("accepted control in %s", field)
 			}

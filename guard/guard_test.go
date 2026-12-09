@@ -193,7 +193,7 @@ func TestBuiltinRecursiveDeleteRuleDecodesShellWords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { d.Close() })
+	t.Cleanup(func() { _ = d.Close() })
 
 	const ruleMsg = "Recursive force delete is forbidden"
 	denied := []string{

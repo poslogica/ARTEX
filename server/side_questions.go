@@ -568,13 +568,13 @@ func (s *Server) sideEvents(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if e == nil {
-			fmt.Fprint(w, "event: cleared\ndata: {}\n\n")
+			_, _ = fmt.Fprint(w, "event: cleared\ndata: {}\n\n")
 			flusher.Flush()
 			return
 		}
 		if e.Sequence > seq {
 			b, _ := json.Marshal(e)
-			fmt.Fprintf(w, "id: %d\nevent: snapshot\ndata: %s\n\n", e.Sequence, b)
+			_, _ = fmt.Fprintf(w, "id: %d\nevent: snapshot\ndata: %s\n\n", e.Sequence, b)
 			flusher.Flush()
 			seq = e.Sequence
 		}
@@ -588,7 +588,7 @@ func (s *Server) sideEvents(w http.ResponseWriter, r *http.Request) {
 			return
 		case <-tick.C:
 		case <-heartbeat.C:
-			fmt.Fprint(w, ": keepalive\n\n")
+			_, _ = fmt.Fprint(w, ": keepalive\n\n")
 			flusher.Flush()
 		}
 	}

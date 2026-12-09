@@ -91,19 +91,19 @@ func main() {
 
 func run(args []string, getenv func(string) string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "-V" || args[0] == "--version" {
-		fmt.Fprintf(stdout, "nmap (ARTEX task-proxy TCP connect scan)\nRuns TCP connect scans through the task egress proxy (ALL_PROXY).\n%s\n%s\n", supportedHelp, bypassNote)
+		_, _ = fmt.Fprintf(stdout, "nmap (ARTEX task-proxy TCP connect scan)\nRuns TCP connect scans through the task egress proxy (ALL_PROXY).\n%s\n%s\n", supportedHelp, bypassNote)
 		return 0
 	}
 	services, top := loadServices(servicesPath)
 	opts, err := parseArgs(args, top)
 	if err != nil {
-		fmt.Fprintf(stderr, "nmap (ARTEX task-proxy scan): %v\nNothing was scanned.\n", err)
+		_, _ = fmt.Fprintf(stderr, "nmap (ARTEX task-proxy scan): %v\nNothing was scanned.\n", err)
 		return 1
 	}
 	proxy, err := proxyAddr(getenv)
 	if err != nil {
 		msg := fmt.Sprintf("no task proxy path: %v. No target was reached, so this scan is INCONCLUSIVE: it is not evidence that any port is closed or filtered or that no port is open. %s", err, bypassNote)
-		fmt.Fprintf(stdout, "nmap (ARTEX task-proxy scan): %s\n", msg)
+		_, _ = fmt.Fprintf(stdout, "nmap (ARTEX task-proxy scan): %s\n", msg)
 		return 1
 	}
 
@@ -119,7 +119,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	}
 	if opts.normalPath != "" && opts.normalPath != "-" {
 		if err := os.WriteFile(opts.normalPath, []byte(normal), 0o644); err != nil {
-			fmt.Fprintf(stderr, "nmap (ARTEX task-proxy scan): write %s: %v\n", opts.normalPath, err)
+			_, _ = fmt.Fprintf(stderr, "nmap (ARTEX task-proxy scan): write %s: %v\n", opts.normalPath, err)
 		}
 	}
 	if opts.xmlPath != "" {
@@ -127,12 +127,12 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		if opts.xmlPath == "-" {
 			_, _ = stdout.Write(raw)
 		} else if err := os.WriteFile(opts.xmlPath, raw, 0o644); err != nil {
-			fmt.Fprintf(stderr, "nmap (ARTEX task-proxy scan): write %s: %v\n", opts.xmlPath, err)
+			_, _ = fmt.Fprintf(stderr, "nmap (ARTEX task-proxy scan): write %s: %v\n", opts.xmlPath, err)
 		}
 	}
 	if !reachedProxy {
 		if opts.xmlPath == "-" {
-			fmt.Fprintf(stderr, "nmap (ARTEX task-proxy scan): the task proxy %s was not reached; the result is INCONCLUSIVE.\n", proxy)
+			_, _ = fmt.Fprintf(stderr, "nmap (ARTEX task-proxy scan): the task proxy %s was not reached; the result is INCONCLUSIVE.\n", proxy)
 		}
 		return 1
 	}

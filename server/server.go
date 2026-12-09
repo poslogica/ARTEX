@@ -2704,7 +2704,7 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	defer os.RemoveAll(stage)
+	defer func() { _ = os.RemoveAll(stage) }()
 	if err = s.evidenceStore().StageFindingsExport(r.Context(), fs, stage, format == "md-zip"); err != nil {
 		evidenceError(w, err)
 		return
@@ -3619,7 +3619,7 @@ func (s *Server) streamLogs(w http.ResponseWriter, r *http.Request) {
 	defer unsub()
 	send := func(l LogLine) {
 		b, _ := json.Marshal(l)
-		fmt.Fprintf(w, "data: %s\n\n", b)
+		_, _ = fmt.Fprintf(w, "data: %s\n\n", b)
 		flusher.Flush()
 	}
 	lines, cursor := logSink.recent(since, 1000)
@@ -3654,7 +3654,7 @@ func (s *Server) streamLogs(w http.ResponseWriter, r *http.Request) {
 			if !s.sessionOK(tok) {
 				return
 			}
-			fmt.Fprint(w, ": ping\n\n")
+			_, _ = fmt.Fprint(w, ": ping\n\n")
 			flusher.Flush()
 		}
 	}
@@ -3707,7 +3707,7 @@ func (s *Server) streamActivity(w http.ResponseWriter, r *http.Request) {
 	// auto-reconnect (see cursor precedence above).
 	sendSSE := func(a db.Activity) {
 		b, _ := json.Marshal(activityDTO(a))
-		fmt.Fprintf(w, "id: %d\ndata: %s\n\n", a.ID, b)
+		_, _ = fmt.Fprintf(w, "id: %d\ndata: %s\n\n", a.ID, b)
 		flusher.Flush()
 	}
 
@@ -3763,7 +3763,7 @@ func (s *Server) streamActivity(w http.ResponseWriter, r *http.Request) {
 			if !s.sessionOK(tok) {
 				return
 			}
-			fmt.Fprint(w, ": ping\n\n")
+			_, _ = fmt.Fprint(w, ": ping\n\n")
 			flusher.Flush()
 		}
 	}

@@ -76,7 +76,7 @@ func publishIngest(tr *traffic.Traffic, path string) {
 		log.Printf("[mcp-recorder] open ingest journal: %v", err)
 		return
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	w := bufio.NewWriter(f)
 	var lastRowID int64
 	_ = tr.DB().QueryRow(`SELECT COALESCE(MAX(rowid),0) FROM exchanges`).Scan(&lastRowID)

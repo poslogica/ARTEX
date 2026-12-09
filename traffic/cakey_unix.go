@@ -45,7 +45,7 @@ func RestrictCAKey(root *os.Root, dirs ...string) error {
 		if err != nil {
 			return err
 		}
-		defer sub.Close()
+		defer func() { _ = sub.Close() }()
 		r = sub
 	}
 	return restrictFile(r, caKeyName, filepath.Join(filepath.Join(dirs...), caKeyName), 0o600)
@@ -67,7 +67,7 @@ func restrictFile(r *os.Root, file, shown string, perm os.FileMode) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	fi, err := f.Stat()
 	if err != nil {
 		return err
@@ -110,8 +110,8 @@ func replaceFile(r *os.Root, file string, f *os.File, fi os.FileInfo, perm os.Fi
 	}
 	defer func() {
 		if err != nil {
-			nf.Close()
-			r.Remove(tmp)
+			_ = nf.Close()
+			_ = r.Remove(tmp)
 		}
 	}()
 	st := fi.Sys().(*syscall.Stat_t) // singleLinkRegular checked it
@@ -179,11 +179,11 @@ func openRealDir(parent *os.Root, name, shown string) (*os.Root, error) {
 	}
 	got, err := sub.Stat(".")
 	if err != nil {
-		sub.Close()
+		_ = sub.Close()
 		return nil, err
 	}
 	if !os.SameFile(want, got) {
-		sub.Close()
+		_ = sub.Close()
 		return nil, fmt.Errorf("%s changed while it was opened", shown)
 	}
 	return sub, nil
@@ -205,11 +205,11 @@ func openDataDir(dir string) (*os.Root, error) {
 	}
 	got, err := root.Stat(".")
 	if err != nil {
-		root.Close()
+		_ = root.Close()
 		return nil, err
 	}
 	if !os.SameFile(want, got) {
-		root.Close()
+		_ = root.Close()
 		return nil, fmt.Errorf("%s changed while it was opened", dir)
 	}
 	return root, nil
@@ -230,7 +230,7 @@ func checkCATree(dir string) error {
 	if err != nil {
 		return err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	ca, err := openRealDir(root, "_ca", filepath.Join(dir, "_ca"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -238,7 +238,7 @@ func checkCATree(dir string) error {
 	if err != nil {
 		return err
 	}
-	defer ca.Close()
+	defer func() { _ = ca.Close() }()
 	for _, f := range caFiles {
 		fi, err := ca.Lstat(f)
 		if errors.Is(err, fs.ErrNotExist) {
@@ -284,7 +284,7 @@ func readCAKey(ca *os.Root) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	fi, err := f.Stat()
 	if err != nil {
 		return nil, err

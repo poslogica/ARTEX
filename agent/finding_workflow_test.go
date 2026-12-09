@@ -71,7 +71,7 @@ func TestFindingWorkflowSharedAssemblyAndSwitch(t *testing.T) {
 				}
 				raw, _ := json.Marshal(tool.InputSchema())
 				var schema map[string]any
-				json.Unmarshal(raw, &schema)
+				_ = json.Unmarshal(raw, &schema)
 				props := schema["properties"].(map[string]any)
 				if (props["traffic_refs"] != nil) != on {
 					t.Fatalf("%s: binding schema ignored switch", role)

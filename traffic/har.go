@@ -427,7 +427,7 @@ func harExchangeID(ts int64, method, rawURL string, status int, reqBody, respBod
 	reqSum := sha256.Sum256(reqBody)
 	respSum := sha256.Sum256(respBody)
 	h := sha256.New()
-	fmt.Fprintf(h, "%d\x00%s\x00%s\x00%d\x00%x\x00%x", ts, method, rawURL, status, reqSum, respSum)
+	_, _ = fmt.Fprintf(h, "%d\x00%s\x00%s\x00%d\x00%x\x00%x", ts, method, rawURL, status, reqSum, respSum)
 	return "har-" + hex.EncodeToString(h.Sum(nil))
 }
 

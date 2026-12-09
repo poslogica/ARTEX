@@ -259,14 +259,14 @@ func TestEgressPolicyAndProxyAllowDenyAndDNSPinning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer httpLn.Close()
+	defer func() { _ = httpLn.Close() }()
 	go func() { _ = ep.httpServer.Serve(httpLn) }()
 
 	socksLn, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer socksLn.Close()
+	defer func() { _ = socksLn.Close() }()
 	go func() { _ = ep.ServeSOCKS5(ctx, socksLn) }()
 
 	proxyURL, _ := url.Parse("http://" + httpLn.Addr().String())
@@ -288,7 +288,7 @@ func TestEgressPolicyAndProxyAllowDenyAndDNSPinning(t *testing.T) {
 	if err != nil {
 		t.Fatalf("denied metadata HTTP call err: %v", err)
 	}
-	resp2.Body.Close()
+	_ = resp2.Body.Close()
 	if resp2.StatusCode != http.StatusForbidden {
 		t.Fatalf("metadata HTTP status = %d, want 403", resp2.StatusCode)
 	}
@@ -298,7 +298,7 @@ func TestEgressPolicyAndProxyAllowDenyAndDNSPinning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer sc.Close()
+	defer func() { _ = sc.Close() }()
 	_, _ = sc.Write([]byte{0x05, 0x01, 0x00})
 	greet := make([]byte, 2)
 	if _, err := io.ReadFull(sc, greet); err != nil || greet[0] != 0x05 || greet[1] != 0x00 {
