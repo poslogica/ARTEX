@@ -95,7 +95,7 @@ func (c emailChannel) Send(ctx context.Context, cfg map[string]any, m Message) (
 	if err != nil {
 		return 0, err
 	}
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 
 	// STARTTLS: upgrade when the peer supports it. Credentials must not be sent
 	// on a plaintext session (see the auth note below).
@@ -179,7 +179,7 @@ func emailDial(ctx context.Context, addr, host string, implicitTLS bool) (*smtp.
 	_ = conn.SetDeadline(time.Now().Add(emailSessionTimeout))
 	client, err := smtp.NewClient(conn, host)
 	if err != nil {
-		conn.Close()
+		_ = conn.Close()
 		return nil, fmt.Errorf("SMTP handshake failed: %w", err)
 	}
 	return client, nil

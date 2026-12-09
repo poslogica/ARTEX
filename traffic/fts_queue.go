@@ -61,7 +61,7 @@ func (q *ftsQueue) resume() {
 			jobs = append(jobs, j)
 		}
 	}
-	rows.Close()
+	_ = rows.Close()
 	if len(jobs) > 0 {
 		slog.Info("[traffic] indexing exchanges left unindexed by the last run", "count", len(jobs))
 	}

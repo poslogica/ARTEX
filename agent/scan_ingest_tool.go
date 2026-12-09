@@ -40,7 +40,7 @@ func openScanOutputFromWorkRoot(w *workRoot, path string) (*os.File, error) {
 		return nil, errors.New("path is required")
 	}
 	if slices.Contains(strings.Split(filepath.ToSlash(path), "/"), "..") {
-		return nil, errors.New("path must not contain ..")
+		return nil, errors.New("path must not contain a parent-directory segment")
 	}
 	rel, err := w.rel(path)
 	if err != nil {

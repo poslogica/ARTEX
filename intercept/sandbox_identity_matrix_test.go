@@ -178,7 +178,7 @@ func TestDialTargetPinMatchesCanonicalSandboxIdentity(t *testing.T) {
 			if err != nil {
 				t.Fatalf("dial: %v", err)
 			}
-			conn.Close()
+			_ = conn.Close()
 			if got := rec.calls(); len(got) != 1 || got[0] != "203.0.113.7:"+port {
 				t.Fatalf("dialled %v, want the single pinned address", got)
 			}

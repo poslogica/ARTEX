@@ -124,7 +124,7 @@ func TestCheckpointPeekBoundedAndPreservesBody(t *testing.T) {
 	if err != nil || string(got) != want {
 		t.Fatalf("body not preserved: len=%d, err=%v", len(got), err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if body.closes != 1 {
 		t.Fatalf("body closed %d times; want 1", body.closes)
 	}
@@ -145,7 +145,7 @@ func TestCheckpointPeekPreservesReadError(t *testing.T) {
 	if string(got) != "partial body" || !errors.Is(err, wantErr) {
 		t.Fatalf("body = %q, error = %v; want partial body and original read error", got, err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if body.closes != 1 {
 		t.Fatalf("body closed %d times; want 1", body.closes)
 	}

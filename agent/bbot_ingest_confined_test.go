@@ -81,7 +81,7 @@ func TestOpenBbotOutputConfined(t *testing.T) {
 	f := newBbotConfinedFixture(t)
 	for _, p := range f.outsidePaths(t) {
 		if file, err := openBbotOutput(f.base, f.runDir, p); err == nil {
-			file.Close()
+			_ = file.Close()
 			t.Errorf("openBbotOutput(%q) opened a file outside the run directory", p)
 		}
 	}
@@ -92,11 +92,11 @@ func TestOpenBbotOutputConfined(t *testing.T) {
 	}
 	f.symlink(t, "output.json", "lnin")
 	if file, err := openBbotOutput(f.base, f.runDir, "lnin"); err == nil {
-		file.Close()
+		_ = file.Close()
 		t.Error("a symlink inside the run directory was opened")
 	}
 	if file, err := openBbotOutput(f.base, f.runDir, "."); err == nil {
-		file.Close()
+		_ = file.Close()
 		t.Error("the run directory itself was opened")
 	}
 	for name, c := range map[string][2]string{

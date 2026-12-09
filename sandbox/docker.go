@@ -174,7 +174,7 @@ func (b *DockerBackend) Ping(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= 300 {
 		return fmt.Errorf("%w: ping HTTP %d", ErrDockerUnavailable, resp.StatusCode)
 	}
@@ -198,7 +198,7 @@ func (b *DockerBackend) Recover(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= 300 {
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 		return 0, fmt.Errorf("%w: list containers HTTP %d: %s", ErrDockerUnavailable, resp.StatusCode, string(raw))
@@ -303,7 +303,7 @@ func (b *DockerBackend) ensureNetwork(ctx context.Context, name string, internal
 	if err != nil {
 		return err
 	}
-	defer cresp.Body.Close()
+	defer func() { _ = cresp.Body.Close() }()
 	if cresp.StatusCode >= 300 && cresp.StatusCode != http.StatusConflict {
 		raw, _ := io.ReadAll(io.LimitReader(cresp.Body, 4096))
 		return fmt.Errorf("create network %s: HTTP %d: %s", name, cresp.StatusCode, string(raw))
@@ -490,7 +490,7 @@ func (b *DockerBackend) createContainer(ctx context.Context, name string, spec m
 		if retryErr != nil {
 			return "", fmt.Errorf("create container %s (retry after 409): %w", name, retryErr)
 		}
-		defer retryResp.Body.Close()
+		defer func() { _ = retryResp.Body.Close() }()
 		if retryResp.StatusCode >= 300 {
 			raw, _ := io.ReadAll(io.LimitReader(retryResp.Body, 4096))
 			return "", fmt.Errorf("create container %s: HTTP %d after reclaim: %s", name, retryResp.StatusCode, strings.TrimSpace(string(raw)))
@@ -691,7 +691,7 @@ func (b *DockerBackend) ensureRecorder(ctx context.Context, tc *taskContainers) 
 		tc.recorderID = ""
 	}
 	name := "artex-mcp-recorder-" + tc.taskID
-	b.removeContainer(ctx, name)
+	_ = b.removeContainer(ctx, name)
 	hostDir := b.hostRecorderDir(ctx, tc.taskID)
 	upstream := "http://artex-egress-" + tc.taskID + ":" + strconv.Itoa(DefaultProxyPort)
 	spec := map[string]any{
@@ -794,7 +794,7 @@ func (b *DockerBackend) ensureTaskState(ctx context.Context, tc *taskContainers,
 	if tc.scopeHash == sh {
 		proxyOK := tc.proxyID != "" && b.startContainer(ctx, tc.proxyID) == nil
 		if !proxyOK && tc.proxyID != "" {
-			b.removeContainer(ctx, tc.proxyID)
+			_ = b.removeContainer(ctx, tc.proxyID)
 			tc.proxyID = ""
 		}
 		if proxyOK {
@@ -842,7 +842,7 @@ func (b *DockerBackend) ensureTaskState(ctx context.Context, tc *taskContainers,
 	// Recreate proxy if missing or scope changed.
 	if tc.proxyID == "" || tc.scopeHash != sh {
 		// The old proxy goes first: it must not outlive a failed replacement.
-		b.removeContainer(ctx, proxyName)
+		_ = b.removeContainer(ctx, proxyName)
 		tc.proxyID = ""
 		never, err := b.proxyNeverList(ctx, netName)
 		if err != nil {
@@ -886,11 +886,11 @@ func (b *DockerBackend) ensureTaskState(ctx context.Context, tc *taskContainers,
 			return nil, err
 		}
 		if err := b.connectNetwork(ctx, b.cfg.EgressNet, pid); err != nil {
-			b.removeContainer(ctx, pid)
+			_ = b.removeContainer(ctx, pid)
 			return nil, err
 		}
 		if err := b.startContainer(ctx, pid); err != nil {
-			b.removeContainer(ctx, pid)
+			_ = b.removeContainer(ctx, pid)
 			return nil, err
 		}
 		tc.proxyID = pid
@@ -912,7 +912,7 @@ func (b *DockerBackend) ensureTaskState(ctx context.Context, tc *taskContainers,
 
 	// Create worker container strictly matching CONTRACT.md §4.
 	if tc.workerID == "" {
-		b.removeContainer(ctx, workerName)
+		_ = b.removeContainer(ctx, workerName)
 		proxyURL := fmt.Sprintf("http://%s:%d", proxyName, DefaultProxyPort)
 		socksURL := fmt.Sprintf("socks5h://%s:%d", proxyName, DefaultSocksPort)
 		// HTTP(S) goes through the per-task recorder when it is up: the recorder
@@ -1002,7 +1002,7 @@ func (b *DockerBackend) ensureTaskState(ctx context.Context, tc *taskContainers,
 			return nil, err
 		}
 		if err := b.startContainer(ctx, wid); err != nil {
-			b.removeContainer(ctx, wid)
+			_ = b.removeContainer(ctx, wid)
 			return nil, err
 		}
 		if b.cfg.GhidraNet != "" {
@@ -1136,7 +1136,7 @@ func (b *DockerBackend) execContainer(ctx context.Context, workerID string, req 
 	if err != nil {
 		return ExecResponse{}, err
 	}
-	defer createResp.Body.Close()
+	defer func() { _ = createResp.Body.Close() }()
 	if createResp.StatusCode >= 300 {
 		raw, _ := io.ReadAll(io.LimitReader(createResp.Body, 4096))
 		return ExecResponse{}, fmt.Errorf("create exec: HTTP %d: %s", createResp.StatusCode, string(raw))
@@ -1160,7 +1160,7 @@ func (b *DockerBackend) execContainer(ctx context.Context, workerID string, req 
 	if err != nil {
 		return ExecResponse{}, errors.Join(err, cleanup(ctx))
 	}
-	defer startResp.Body.Close()
+	defer func() { _ = startResp.Body.Close() }()
 	if startResp.StatusCode >= 300 {
 		return ExecResponse{}, errors.Join(fmt.Errorf("start exec: HTTP %d", startResp.StatusCode), cleanup(ctx))
 	}
@@ -1176,7 +1176,7 @@ func (b *DockerBackend) execContainer(ctx context.Context, workerID string, req 
 	if err != nil {
 		return ExecResponse{}, errors.Join(err, cleanup(ctx))
 	}
-	defer inspectResp.Body.Close()
+	defer func() { _ = inspectResp.Body.Close() }()
 	var ins struct {
 		ExitCode *int  `json:"ExitCode"`
 		Running  *bool `json:"Running"`
@@ -1326,13 +1326,13 @@ func (b *DockerBackend) killWorkerByProcScan(ctx context.Context, workerID strin
 		return err
 	}
 	_, _ = io.Copy(io.Discard, sresp.Body)
-	sresp.Body.Close()
+	_ = sresp.Body.Close()
 
 	insResp, err := b.dockerDo(context.Background(), http.MethodGet, "/exec/"+url.PathEscape(created.ID)+"/json", nil)
 	if err != nil {
 		return err
 	}
-	defer insResp.Body.Close()
+	defer func() { _ = insResp.Body.Close() }()
 	var ins struct {
 		ExitCode int `json:"ExitCode"`
 	}

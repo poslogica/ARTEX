@@ -27,13 +27,13 @@ func TestCompressedResponseIsSearchable(t *testing.T) {
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
-			io.WriteString(w, compressedPage)
+			_, _ = io.WriteString(w, compressedPage)
 			return
 		}
 		w.Header().Set("Content-Encoding", "gzip")
 		gz := gzip.NewWriter(w)
-		io.WriteString(gz, compressedPage)
-		gz.Close()
+		_, _ = io.WriteString(gz, compressedPage)
+		_ = gz.Close()
 	}))
 	defer target.Close()
 	tr, _, proxyURL := startProxy(t)
@@ -43,7 +43,7 @@ func TestCompressedResponseIsSearchable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	io.Copy(io.Discard, resp.Body)
+	_, _ = io.Copy(io.Discard, resp.Body)
 	resp.Body.Close()
 
 	host := strings.TrimPrefix(target.URL, "http://")
@@ -72,11 +72,11 @@ func TestCompressedResponseIsSearchable(t *testing.T) {
 func TestCompressedBodyIndexEncodings(t *testing.T) {
 	var br, zl bytes.Buffer
 	bw := brotli.NewWriter(&br)
-	io.WriteString(bw, compressedPage)
-	bw.Close()
+	_, _ = io.WriteString(bw, compressedPage)
+	_ = bw.Close()
 	zw := zlib.NewWriter(&zl)
 	io.WriteString(zw, compressedPage)
-	zw.Close()
+	_ = zw.Close()
 
 	for _, tc := range []struct {
 		enc  string
@@ -101,8 +101,8 @@ func TestCompressedBodyIndexEncodings(t *testing.T) {
 func TestDecodeBodyIsBounded(t *testing.T) {
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
-	gz.Write(make([]byte, 4*maxIndexBody))
-	gz.Close()
+	_, _ = gz.Write(make([]byte, 4*maxIndexBody))
+	_ = gz.Close()
 	out, ok := decodeBody(http.Header{"Content-Encoding": {"gzip"}}, buf.Bytes(), maxIndexBody)
 	if !ok || len(out) != maxIndexBody {
 		t.Fatalf("decodeBody returned %d bytes, ok=%v; want %d", len(out), ok, maxIndexBody)
@@ -116,9 +116,9 @@ func TestTruncatedCompressedBodyIsIndexed(t *testing.T) {
 	gz := gzip.NewWriter(&buf)
 	io.WriteString(gz, compressedPage)
 	for i := range 4096 {
-		fmt.Fprintf(gz, "row %d\n", i)
+		_, _ = fmt.Fprintf(gz, "row %d\n", i)
 	}
-	gz.Close()
+	_ = gz.Close()
 	cut := buf.Bytes()[:buf.Len()/2]
 
 	tr, _ := openTraffic(t)
@@ -152,7 +152,7 @@ func TestTrafficGetShowsDecodedResponse(t *testing.T) {
 	gz := gzip.NewWriter(&buf)
 	io.WriteString(gz, compressedPage)
 	for i := range 64 {
-		fmt.Fprintf(gz, "row %d\n", i)
+		_, _ = fmt.Fprintf(gz, "row %d\n", i)
 	}
 	gz.Close()
 

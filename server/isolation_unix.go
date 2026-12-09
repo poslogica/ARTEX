@@ -430,7 +430,7 @@ func checkIsolationAsExecutor(spec isolationProbeSpec) []string {
 		if f, err := os.CreateTemp(dir, ".artex-isolation-probe-*"); err == nil {
 			name := f.Name()
 			f.Close()
-			os.Remove(name)
+			_ = os.Remove(name)
 			fail("Bash can create files in %s", dir)
 		}
 	}

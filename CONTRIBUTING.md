@@ -37,8 +37,7 @@ old and new digests in the PR so reviewers can verify the change.
 ## Lint guard (no CI)
 
 This repository has no CI, so a **pre-push hook** runs golangci-lint over the
-changes being pushed (`--new-from-rev` against `origin/hardened-runtime`), so
-the existing backlog does not block pushes while new code is held to the bar.
+whole module with the repository's `.golangci.yml`.
 
 Enable it once per clone:
 

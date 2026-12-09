@@ -648,7 +648,6 @@ FROM findings WHERE id=$1 FOR UPDATE`, id).
 	if scanErr != nil {
 		return "", false, false, false, scanErr
 	}
-	found = true
 	if from == status {
 		// No event when the status did not really change: resubmitting the same value or
 		// idempotent replays must not produce push noise.

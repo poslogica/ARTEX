@@ -22,19 +22,23 @@ type cdpTransport interface {
 	Close() error
 }
 
+//nolint:unused // used by the !unix browser pipe implementation
 type wsCDPTransport struct {
 	ws *websocket.Conn
 }
 
+//nolint:unused // used by the !unix browser pipe implementation
 func (t *wsCDPTransport) ReadMessage() ([]byte, error) {
 	_, b, err := t.ws.ReadMessage()
 	return b, err
 }
 
+//nolint:unused // used by the !unix browser pipe implementation
 func (t *wsCDPTransport) WriteMessage(b []byte) error {
 	return t.ws.WriteMessage(websocket.TextMessage, b)
 }
 
+//nolint:unused // used by the !unix browser pipe implementation
 func (t *wsCDPTransport) Close() error { return t.ws.Close() }
 
 // pipeCDPTransport speaks Chrome DevTools Protocol over --remote-debugging-pipe:
@@ -132,6 +136,8 @@ func newCDPConn(tr cdpTransport, onEvent func(method, sessionID string, params j
 }
 
 // dialCDP connects to a browser websocket endpoint (ws://127.0.0.1:<port>/devtools/browser/<id>).
+//
+//nolint:unused // used by the !unix browser pipe implementation
 func dialCDP(ctx context.Context, wsURL string, onEvent func(method, sessionID string, params json.RawMessage)) (*cdpConn, error) {
 	d := websocket.Dialer{ReadBufferSize: 1 << 16, WriteBufferSize: 1 << 16}
 	ws, _, err := d.DialContext(ctx, wsURL, nil)

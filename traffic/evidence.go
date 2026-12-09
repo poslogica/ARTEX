@@ -82,12 +82,12 @@ func (t *Traffic) readEvidence(id string, consume func(EvidenceExchange) error) 
 		if err != nil {
 			return err
 		}
-		defer r.Close()
+		defer func() { _ = r.Close() }()
 		p, err := os.Open(filepath.Join(t.dir, legacy, "response.http"))
 		if err != nil {
 			return err
 		}
-		defer p.Close()
+		defer func() { _ = p.Close() }()
 		e.ReqHead, e.Request, err = splitLegacyEvidence(r)
 		if err != nil {
 			return err
@@ -108,7 +108,7 @@ func (t *Traffic) readEvidence(id string, consume func(EvidenceExchange) error) 
 		if err != nil {
 			return err
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		e.Request = f
 		e.ReqHash = reqBlob.String
 	}
@@ -160,7 +160,7 @@ func (t *Traffic) LatestProbeResponse(host, path string, sinceTS int64) (status 
 	if err != nil {
 		return 0, 0, "", false, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var matchID string
 	for rows.Next() {
 		var id, rawURL string

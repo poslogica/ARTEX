@@ -162,13 +162,6 @@ type storedDiscoveryCoverage struct {
 	art     DiscoveryArtifact
 }
 
-func isDiscoveryCoverageNode(n *db.Node) (DiscoveryArtifact, bool) {
-	sc, ok := decodeDiscoveryCoverageNode(n)
-	if !ok {
-		return DiscoveryArtifact{}, false
-	}
-	return sc.art, true
-}
 
 func decodeDiscoveryCoverageNode(n *db.Node) (storedDiscoveryCoverage, bool) {
 	if n == nil || n.Kind != db.KindFact {
@@ -194,9 +187,6 @@ func decodeDiscoveryCoverageNode(n *db.Node) (storedDiscoveryCoverage, bool) {
 	}, true
 }
 
-func hasCompleteDiscoveryCoverage(ts *db.ExplorationStore) bool {
-	return hasCompleteDiscoveryCoverageForClaim(ts, "")
-}
 
 func hasCompleteDiscoveryCoverageForClaim(ts *db.ExplorationStore, claimText string) bool {
 	if ts == nil {

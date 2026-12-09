@@ -24,7 +24,7 @@ func (s *Server) previewLLMPolicy(w http.ResponseWriter, r *http.Request) {
 	}
 	cfg := agent.ConfigFrom(req.Provider, "", req.BaseURL, "", "")
 	cfg.SessionHeaderKey = strings.TrimSpace(req.SessionHeaderKey)
-	options, err := req.Options.Normalize(cfg.SessionHeaderKey)
+	options, err := req.Normalize(cfg.SessionHeaderKey)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return

@@ -317,7 +317,7 @@ func (c *kubeClient) containerExec(ctx context.Context, pod, container string, a
 		}
 		return "", "", false, -1, fmt.Errorf("%w: exec dial to pod %s failed", ErrDockerUnavailable, pod)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	proto := conn.Subprotocol()
 	if proto != "v5.channel.k8s.io" && proto != "v4.channel.k8s.io" {
 		return "", "", false, -1, fmt.Errorf("exec: API server negotiated unsupported subprotocol %q", proto)

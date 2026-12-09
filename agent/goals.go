@@ -193,9 +193,9 @@ func DecomposeGoalsWithProvider(ctx context.Context, prov llm.Provider, dataDir,
 		NonStreaming: nonStreaming, // when this profile selects non-streaming, use Provider.Complete
 		MaxTokens:    maxTokens,    // 0 = send no cap, the server's default decides
 	})
-	defer session.Close()
+	defer func() { _ = session.Close() }()
 
-	finalText, _, runErr := captureRunSession(ctx, session, userMsg, captureEmit)
+	_, _, runErr := captureRunSession(ctx, session, userMsg, captureEmit)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
@@ -213,7 +213,7 @@ func DecomposeGoalsWithProvider(ctx context.Context, prov llm.Provider, dataDir,
 	// No valid structured set_goals call succeeded on the first pass: allow
 	// exactly one strict retry before failing explicitly.
 	log.Printf("[goals] task %d: goal decomposer produced no structured set_goals tool call; retrying once with stricter instruction", taskID)
-	finalText, _, runErr = captureRunSession(ctx, session, goalsStrictRetryPrompt, captureEmit)
+	finalText, _, runErr := captureRunSession(ctx, session, goalsStrictRetryPrompt, captureEmit)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}

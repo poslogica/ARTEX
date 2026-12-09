@@ -20,7 +20,7 @@ func reportOnlyZip(t *testing.T) (path, digest string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.Write([]byte("# No traffic bound\n"))
+	_, _ = w.Write([]byte("# No traffic bound\n"))
 	if err = zw.Close(); err != nil {
 		t.Fatal(err)
 	}

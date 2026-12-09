@@ -33,7 +33,7 @@ func check() error {
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(dir)
+	defer func() { _ = os.RemoveAll(dir) }()
 	data := []byte("ARTEX object storage connectivity check " + time.Now().UTC().Format(time.RFC3339Nano))
 	h := sha256.Sum256(data)
 	checksum := hex.EncodeToString(h[:])

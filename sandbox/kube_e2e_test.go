@@ -51,7 +51,7 @@ func TestKubeSandboxE2E(t *testing.T) {
 		}
 		for i := 0; i < 50; i++ {
 			if conn, err := net.DialTimeout("tcp", "127.0.0.1:"+pfPort, 200*time.Millisecond); err == nil {
-				conn.Close()
+				_ = conn.Close()
 				return
 			}
 			time.Sleep(200 * time.Millisecond)

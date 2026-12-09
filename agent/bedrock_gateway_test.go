@@ -355,7 +355,7 @@ func TestBedrockGatewayConnectionErrorIsRedacted(t *testing.T) {
 	cfg.Stream = false
 	cfg.Retry.ConnectAttempts = -1
 	_, _, err := TestConnection(context.Background(), cfg)
-	if err == nil || err.Error() != "Bedrock gateway connection failed" {
+	if err == nil || err.Error() != "bedrock gateway connection failed" {
 		t.Fatalf("error = %v", err)
 	}
 }

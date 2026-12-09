@@ -89,7 +89,7 @@ func (f *fakeSMTP) serve() {
 	if err != nil {
 		return
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	br := bufio.NewReader(conn)
 	w := func(s string) { _, _ = conn.Write([]byte(s + "\r\n")) }
 	w("220 fake.local ESMTP ready")

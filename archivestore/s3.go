@@ -70,7 +70,7 @@ func New(c Config) (*Store, error) {
 		}
 	}
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") ||
-		(u.Scheme != "https" && !(u.Scheme == "http" && loopback)) {
+		(u.Scheme != "https" && (u.Scheme != "http" || !loopback)) {
 		return nil, errors.New("archive S3 endpoint must be an HTTPS origin (HTTP allowed only on loopback)")
 	}
 	c.Prefix = strings.Trim(c.Prefix, "/")
@@ -179,6 +179,7 @@ func (s *Store) Upload(ctx context.Context, uri, filename, checksum string) erro
 	if err != nil {
 		return err
 	}
+	//nolint:staticcheck // deprecated in favour of feature/s3/transfermanager; migration tracked separately
 	uploader := manager.NewUploader(s.client, func(u *manager.Uploader) {
 		u.PartSize = 8 << 20
 		u.Concurrency = 2
@@ -193,6 +194,7 @@ func (s *Store) Upload(ctx context.Context, uri, filename, checksum string) erro
 	if s.kmsKeyID != "" {
 		input.SSEKMSKeyId = aws.String(s.kmsKeyID)
 	}
+	//nolint:staticcheck // deprecated in favour of feature/s3/transfermanager; migration tracked separately
 	result, err := uploader.Upload(ctx, input)
 	if err != nil {
 		uploadErr := fmt.Errorf("upload archive: %w", err)

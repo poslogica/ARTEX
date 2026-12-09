@@ -51,7 +51,7 @@ func TestInsertAssetsSubdomainSideEffects(t *testing.T) {
 
 	ts := NewToolSet(nil, "")
 	ts.SetAssetStore(d.Assets(), d.Companies())
-	defer d.Exec(`DELETE FROM assets WHERE domain IN ('ia-sub.sideeffect-test.com','sideeffect-test.com') OR ip='7.8.9.10'`)
+	defer func() { _, _ = d.Exec(`DELETE FROM assets WHERE domain IN ('ia-sub.sideeffect-test.com','sideeffect-test.com') OR ip='7.8.9.10'`) }()
 
 	out := callInsertAssets(t, ts, map[string]any{
 		"assets": []any{
@@ -89,7 +89,7 @@ func TestInsertAssetsSubdomainSideEffects(t *testing.T) {
 		t.Error("side-effect: IP asset not created")
 	}
 	var domains []string
-	json.Unmarshal(boundDomains, &domains)
+	_ = json.Unmarshal(boundDomains, &domains)
 	found := false
 	for _, d := range domains {
 		if d == "ia-sub.sideeffect-test.com" {
@@ -104,7 +104,7 @@ func TestInsertAssetsSubdomainSideEffects(t *testing.T) {
 	var rvRaw []byte
 	d.QueryRow(`SELECT array_to_json(record_value)::text FROM assets WHERE type='subdomain' AND domain='ia-sub.sideeffect-test.com'`).Scan(&rvRaw)
 	var rv []string
-	json.Unmarshal(rvRaw, &rv)
+	_ = json.Unmarshal(rvRaw, &rv)
 	if len(rv) == 0 || rv[0] != "7.8.9.10" {
 		t.Errorf("record_value stored incorrectly: %v", rv)
 	}
@@ -120,7 +120,7 @@ func TestInsertAssetsMultiIPSubdomain(t *testing.T) {
 
 	ts := NewToolSet(nil, "")
 	ts.SetAssetStore(d.Assets(), d.Companies())
-	defer d.Exec(`DELETE FROM assets WHERE domain IN ('multi.multiip-test.io','multiip-test.io') OR ip IN ('1.1.1.1','2.2.2.2')`)
+	defer func() { _, _ = d.Exec(`DELETE FROM assets WHERE domain IN ('multi.multiip-test.io','multiip-test.io') OR ip IN ('1.1.1.1','2.2.2.2')`) }()
 
 	out := callInsertAssets(t, ts, map[string]any{
 		"assets": []any{
@@ -168,7 +168,7 @@ func TestInsertAssetsHTTPServiceTechnologies(t *testing.T) {
 
 	ts := NewToolSet(nil, "")
 	ts.SetAssetStore(d.Assets(), d.Companies())
-	defer d.Exec(`DELETE FROM assets WHERE url='https://tech-test.example.com' OR domain IN ('tech-test.example.com','example.com') OR ip='3.4.5.6'`)
+	defer func() { _, _ = d.Exec(`DELETE FROM assets WHERE url='https://tech-test.example.com' OR domain IN ('tech-test.example.com','example.com') OR ip='3.4.5.6'`) }()
 
 	out := callInsertAssets(t, ts, map[string]any{
 		"assets": []any{

@@ -64,7 +64,7 @@ func (c *Client) doJSON(ctx context.Context, method, path string, reqBody, out a
 		}
 		return fmt.Errorf("%w: %v", ErrRunnerUnavailable, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	// Cap error/JSON reads to 4 MiB (ExecResponse carries <= 2 MiB of stdout+stderr + JSON overhead).
 	respRaw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))

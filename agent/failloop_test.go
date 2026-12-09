@@ -145,9 +145,9 @@ func TestFailLoopDetector(t *testing.T) {
 func TestFailLoopErrorMatchesSentinel(t *testing.T) {
 	d := newFailLoopDetector()
 	d.onToolUse("1", "record_coverage", `{"summary":"x"}`)
-	d.onToolResult("1", "record_coverage requires a task context", true)
+	_ = d.onToolResult("1", "record_coverage requires a task context", true)
 	d.onToolUse("2", "record_coverage", `{"summary":"x"}`)
-	d.onToolResult("2", "record_coverage requires a task context", true)
+	_ = d.onToolResult("2", "record_coverage requires a task context", true)
 	d.onToolUse("3", "record_coverage", `{"summary":"x"}`)
 	err := d.onToolResult("3", "record_coverage requires a task context", true)
 	if err == nil {

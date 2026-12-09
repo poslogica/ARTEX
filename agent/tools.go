@@ -2234,7 +2234,7 @@ func (t *ToolSet) recordFact() actool.CoreTool {
 			}
 			// Default intent of the items: a legacy top-level intent_id, else the
 			// intent this worker is running (the published schema has no top level).
-			defaultIntent := pid(a.factItem.IntentID)
+			defaultIntent := pid(a.IntentID)
 			if defaultIntent <= 0 {
 				defaultIntent = t.runningIntent()
 			}

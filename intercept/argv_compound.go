@@ -104,30 +104,6 @@ func parseBashCommand(input []byte) (*syntax.File, string, bool) {
 	return f, in.Command, true
 }
 
-// argvCompoundMatch matches the deny/ask prefix rule tokens against every
-// command executed within a Bash tool call. It parses the entire Bash line,
-// walks every *syntax.CallExpr in the AST, strips known wrapper programs, and
-// recurses into eval, shell -c, su -c, env -S, flock -c, and parallel
-// command-string payloads, trap actions, alias values, and into the literal
-// text a shell reads from a here-string, here-document, process substitution,
-// pipe or --rcfile, up to argvMaxNestedPayloads deep.
-//
-// Documented limits, not matched: a script file (bash script.sh, sh < file)
-// is not read, and neither is code a program other than a shell runs, such as
-// awk 'BEGIN{system("...")}', python3 -c 'os.system("...")', perl -e or
-// node -e.
-//
-// Parse errors never panic and always return argvNoMatch.
-func argvCompoundMatch(tokens []string, toolName string, input []byte) argvMatch {
-	if toolName != "Bash" || len(tokens) == 0 {
-		return argvNoMatch
-	}
-	f, _, ok := parseBashCommand(input)
-	if !ok {
-		return argvNoMatch
-	}
-	return argvCompoundMatchFile(tokens, f)
-}
 
 func argvCompoundMatchFile(tokens []string, f *syntax.File) argvMatch {
 	if f == nil || len(tokens) == 0 {

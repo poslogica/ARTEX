@@ -39,7 +39,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.Int64Var(&limits.MaxManifestBytes, "max-manifest-bytes", limits.MaxManifestBytes, "fail a binding whose manifest.json is larger than this")
 	fs.Int64Var(&limits.MaxExpandedBytes, "max-expanded-bytes", limits.MaxExpandedBytes, "refuse a ZIP whose entries expand past this in total")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "usage: artex-evidence-verify [flags] findings.zip")
+		_, _ = fmt.Fprintln(stderr, "usage: artex-evidence-verify [flags] findings.zip")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -50,7 +50,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if _, err := exportverify.ParsePin(*expected); err != nil {
-		fmt.Fprintln(stderr, "artex-evidence-verify: -sha256:", err)
+		_, _ = fmt.Fprintln(stderr, "artex-evidence-verify: -sha256:", err)
 		return 2
 	}
 
@@ -76,37 +76,37 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 func printText(w io.Writer, res exportverify.Result) {
 	if res.Outcome == exportverify.OutcomeRefused {
-		fmt.Fprintf(w, "refused: %s\n", res.Refusal)
+		_, _ = fmt.Fprintf(w, "refused: %s\n", res.Refusal)
 	}
 	if res.SHA256 != "" {
-		fmt.Fprintf(w, "archive sha256: %s (%d bytes)\n", res.SHA256, res.ArchiveBytes)
+		_, _ = fmt.Fprintf(w, "archive sha256: %s (%d bytes)\n", res.SHA256, res.ArchiveBytes)
 		switch res.Pin {
 		case exportverify.PinMatched:
-			fmt.Fprintln(w, "independent digest: matched; these are the bytes the supplied SHA-256 names")
+			_, _ = fmt.Fprintln(w, "independent digest: matched; these are the bytes the supplied SHA-256 names")
 		case exportverify.PinMismatched:
-			fmt.Fprintln(w, "independent digest: MISMATCHED; this is not the file the supplied SHA-256 names")
+			_, _ = fmt.Fprintln(w, "independent digest: MISMATCHED; this is not the file the supplied SHA-256 names")
 		default:
-			fmt.Fprintln(w, "independent digest: absent; no -sha256 was given, so nothing ties this file to the sender's copy")
+			_, _ = fmt.Fprintln(w, "independent digest: absent; no -sha256 was given, so nothing ties this file to the sender's copy")
 		}
 	}
 	if res.Outcome != exportverify.OutcomeRefused {
-		fmt.Fprintf(w, "entries: %d (%d outside evidence/, read for ZIP integrity only)\n", res.Entries, res.OtherEntries)
-		fmt.Fprintf(w, "bindings checked: %d, consistent with their manifest: %d\n", res.BindingsChecked, res.BindingsConsistent)
+		_, _ = fmt.Fprintf(w, "entries: %d (%d outside evidence/, read for ZIP integrity only)\n", res.Entries, res.OtherEntries)
+		_, _ = fmt.Fprintf(w, "bindings checked: %d, consistent with their manifest: %d\n", res.BindingsChecked, res.BindingsConsistent)
 		if res.IdentityNotRecomputed > 0 {
-			fmt.Fprintf(w, "snapshot identity not recomputed for %d binding(s): the snapshot has fields this version does not know\n", res.IdentityNotRecomputed)
+			_, _ = fmt.Fprintf(w, "snapshot identity not recomputed for %d binding(s): the snapshot has fields this version does not know\n", res.IdentityNotRecomputed)
 		}
 		for _, f := range res.Failures {
-			fmt.Fprintf(w, "FAIL %s\n", f)
+			_, _ = fmt.Fprintf(w, "FAIL %s\n", f)
 		}
 		if res.FailuresOmitted > 0 {
-			fmt.Fprintf(w, "FAIL %d further reason(s) not shown\n", res.FailuresOmitted)
+			_, _ = fmt.Fprintf(w, "FAIL %d further reason(s) not shown\n", res.FailuresOmitted)
 		}
 	}
-	fmt.Fprintf(w, "result: %s\n", res.Outcome)
+	_, _ = fmt.Fprintf(w, "result: %s\n", res.Outcome)
 	switch res.Outcome {
 	case exportverify.OutcomePass:
-		fmt.Fprintln(w, "note: a pass covers the bindings present. It cannot show that a finding or binding was left out, that the capture is authentic, or that the finding is correct.")
+		_, _ = fmt.Fprintln(w, "note: a pass covers the bindings present. It cannot show that a finding or binding was left out, that the capture is authentic, or that the finding is correct.")
 	case exportverify.OutcomeNoBoundTraffic:
-		fmt.Fprintln(w, "note: this export binds no traffic, so no traffic was checked.")
+		_, _ = fmt.Fprintln(w, "note: this export binds no traffic, so no traffic was checked.")
 	}
 }

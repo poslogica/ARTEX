@@ -176,13 +176,13 @@ func (s *Server) browserStream(w http.ResponseWriter, r *http.Request) {
 		case <-ctx.Done():
 			return
 		case ev := <-ch:
-			fmt.Fprintf(w, "data: %s\n\n", ev)
+			_, _ = fmt.Fprintf(w, "data: %s\n\n", ev)
 			flusher.Flush()
 		case <-ping.C:
 			if !s.sessionOK(tok) {
 				return
 			}
-			fmt.Fprint(w, ": ping\n\n")
+			_, _ = fmt.Fprint(w, ": ping\n\n")
 			flusher.Flush()
 		}
 	}

@@ -20,7 +20,7 @@ func TestStreamableClientRequestTimeout(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch req.Method {
 		case "initialize":
-			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%d,"result":{"protocolVersion":"2025-06-18","capabilities":{},"serverInfo":{"name":"t","version":"0"}}}`, req.ID)
+			_, _ = fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%d,"result":{"protocolVersion":"2025-06-18","capabilities":{},"serverInfo":{"name":"t","version":"0"}}}`, req.ID)
 		case "notifications/initialized":
 			w.WriteHeader(http.StatusAccepted)
 		case "tools/list":
@@ -103,7 +103,7 @@ func TestStreamableClientProtocolVersions(t *testing.T) {
 				seen = append(seen, rec)
 				if rec.header != "" && rec.header != supported {
 					w.WriteHeader(http.StatusBadRequest)
-					fmt.Fprint(w, `{"code":"UNSUPPORTED_PROTOCOL_VERSION"}`)
+					_, _ = fmt.Fprint(w, `{"code":"UNSUPPORTED_PROTOCOL_VERSION"}`)
 					return
 				}
 				w.Header().Set("Content-Type", "application/json")
@@ -124,7 +124,7 @@ func TestStreamableClientProtocolVersions(t *testing.T) {
 			if err != nil {
 				t.Fatalf("connect: %v", err)
 			}
-			defer c.Close()
+			defer func() { _ = c.Close() }()
 			if _, err := c.Tools(context.Background()); err != nil {
 				t.Fatalf("tools/list: %v", err)
 			}
@@ -221,7 +221,7 @@ func TestStreamableClientVersionRejectionForms(t *testing.T) {
 			if err != nil {
 				t.Fatalf("connect: %v", err)
 			}
-			defer c.Close()
+			defer func() { _ = c.Close() }()
 			if len(inits) != 2 || inits[0].bodyVersion != protocolVersion || inits[1].bodyVersion != "2025-06-18" {
 				t.Fatalf("fallback attempts = %+v", inits)
 			}

@@ -505,7 +505,6 @@ func parseToolHTTPResponseWithWriteOut(output string, writeOut bool) (status int
 					return 0, ln, "", true, true
 				}
 				status = code
-				hasHTTP = true
 				bodyPart := strings.TrimSpace(prefix)
 				if sizeStr != "" || bodyPart == "" {
 					h := sha256.Sum256([]byte(fmt.Sprintf("write_out:%d:%d", status, ln)))
@@ -814,10 +813,7 @@ func routeMatchesText(text, host, path string) bool {
 			}
 		}
 	}
-	if sawHost {
-		return false
-	}
-	return true
+	return !sawHost
 }
 
 func isExplicitlyReadOnlyGateIntent(summary string) bool {

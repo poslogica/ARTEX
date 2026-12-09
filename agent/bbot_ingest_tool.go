@@ -73,7 +73,7 @@ func openBbotOutputIn(base, dir, p string) (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer w.Close() // a file opened in the root stays open
+	defer func() { _ = w.Close() }() // a file opened in the root stays open
 	rel, err := w.rel(p)
 	if err != nil {
 		return nil, fmt.Errorf("%s is %w %s", p, err, w.dir)
@@ -90,7 +90,7 @@ func openBbotOutputIn(base, dir, p string) (*os.File, error) {
 		return nil, err
 	}
 	if err := checkOpened(f); err != nil {
-		f.Close()
+		_ = f.Close()
 		return nil, err
 	}
 	return f, nil

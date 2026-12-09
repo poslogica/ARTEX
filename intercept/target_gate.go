@@ -337,7 +337,7 @@ func (c *targetCheck) run(targets []Target) ([]TargetRequest, TargetResult) {
 	// the proxy is gone.
 	// A direct hop (WithDirectHop, a custom tool's own proxy checked as a
 	// target) is not behind the proxies either: the tool dials it itself.
-	nameOnly := !(c.direct || DirectHop(c.ctx)) && ((proxied != nil && proxied()) || (toolProxy != nil && toolProxy(c.tool)))
+	nameOnly := (!c.direct && !DirectHop(c.ctx)) && ((proxied != nil && proxied()) || (toolProxy != nil && toolProxy(c.tool)))
 
 	// The decision on each target, in the order the call declares them. slots
 	// holds the request of a target that no pin covers.

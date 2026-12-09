@@ -215,7 +215,7 @@ func TestDecideBlockedBehindTimeoutIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer blocker.Rollback()
+	defer func() { _ = blocker.Rollback() }()
 	var locked int64
 	if err := blocker.QueryRow(`SELECT id FROM intercept_pending WHERE id=$1 FOR UPDATE`, id).Scan(&locked); err != nil {
 		t.Fatal(err)

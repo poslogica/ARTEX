@@ -616,8 +616,8 @@ func TestBuildClientWithProxy(t *testing.T) {
 	if c == nil {
 		t.Fatal("buildClient returned nil")
 	}
-	tr, ok := c.Transport.(http.RoundTripper)
-	if !ok || tr == nil {
+	tr := c.Transport
+	if tr == nil {
 		t.Fatal("expected non-nil transport")
 	}
 	_ = called // proxy is called lazily per-request

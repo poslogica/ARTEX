@@ -1659,7 +1659,7 @@ func (s *Server) fsUploadSkill(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	defer os.RemoveAll(tmp) // no-op after a successful rename
+	defer func() { _ = os.RemoveAll(tmp) }() // no-op after a successful rename
 
 	var total int64
 	entries := 0
@@ -2690,7 +2690,7 @@ func (g *modelURLGuard) validateURL(ctx context.Context, rawURL, role string) (*
 		}
 		return u, nil
 	}
-	if !allowPrivate && !(g.s != nil && g.s.allowLoopbackModels) && (normHost == "localhost" || strings.HasSuffix(normHost, ".localhost")) {
+	if !allowPrivate && (g.s == nil || !g.s.allowLoopbackModels) && (normHost == "localhost" || strings.HasSuffix(normHost, ".localhost")) {
 		return nil, &modelURLRefusalError{msg: fmt.Sprintf("%s URL host is not allowed", role)}
 	}
 	addrs, err := g.s.lookupModelIPs(ctx, normHost)
@@ -2735,7 +2735,7 @@ func (g *modelURLGuard) CheckRedirect(req *http.Request, via []*http.Request) er
 		prevScheme := strings.ToLower(prev.Scheme)
 		nextScheme := strings.ToLower(req.URL.Scheme)
 		if nextScheme != prevScheme {
-			if !(prevScheme == "http" && nextScheme == "https" && sameRedirectHost(prev, req.URL)) {
+			if prevScheme != "http" || nextScheme != "https" || !sameRedirectHost(prev, req.URL) {
 				return &modelURLRefusalError{msg: "redirect scheme change is not allowed"}
 			}
 		}
@@ -3204,7 +3204,7 @@ func templateFields(t *template.Template) []string {
 		}
 	}
 	if t.Tree != nil {
-		walk(t.Tree.Root)
+		walk(t.Root)
 	}
 	return out
 }

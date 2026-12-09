@@ -213,9 +213,9 @@ func TestEvidenceAtomicFailuresAndLegacy(t *testing.T) {
 		})
 	}
 	legacy := filepath.Join(dir, "traffic", "legacy")
-	os.MkdirAll(legacy, 0o700)
-	os.WriteFile(filepath.Join(legacy, "request.http"), []byte("GET / HTTP/1.1\nHost: old.local\n"), 0o600)
-	os.WriteFile(filepath.Join(legacy, "response.http"), []byte("HTTP 200\n\nlegacy body"), 0o600)
+	_ = os.MkdirAll(legacy, 0o700)
+	_ = os.WriteFile(filepath.Join(legacy, "request.http"), []byte("GET / HTTP/1.1\nHost: old.local\n"), 0o600)
+	_ = os.WriteFile(filepath.Join(legacy, "response.http"), []byte("HTTP 200\n\nlegacy body"), 0o600)
 	_, err := s.Traffic.DB().Exec(`INSERT INTO exchanges(id,ts,host,method,url_template,url,status,content_type,req_len,resp_len,path) VALUES('old',1,'old.local','GET','/','http://old.local/',200,'text/plain',0,11,'legacy')`)
 	if err != nil {
 		t.Fatal(err)

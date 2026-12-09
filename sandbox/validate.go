@@ -19,12 +19,12 @@ func isValidTaskID(id string) bool {
 		return false
 	}
 	c0 := id[0]
-	if !(c0 >= 'a' && c0 <= 'z' || c0 >= 'A' && c0 <= 'Z' || c0 >= '0' && c0 <= '9') {
+	if (c0 < 'a' || c0 > 'z') && (c0 < 'A' || c0 > 'Z') && (c0 < '0' || c0 > '9') {
 		return false
 	}
 	for i := 1; i < len(id); i++ {
 		c := id[i]
-		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '.' || c == '-') {
+		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '_' && c != '.' && c != '-' {
 			return false
 		}
 		if c == '.' && id[i-1] == '.' {
@@ -39,12 +39,12 @@ func isValidEnvName(k string) bool {
 		return false
 	}
 	c0 := k[0]
-	if !(c0 >= 'A' && c0 <= 'Z' || c0 >= 'a' && c0 <= 'z' || c0 == '_') {
+	if (c0 < 'A' || c0 > 'Z') && (c0 < 'a' || c0 > 'z') && c0 != '_' {
 		return false
 	}
 	for i := 1; i < len(k); i++ {
 		c := k[i]
-		if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_') {
+		if (c < 'A' || c > 'Z') && (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '_' {
 			return false
 		}
 	}
@@ -223,9 +223,7 @@ func canonScopeDomain(d string) (string, bool) {
 		return d, false
 	}
 	s := d
-	if strings.HasPrefix(s, "*.") {
-		s = s[2:]
-	}
+	s = strings.TrimPrefix(s, "*.")
 	if len(s) == 0 {
 		return d, false
 	}
@@ -248,7 +246,7 @@ func canonScopeDomain(d string) (string, bool) {
 			labelLen = 0
 			continue
 		}
-		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-') {
+		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '_' && c != '-' {
 			return d, false
 		}
 		labelLen++

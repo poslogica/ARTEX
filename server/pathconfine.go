@@ -299,7 +299,7 @@ func loadSkillsConfined(dir string) (*skill.Registry, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer os.RemoveAll(tmp)
+	defer func() { _ = os.RemoveAll(tmp) }()
 
 	for _, item := range safe {
 		data, rerr := os.ReadFile(item.sourcePath)

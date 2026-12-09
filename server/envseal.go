@@ -41,7 +41,7 @@ var errSealUnsupported = errors.New("replacing the process environment is not su
 // without its configuration.
 func SealProcessEnv() {
 	if raw, ok := os.LookupEnv(sealFDEnv); ok {
-		os.Unsetenv(sealFDEnv)
+		_ = os.Unsetenv(sealFDEnv)
 		if err := restoreSealedEnv(raw); err != nil {
 			log.Fatalf("[env] sealed environment handoff failed: %v", err)
 		}

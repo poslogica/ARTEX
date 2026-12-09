@@ -1,0 +1,26 @@
+version: "2"
+
+linters:
+  exclusions:
+    rules:
+      # Tests close servers, DB pools and files whose close error cannot be
+      # acted on: the assertion that follows is the point of the test.
+      - path: _test\.go
+        linters:
+          - errcheck
+      # A deferred Close/Rollback error is conventionally ignored: the caller
+      # cannot act on "close failed" for an operation that already finished,
+      # and surfacing it only adds noise. Real close errors are still reported
+      # where the code uses them.
+      - linters:
+          - errcheck
+        text: 'Error return value of `.*\.Close` is not checked'
+      - linters:
+          - errcheck
+        text: 'Error return value of `.*\.Rollback` is not checked'
+
+issues:
+  # Report everything: the defaults cap at 50 per linter and 3 per message,
+  # which hides the real size of the backlog.
+  max-issues-per-linter: 0
+  max-same-issues: 0

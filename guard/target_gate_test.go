@@ -331,7 +331,7 @@ func newGateDB(t *testing.T) *gateDB {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { d.Close() })
+	t.Cleanup(func() { _ = d.Close() })
 	on := true
 	task, err := d.CreateTaskWithOptions("guard target gate", "the gate in the hook", db.TaskCreateOptions{TargetGate: &on})
 	if err != nil {
@@ -401,7 +401,7 @@ FROM intercept_pending WHERE task_id=$1 ORDER BY id`, g.task)
 	if err != nil {
 		g.t.Fatal(err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []approvalRow
 	for rows.Next() {
 		var r approvalRow

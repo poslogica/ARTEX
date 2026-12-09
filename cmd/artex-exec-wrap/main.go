@@ -93,25 +93,25 @@ func buildCombinedCA(recorderCA, out string, systemCandidates []string) (string,
 	tmp := f.Name()
 	cleanup := func() { _ = os.Remove(tmp) }
 	if _, err := f.Write(system); err != nil {
-		f.Close()
+		_ = f.Close()
 		cleanup()
 		return "", err
 	}
 	ca, err := os.ReadFile(recorderCA)
 	if err != nil {
-		f.Close()
+		_ = f.Close()
 		cleanup()
 		return "", err
 	}
 	if len(system) > 0 && system[len(system)-1] != '\n' {
 		if _, err := f.Write([]byte("\n")); err != nil {
-			f.Close()
+			_ = f.Close()
 			cleanup()
 			return "", err
 		}
 	}
 	if _, err := f.Write(ca); err != nil {
-		f.Close()
+		_ = f.Close()
 		cleanup()
 		return "", err
 	}
@@ -265,11 +265,13 @@ func runInit() int {
 func terminateGroup(pgid int, waitCh <-chan error, grace time.Duration) {
 	_ = syscall.Kill(-pgid, syscall.SIGTERM)
 	select {
-	case <-waitCh:
+	case err := <-waitCh:
+		_ = err
 		return
 	case <-time.After(grace):
 		_ = syscall.Kill(-pgid, syscall.SIGKILL)
-		<-waitCh
+		err := <-waitCh
+		_ = err
 	}
 }
 

@@ -116,7 +116,7 @@ func TestDynamicFollowsSetProfile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		resp.Body.Close()
+		_ = resp.Body.Close()
 	}
 	get()
 	g := SetProfile(open)

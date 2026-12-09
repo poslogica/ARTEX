@@ -263,7 +263,7 @@ func (f *fakeKubeAPI) serveExec(w http.ResponseWriter, r *http.Request, pod stri
 	if err != nil {
 		return
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	for _, fr := range pre {
 		if conn.WriteMessage(websocket.BinaryMessage, fr) != nil {
 			return

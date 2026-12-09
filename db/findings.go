@@ -914,7 +914,6 @@ FROM findings WHERE id=$1 FOR UPDATE`, id).Scan(&from, &nodeID)
 	if scanErr != nil {
 		return "", false, false, scanErr
 	}
-	found = true
 	if from == state {
 		return from, true, false, nil
 	}

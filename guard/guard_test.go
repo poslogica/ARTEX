@@ -193,7 +193,7 @@ func TestBuiltinRecursiveDeleteRuleDecodesShellWords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { d.Close() })
+	t.Cleanup(func() { _ = d.Close() })
 
 	const ruleMsg = "Recursive force delete is forbidden"
 	denied := []string{
@@ -385,7 +385,7 @@ func TestExecuteExtraToolStricterDecisionWins(t *testing.T) {
 
 // actionRank is the strictness order the wrapper merge relies on.
 func TestActionRankOrdersDenyAskAllow(t *testing.T) {
-	if !(actionRank("deny") > actionRank("ask") && actionRank("ask") > actionRank("allow") && actionRank("allow") > actionRank("")) {
+	if actionRank("deny") <= actionRank("ask") || actionRank("ask") <= actionRank("allow") || actionRank("allow") <= actionRank("") {
 		t.Fatalf("actionRank does not order deny > ask > allow > none: %d %d %d %d",
 			actionRank("deny"), actionRank("ask"), actionRank("allow"), actionRank(""))
 	}

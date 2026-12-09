@@ -160,7 +160,7 @@ func renderPlannerTodos(items []actool.Todo, env dataEnvelope) string {
 		if mark == "" {
 			mark = "☐"
 		}
-		list.WriteString(fmt.Sprintf("  %s %s\n", mark, it.Content))
+		fmt.Fprintf(&list, "  %s %s\n", mark, it.Content)
 	}
 	return "\n\n[Your planning todos (kept across wake-ups, written by you last round)]:\n" +
 		env.wrap("planner_todos", strings.TrimRight(list.String(), "\n")) +
@@ -266,9 +266,9 @@ func renderTriggers(evs []TriggerEvent, env dataEnvelope, look triggerLookup) st
 		switch ev.Kind {
 		case "goal":
 			if len(ev.Goals) == 1 {
-				b.WriteString(fmt.Sprintf("\n- The human (main agent) added a goal: %s — a new goal to be met; please add exploration directions accordingly (if no corresponding intent exists yet).", ev.Goals[0]))
+				fmt.Fprintf(&b, "\n- The human (main agent) added a goal: %s — a new goal to be met; please add exploration directions accordingly (if no corresponding intent exists yet).", ev.Goals[0])
 			} else {
-				b.WriteString(fmt.Sprintf("\n- The human (main agent) added %d goals: %s — all are new goals to be met; please add exploration directions for each goal that has no corresponding intent yet.", len(ev.Goals), strings.Join(ev.Goals, "; ")))
+				fmt.Fprintf(&b, "\n- The human (main agent) added %d goals: %s — all are new goals to be met; please add exploration directions for each goal that has no corresponding intent yet.", len(ev.Goals), strings.Join(ev.Goals, "; "))
 			}
 		case "hint":
 			label, text := "", strings.Join(ev.Hints, "; ")
@@ -278,33 +278,33 @@ func renderTriggers(evs []TriggerEvent, env dataEnvelope, look triggerLookup) st
 				text = "\n" + env.wrap("hints", text) + "\n"
 			}
 			if len(ev.Hints) == 1 {
-				b.WriteString(fmt.Sprintf("\n- %s%s added a strategic hint: %s — already attached to the exploration graph; please adjust/add exploration directions accordingly (if no corresponding intent exists yet).", label, hintAuthor(ev.HintOrigin), text))
+				fmt.Fprintf(&b, "\n- %s%s added a strategic hint: %s — already attached to the exploration graph; please adjust/add exploration directions accordingly (if no corresponding intent exists yet).", label, hintAuthor(ev.HintOrigin), text)
 			} else {
-				b.WriteString(fmt.Sprintf("\n- %s%s added %d strategic hints: %s — all are attached to the exploration graph; please adjust/add exploration directions accordingly, one by one.", label, hintAuthor(ev.HintOrigin), len(ev.Hints), text))
+				fmt.Fprintf(&b, "\n- %s%s added %d strategic hints: %s — all are attached to the exploration graph; please adjust/add exploration directions accordingly, one by one.", label, hintAuthor(ev.HintOrigin), len(ev.Hints), text)
 			}
 		case "goal_deleted":
-			b.WriteString(fmt.Sprintf("\n- The human deleted this goal: %s — the goal has been removed; re-judge the remaining goals/directions accordingly (no need to dispatch intents for it anymore).", ev.Detail))
+			fmt.Fprintf(&b, "\n- The human deleted this goal: %s — the goal has been removed; re-judge the remaining goals/directions accordingly (no need to dispatch intents for it anymore).", ev.Detail)
 		case "goal_edited":
-			b.WriteString(fmt.Sprintf("\n- The human edited a goal, from \"%s\" to \"%s\" — please adjust exploration directions to the new goal (stop dispatching the old directions if they no longer apply).", ev.OldGoal, ev.NewGoal))
+			fmt.Fprintf(&b, "\n- The human edited a goal, from \"%s\" to \"%s\" — please adjust exploration directions to the new goal (stop dispatching the old directions if they no longer apply).", ev.OldGoal, ev.NewGoal)
 		case "planning_recovery":
 			b.WriteString("\nThe previous round left no executable work. Dispatch useful authorized work or report a validated wait.\n")
 			b.WriteString(env.wrap("planning_recovery", ev.Detail))
 		case "finding":
-			b.WriteString(fmt.Sprintf("\n- The worker of intent #%d reported a finding:\n%s\n%s", ev.IntentID,
-				env.wrap("intent_summary", look.intentSummary(ev.IntentID)), env.wrap("finding", ev.Detail)))
+			fmt.Fprintf(&b, "\n- The worker of intent #%d reported a finding:\n%s\n%s", ev.IntentID,
+				env.wrap("intent_summary", look.intentSummary(ev.IntentID)), env.wrap("finding", ev.Detail))
 		case "cancelled":
 			// For the intent content prefer the Summary captured at deletion time (after a real delete the node no longer exists, so intentSummary can't find it).
 			sm := ev.Summary
 			if sm == "" {
 				sm = look.intentSummary(ev.IntentID)
 			}
-			b.WriteString(fmt.Sprintf("\n- Intent #%d was deleted by the user; the deletion reason: %s. The intent has been deleted (no longer executed); please re-plan accordingly.\n%s", ev.IntentID, ev.Detail,
-				env.wrap("intent_summary", sm)))
+			fmt.Fprintf(&b, "\n- Intent #%d was deleted by the user; the deletion reason: %s. The intent has been deleted (no longer executed); please re-plan accordingly.\n%s", ev.IntentID, ev.Detail,
+				env.wrap("intent_summary", sm))
 		default: // "done"
-			b.WriteString(fmt.Sprintf("\n- The worker of intent #%d finished; output conclusion:\n%s\n%s", ev.IntentID,
-				env.wrap("intent_summary", look.intentSummary(ev.IntentID)), env.wrap("worker_output", look.workerOutput(ev.IntentID))))
+			fmt.Fprintf(&b, "\n- The worker of intent #%d finished; output conclusion:\n%s\n%s", ev.IntentID,
+				env.wrap("intent_summary", look.intentSummary(ev.IntentID)), env.wrap("worker_output", look.workerOutput(ev.IntentID)))
 			if fids := look.factIDs(ev.IntentID); fids != "" {
-				b.WriteString(fmt.Sprintf("; new fact ids produced by this intent: %s ", fids))
+				fmt.Fprintf(&b, "; new fact ids produced by this intent: %s ", fids)
 			}
 		}
 	}

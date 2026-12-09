@@ -61,7 +61,7 @@ func gatedFetch(ctx context.Context, rawURL string) (*http.Response, error) {
 	}
 	resp, err := (&http.Client{CheckRedirect: RedirectCheck("WebFetch")}).Do(req)
 	if resp != nil {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 	}
 	return resp, err
 }

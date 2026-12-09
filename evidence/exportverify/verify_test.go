@@ -129,7 +129,7 @@ func ordinaryZipCheck(t *testing.T, path string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer zr.Close()
+	defer func() { _ = zr.Close() }()
 	for _, e := range zr.File {
 		rc, err := e.Open()
 		if err != nil {
@@ -498,9 +498,9 @@ func TestCorruptEntryIsReported(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		w.Write(e.data)
+		_, _ = w.Write(e.data)
 	}
-	zw.Close()
+	_ = zw.Close()
 	raw := buf.Bytes()
 	at := bytes.Index(raw, []byte("user=synthetic&pass=synthetic"))
 	raw[at] ^= 0xff

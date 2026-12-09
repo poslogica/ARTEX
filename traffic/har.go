@@ -427,7 +427,7 @@ func harExchangeID(ts int64, method, rawURL string, status int, reqBody, respBod
 	reqSum := sha256.Sum256(reqBody)
 	respSum := sha256.Sum256(respBody)
 	h := sha256.New()
-	fmt.Fprintf(h, "%d\x00%s\x00%s\x00%d\x00%x\x00%x", ts, method, rawURL, status, reqSum, respSum)
+	_, _ = fmt.Fprintf(h, "%d\x00%s\x00%s\x00%d\x00%x\x00%x", ts, method, rawURL, status, reqSum, respSum)
 	return "har-" + hex.EncodeToString(h.Sum(nil))
 }
 
@@ -738,7 +738,7 @@ func (t *Traffic) ExportHAR(f PageQuery, opts HARExportOptions) (HAR, HARExportM
 
 	// Reserve envelope overhead (~512 bytes) for the outer log object + metadata.
 	const harEnvelopeMargin int64 = 512
-	var encodedJSONBytes int64 = harEnvelopeMargin
+	var encodedJSONBytes = harEnvelopeMargin
 
 	entries := make([]HAREntry, 0, len(matched))
 	for _, r := range matched {
