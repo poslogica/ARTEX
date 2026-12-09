@@ -45,6 +45,7 @@ func TestWorkerProxyFollowsRecorder(t *testing.T) {
 	var mu sync.Mutex
 	var workerEnvs [][]string
 	var workerBinds [][]string
+	var workerTmpfs []map[string]string
 	labels := map[string]map[string]string{} // container ID -> labels
 	ids := map[string]string{}               // container name -> ID
 	seq := 0
@@ -70,7 +71,8 @@ func TestWorkerProxyFollowsRecorder(t *testing.T) {
 				Env        []string          `json:"Env"`
 				Labels     map[string]string `json:"Labels"`
 				HostConfig struct {
-					Binds []string `json:"Binds"`
+					Binds []string          `json:"Binds"`
+					Tmpfs map[string]string `json:"Tmpfs"`
 				} `json:"HostConfig"`
 			}
 			_ = json.NewDecoder(r.Body).Decode(&spec)
@@ -83,6 +85,7 @@ func TestWorkerProxyFollowsRecorder(t *testing.T) {
 			if name == "artex-worker-6" {
 				workerEnvs = append(workerEnvs, spec.Env)
 				workerBinds = append(workerBinds, spec.HostConfig.Binds)
+				workerTmpfs = append(workerTmpfs, spec.HostConfig.Tmpfs)
 			}
 			_ = json.NewEncoder(w).Encode(map[string]string{"Id": id})
 		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/start"):
@@ -169,11 +172,23 @@ func TestWorkerProxyFollowsRecorder(t *testing.T) {
 	if got := envVal(workerEnvs[1], "HTTPS_PROXY"); got != "http://artex-mcp-recorder-6:3128" {
 		t.Fatalf("second worker HTTPS_PROXY = %q, want the recorder", got)
 	}
-	if got := envVal(workerEnvs[1], "SSL_CERT_FILE"); got != WorkerCACertPath {
-		t.Fatalf("second worker SSL_CERT_FILE = %q, want %q", got, WorkerCACertPath)
+	if got := envVal(workerEnvs[1], "ARTEX_RECORDER_CA"); got != WorkerCACertPath {
+		t.Fatalf("second worker ARTEX_RECORDER_CA = %q, want %q", got, WorkerCACertPath)
+	}
+	// The bundle variables are set per exec by exec-wrap to a combined file;
+	// setting them here would replace the system trust store for SOCKS/direct
+	// traffic that presents real certificates.
+	if got := envVal(workerEnvs[1], "SSL_CERT_FILE"); got != "" {
+		t.Fatalf("second worker SSL_CERT_FILE = %q, want unset", got)
+	}
+	if got := envVal(workerEnvs[1], "CURL_CA_BUNDLE"); got != "" {
+		t.Fatalf("second worker CURL_CA_BUNDLE = %q, want unset", got)
 	}
 	if got := envVal(workerEnvs[1], "ALL_PROXY"); got != "socks5h://artex-egress-6:1080" {
 		t.Fatalf("second worker ALL_PROXY = %q, want the egress SOCKS listener", got)
+	}
+	if workerTmpfs[1]["/run/artex"] == "" {
+		t.Fatalf("second worker has no /run/artex tmpfs for the combined CA bundle")
 	}
 	wantBind := caPath + ":" + WorkerCACertPath + ":ro"
 	found := false

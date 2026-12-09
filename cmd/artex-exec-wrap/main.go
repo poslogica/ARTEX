@@ -20,6 +20,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"syscall"
@@ -28,6 +29,145 @@ import (
 
 func main() {
 	os.Exit(run())
+}
+
+const (
+	// recorderCAEnv carries the recorder CA into the worker. When set, every
+	// exec points the OpenSSL/curl/python bundle variables at a file that is the
+	// system roots plus this CA: those variables replace the system store, and
+	// the worker also reaches targets directly or through the egress SOCKS
+	// listener, which present real certificates the recorder did not re-sign.
+	recorderCAEnv = "ARTEX_RECORDER_CA"
+	caBundlePath  = "/run/artex/ca-bundle.pem"
+)
+
+// systemCABundles lists distro trust-store locations in order of preference.
+var systemCABundles = []string{
+	"/etc/ssl/certs/ca-certificates.crt",
+	"/etc/pki/tls/certs/ca-bundle.crt",
+	"/etc/ssl/cert.pem",
+}
+
+func withRecorderCA(env []string) []string {
+	ca := strings.TrimSpace(os.Getenv(recorderCAEnv))
+	if ca == "" {
+		return env
+	}
+	bundle, err := buildCombinedCA(ca, caBundlePath, systemCABundles)
+	if err != nil {
+		// Fall back to the recorder CA rather than losing intercepted TLS.
+		fmt.Fprintf(os.Stderr, "artex-exec-wrap: combined CA bundle: %v; trusting only the recorder CA\n", err)
+		bundle = ca
+	}
+	return overrideEnv(env, map[string]string{
+		"SSL_CERT_FILE":       bundle,
+		"CURL_CA_BUNDLE":      bundle,
+		"REQUESTS_CA_BUNDLE":  bundle,
+		"NODE_EXTRA_CA_CERTS": ca,
+	})
+}
+
+// buildCombinedCA writes recorderCA appended to the first readable system
+// bundle at out, and returns the path. It reuses an existing bundle that is at
+// least as new as both inputs, so repeated execs do not rewrite the file.
+func buildCombinedCA(recorderCA, out string, systemCandidates []string) (string, error) {
+	caInfo, err := os.Stat(recorderCA)
+	if err != nil {
+		return "", fmt.Errorf("recorder CA: %w", err)
+	}
+	system, sysPath, sysInfo, err := firstSystemCA(systemCandidates)
+	if err != nil {
+		return "", err
+	}
+	if info, err := os.Stat(out); err == nil && !info.ModTime().Before(caInfo.ModTime()) && !info.ModTime().Before(sysInfo.ModTime()) {
+		return out, nil
+	}
+	dir := filepath.Dir(out)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", fmt.Errorf("create %s: %w", dir, err)
+	}
+	f, err := os.CreateTemp(dir, ".ca-bundle-")
+	if err != nil {
+		return "", err
+	}
+	tmp := f.Name()
+	cleanup := func() { _ = os.Remove(tmp) }
+	if _, err := f.Write(system); err != nil {
+		f.Close()
+		cleanup()
+		return "", err
+	}
+	ca, err := os.ReadFile(recorderCA)
+	if err != nil {
+		f.Close()
+		cleanup()
+		return "", err
+	}
+	if len(system) > 0 && system[len(system)-1] != '\n' {
+		if _, err := f.Write([]byte("\n")); err != nil {
+			f.Close()
+			cleanup()
+			return "", err
+		}
+	}
+	if _, err := f.Write(ca); err != nil {
+		f.Close()
+		cleanup()
+		return "", err
+	}
+	if err := f.Close(); err != nil {
+		cleanup()
+		return "", err
+	}
+	if err := os.Chmod(tmp, 0o644); err != nil {
+		cleanup()
+		return "", err
+	}
+	if err := os.Rename(tmp, out); err != nil {
+		cleanup()
+		return "", fmt.Errorf("install combined CA from %s: %w", sysPath, err)
+	}
+	return out, nil
+}
+
+// firstSystemCA returns the first readable trust bundle and its metadata.
+func firstSystemCA(candidates []string) ([]byte, string, os.FileInfo, error) {
+	for _, p := range candidates {
+		b, err := os.ReadFile(p)
+		if err != nil || len(b) == 0 {
+			continue
+		}
+		info, err := os.Stat(p)
+		if err != nil {
+			continue
+		}
+		return b, p, info, nil
+	}
+	return nil, "", nil, errors.New("no system CA bundle found")
+}
+
+// overrideEnv replaces the caEnvVars entries in env with values that point at
+// the combined bundle, keeping every other variable untouched.
+func overrideEnv(env []string, values map[string]string) []string {
+	out := env[:0]
+	for _, kv := range env {
+		key, _, ok := strings.Cut(kv, "=")
+		if ok {
+			if _, replace := values[key]; replace {
+				continue
+			}
+		}
+		out = append(out, kv)
+	}
+	keys := make([]string, 0, len(values))
+	for k := range values {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		out = append(out, k+"="+values[k])
+	}
+	return out
 }
 
 func run() int {
@@ -56,6 +196,7 @@ func run() int {
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
+	cmd.Env = withRecorderCA(os.Environ())
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 
 	if err := cmd.Start(); err != nil {

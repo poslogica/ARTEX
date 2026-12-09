@@ -1,12 +1,15 @@
 package server
 
 import (
+	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/Autumn-27/artex/traffic"
+	actool "github.com/Autumn-27/norma/tool"
 )
 
 // TestIngestRecorderJournal proves the recorder journal reaches the traffic
@@ -40,21 +43,32 @@ func TestIngestRecorderJournal(t *testing.T) {
 	if n, err := tr.Count(); err != nil || n != 1 {
 		t.Fatalf("traffic count = %d (%v), want 1", n, err)
 	}
-	rows, total, err := tr.Page(traffic.PageQuery{Query: "example.com", RespMin: -1, RespMax: -1}, 0, 10)
-	if err != nil {
-		t.Fatal(err)
+
+	// Run the actual tool the agents call. It ingests the journal in its
+	// beforeRead hook, then queries the same store traffic_search reports from.
+	var search actool.CoreTool
+	for _, tool := range tr.Tools() {
+		if tool.Name() == "traffic_search" {
+			search = tool
+		}
 	}
-	if total != 1 || len(rows) != 1 {
-		t.Fatalf("page = %d rows (total %d), want the ingested exchange", len(rows), total)
+	if search == nil {
+		t.Fatal("traffic_search tool not found")
 	}
-	_, body, err := tr.Get(rows[0].ID)
+	res, err := search.Call(context.Background(), json.RawMessage(`{"host":"example.com"}`), nil)
+	if err != nil || res.IsError {
+		t.Fatalf("traffic_search: %v %s", err, res.Flatten())
+	}
+	out := res.Flatten()
+	if !strings.Contains(out, "https://example.com/a") || !strings.Contains(out, "mcp-9-") {
+		t.Fatalf("traffic_search did not return the ingested exchange: %s", out)
+	}
+
+	_, body, err := tr.Get("mcp-9-1")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(body, "recorded body") {
 		t.Fatalf("ingested response body missing: %q", body)
-	}
-	if !strings.HasPrefix(rows[0].ID, "mcp-9-") {
-		t.Fatalf("ingested id = %q, want the mcp-<task>- prefix", rows[0].ID)
 	}
 }

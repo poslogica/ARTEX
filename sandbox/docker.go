@@ -942,13 +942,11 @@ func (b *DockerBackend) ensureTaskState(ctx context.Context, tc *taskContainers,
 		workerBinds := []string{b.hostTaskDir(ctx, taskID) + ":/workspace:rw"}
 		if proxyMode == "recorder" {
 			// The recorder re-signs every HTTPS exchange, so the worker has to
-			// trust its CA. The four variables cover the common CLI stacks.
-			workerEnv = append(workerEnv,
-				"SSL_CERT_FILE="+WorkerCACertPath,
-				"NODE_EXTRA_CA_CERTS="+WorkerCACertPath,
-				"REQUESTS_CA_BUNDLE="+WorkerCACertPath,
-				"CURL_CA_BUNDLE="+WorkerCACertPath,
-			)
+			// trust its CA. exec-wrap builds a combined bundle (system roots +
+			// this CA) per exec and points the replacing variables at it, because
+			// the worker also reaches targets through the egress SOCKS listener,
+			// which presents the real certificate.
+			workerEnv = append(workerEnv, "ARTEX_RECORDER_CA="+WorkerCACertPath)
 			workerBinds = append(workerBinds,
 				filepath.Join(b.hostRecorderDir(ctx, taskID), "_ca", "mitmproxy-ca-cert.pem")+":"+WorkerCACertPath+":ro")
 		}
@@ -982,6 +980,7 @@ func (b *DockerBackend) ensureTaskState(ctx context.Context, tc *taskContainers,
 				// the prebuilt stdlib entries stay on the read-only rootfs.
 				"Tmpfs": map[string]string{
 					"/tmp":                             "rw,noexec,nosuid,size=512m",
+					"/run/artex":                       fmt.Sprintf("rw,noexec,nosuid,size=16m,uid=%d,gid=%d,mode=0700", WorkerUID, WorkerGID),
 					"/home/exec":                       fmt.Sprintf("rw,nosuid,size=128m,uid=%d,gid=%d,mode=0700", WorkerUID, WorkerGID),
 					WorkerPycachePrefix + "/workspace": fmt.Sprintf("rw,noexec,nosuid,size=64m,uid=%d,gid=%d,mode=0700", WorkerUID, WorkerGID),
 					WorkerPycachePrefix + "/tmp":       fmt.Sprintf("rw,noexec,nosuid,size=64m,uid=%d,gid=%d,mode=0700", WorkerUID, WorkerGID),
