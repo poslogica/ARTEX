@@ -33,3 +33,18 @@ old and new digests in the PR so reviewers can verify the change.
 ## Security
 
 - Do not open a public issue for a vulnerability in ARTEX itself. Follow the [private reporting instructions](SECURITY.md#reporting-a-vulnerability).
+
+## Lint guard (no CI)
+
+This repository has no CI, so a **pre-push hook** runs golangci-lint over the
+changes being pushed (`--new-from-rev` against `origin/hardened-runtime`), so
+the existing backlog does not block pushes while new code is held to the bar.
+
+Enable it once per clone:
+
+```sh
+./scripts/install-hooks.sh        # git config core.hooksPath .githooks
+```
+
+It skips when `golangci-lint` is not installed, and can be bypassed with
+`git push --no-verify` (a hook is a local guard, not enforcement).
