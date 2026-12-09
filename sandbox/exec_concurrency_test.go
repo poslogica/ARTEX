@@ -58,6 +58,14 @@ func TestExecTimeoutStopsSiblingsButPreservesOtherTask(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{"ExitCode": 124, "Running": false})
 		case p == "/exec/other/json":
 			_ = json.NewEncoder(w).Encode(map[string]any{"ExitCode": 0, "Running": false})
+		case r.Method == http.MethodGet && strings.HasPrefix(p, "/containers/") && strings.HasSuffix(p, "/json"):
+			// Worker proxy/CA label reconciliation: these workers run in egress mode.
+			id := strings.TrimSuffix(strings.TrimPrefix(p, "/containers/"), "/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"Id": id, "Config": map[string]any{
+					"Labels": map[string]string{LabelWorkerProxy: "egress"},
+				},
+			})
 		case r.Method == http.MethodDelete && strings.HasPrefix(p, "/containers/"):
 			mu.Lock()
 			removed = append(removed, p)
