@@ -1,0 +1,23 @@
+#!/bin/sh
+# Lint guard for a repo without CI.
+#
+# Only issues introduced on top of the branch point are reported, so the
+# existing backlog does not block every push, while new code is held to the
+# bar. Run `scripts/install-hooks.sh` once per clone to enable it.
+set -eu
+if ! command -v golangci-lint >/dev/null 2>&1; then
+	echo "[pre-push] golangci-lint not installed; skipping lint" >&2
+	exit 0
+fi
+base=${LINT_BASE:-}
+if [ -z "$base" ]; then
+	for ref in origin/hardened-runtime origin/HEAD origin/main; do
+		if git rev-parse --verify -q "$ref" >/dev/null 2>&1; then
+			base=$(git merge-base HEAD "$ref")
+			break
+		fi
+	done
+fi
+[ -n "$base" ] || base=HEAD~1
+echo "[pre-push] golangci-lint --new-from-rev=$base" >&2
+exec golangci-lint run --new-from-rev="$base" ./...
