@@ -72,3 +72,64 @@ func TestIngestRecorderJournal(t *testing.T) {
 		t.Fatalf("ingested response body missing: %q", body)
 	}
 }
+
+// TestIngestLiveRecorderJournal replays a journal captured by a real worker
+// (worker -> recorder -> egress) through the panel's ingest and the
+// traffic_search tool, so the chain is exercised with real captured traffic and
+// not only a synthetic line. It skips unless ARTEX_LIVE_JOURNAL and
+// ARTEX_LIVE_TASK name an existing journal.
+func TestIngestLiveRecorderJournal(t *testing.T) {
+	journal := os.Getenv("ARTEX_LIVE_JOURNAL")
+	task := os.Getenv("ARTEX_LIVE_TASK")
+	if journal == "" || task == "" {
+		t.Skip("set ARTEX_LIVE_JOURNAL and ARTEX_LIVE_TASK to replay a live capture")
+	}
+	host := os.Getenv("ARTEX_LIVE_HOST")
+	if host == "" {
+		host = "example.com"
+	}
+	captured, err := os.ReadFile(journal)
+	if err != nil {
+		t.Fatalf("live journal: %v", err)
+	}
+	if len(captured) == 0 {
+		t.Fatal("live journal is empty")
+	}
+
+	dir := t.TempDir()
+	taskDir := filepath.Join(dir, "mcp-recorder", task)
+	if err := os.MkdirAll(taskDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(taskDir, "ingest.jsonl"), captured, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tr, err := traffic.Open(filepath.Join(dir, "traffic"), ":0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tr.Close() })
+	m := &Manager{dir: dir}
+	m.traffic = tr
+	s := &Server{m: m}
+	s.ingestMCPRecorders()
+
+	var search actool.CoreTool
+	for _, tool := range tr.Tools() {
+		if tool.Name() == "traffic_search" {
+			search = tool
+		}
+	}
+	if search == nil {
+		t.Fatal("traffic_search tool not found")
+	}
+	res, err := search.Call(context.Background(), json.RawMessage(`{"host":"`+host+`"}`), nil)
+	if err != nil || res.IsError {
+		t.Fatalf("traffic_search(%s): %v %s", host, err, res.Flatten())
+	}
+	out := res.Flatten()
+	if !strings.Contains(out, host) || !strings.Contains(out, "mcp-"+task+"-") {
+		t.Fatalf("traffic_search did not return the live capture: %s", out)
+	}
+	t.Logf("live capture replayed for %s: %s", host, out)
+}
