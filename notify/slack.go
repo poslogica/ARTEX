@@ -61,7 +61,7 @@ func (slackChannel) Validate(cfg map[string]any) error {
 	}
 	u, err := url.Parse(hook)
 	if err != nil || u.Host == "" {
-		return errors.New("invalid Webhook address: it should look like https://hooks.slack.com/services/...")
+		return errors.New("invalid Webhook address: it should look like https://hooks.slack.com/services/<path>")
 	}
 	host := strings.ToLower(u.Hostname())
 	if strings.ContainsFunc(hook, unicode.IsSpace) {

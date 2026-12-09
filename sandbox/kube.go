@@ -205,7 +205,7 @@ func NewKubernetesBackend(cfg KubeConfig) (*KubernetesBackend, error) {
 	sub := []string{path.Clean(cfg.TasksSubPath), path.Clean(cfg.AuditSubPath)}
 	for _, p := range sub {
 		if path.IsAbs(p) || p == "." || p == ".." || strings.HasPrefix(p, "../") {
-			return nil, fmt.Errorf("kubernetes backend: sub path %q must be a relative directory without ..", p)
+			return nil, fmt.Errorf("kubernetes backend: sub path %q must be a relative directory without a parent segment", p)
 		}
 	}
 	if strings.HasPrefix(sub[0]+"/", sub[1]+"/") || strings.HasPrefix(sub[1]+"/", sub[0]+"/") {

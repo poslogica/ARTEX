@@ -87,9 +87,9 @@ func (c telegramChannel) Send(ctx context.Context, cfg map[string]any, m Message
 	// parameters, 401 bad token, 403 blocked, 404 chat not found) are
 	// configuration problems that retries will not fix.
 	if res.ErrorCode == 429 {
-		return 0, fmt.Errorf("Telegram rate limit: %s", res.Description)
+		return 0, fmt.Errorf("telegram rate limit: %s", res.Description)
 	}
-	return 0, Permanent(fmt.Errorf("Telegram returned error %d: %s", res.ErrorCode, res.Description))
+	return 0, Permanent(fmt.Errorf("telegram returned error %d: %s", res.ErrorCode, res.Description))
 }
 
 // telegramEndpoint builds the sendMessage URL. An empty base_url uses the

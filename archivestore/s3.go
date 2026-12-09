@@ -179,6 +179,7 @@ func (s *Store) Upload(ctx context.Context, uri, filename, checksum string) erro
 	if err != nil {
 		return err
 	}
+	//nolint:staticcheck // deprecated in favour of feature/s3/transfermanager; migration tracked separately
 	uploader := manager.NewUploader(s.client, func(u *manager.Uploader) {
 		u.PartSize = 8 << 20
 		u.Concurrency = 2
@@ -193,6 +194,7 @@ func (s *Store) Upload(ctx context.Context, uri, filename, checksum string) erro
 	if s.kmsKeyID != "" {
 		input.SSEKMSKeyId = aws.String(s.kmsKeyID)
 	}
+	//nolint:staticcheck // deprecated in favour of feature/s3/transfermanager; migration tracked separately
 	result, err := uploader.Upload(ctx, input)
 	if err != nil {
 		uploadErr := fmt.Errorf("upload archive: %w", err)

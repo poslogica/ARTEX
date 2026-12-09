@@ -56,7 +56,7 @@ func validHeaderName(s string) bool {
 		return false
 	}
 	for _, c := range []byte(s) {
-		if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || strings.ContainsRune("!#$%&'*+-.^_`|~", rune(c))) {
+		if (c < 'A' || c > 'Z') && (c < 'a' || c > 'z') && (c < '0' || c > '9') && !strings.ContainsRune("!#$%&'*+-.^_`|~", rune(c)) {
 			return false
 		}
 	}
@@ -77,14 +77,14 @@ func validHeaderValue(s string) bool {
 
 func validateBedrockGateway(baseURL, token, model, headers string) (http.Header, error) {
 	u, err := url.Parse(baseURL)
-	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1" || u.Hostname() == "::1"))) {
-		return nil, errors.New("Bedrock gateway requires an HTTPS base URL (HTTP only for localhost)")
+	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Scheme != "https" && (u.Scheme != "http" || (u.Hostname() != "localhost" && u.Hostname() != "127.0.0.1" && u.Hostname() != "::1"))) {
+		return nil, errors.New("bedrock gateway requires an HTTPS base URL (HTTP only for localhost)")
 	}
 	if !validHeaderValue(strings.TrimSpace(token)) {
-		return nil, errors.New("Bedrock gateway requires a bearer token")
+		return nil, errors.New("bedrock gateway requires a bearer token")
 	}
 	if strings.TrimSpace(model) == "" || strings.ContainsAny(model, "?#\r\n") {
-		return nil, errors.New("Bedrock gateway requires a valid model ID")
+		return nil, errors.New("bedrock gateway requires a valid model ID")
 	}
 	return ParseBedrockGatewayHeaders(headers)
 }
@@ -237,7 +237,7 @@ func (t *bedrockGatewayTransport) RoundTrip(req *http.Request) (*http.Response, 
 				return
 			}
 			if kind := fmt.Sprint(frame.Headers.Get(":message-type")); kind == "exception" || kind == "error" {
-				writer.CloseWithError(errors.New("Bedrock gateway stream exception"))
+				writer.CloseWithError(errors.New("bedrock gateway stream exception"))
 				return
 			}
 			if fmt.Sprint(frame.Headers.Get(":message-type")) != "event" || fmt.Sprint(frame.Headers.Get(":event-type")) != "chunk" {
@@ -978,7 +978,7 @@ func validEventType(s string) bool {
 		return false
 	}
 	for _, c := range []byte(s) {
-		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_') {
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '_' {
 			return false
 		}
 	}

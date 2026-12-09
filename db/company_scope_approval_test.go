@@ -157,7 +157,7 @@ func TestSpawnInheritsFullyApprovedCompany(t *testing.T) {
 		t.Fatalf("full company egress %v, want the approved domain and IP", grants)
 	}
 	for _, g := range grants {
-		if !(g.Kind == "domain" && g.Value == "full830.test") && !(g.Kind == "cidr" && (g.Value == "198.51.100.9/32" || g.Value == "198.51.100.9")) {
+		if (g.Kind != "domain" || g.Value != "full830.test") && (g.Kind != "cidr" || (g.Value != "198.51.100.9/32" && g.Value != "198.51.100.9")) {
 			t.Errorf("unexpected grant %+v", g)
 		}
 	}
