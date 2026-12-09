@@ -270,7 +270,11 @@ func TestMCPCancelResetsCapturedContainer(t *testing.T) {
 		_, err := b.MCP(ctx, "t1", MCPRequest{Server: "fixture", Method: "call", TimeoutMS: 1000})
 		done <- err
 	}()
-	<-f.streamReady
+	select {
+	case <-f.streamReady:
+	case <-time.After(5 * time.Second):
+		t.Fatal("MCP call never reached the exec stream (fixture gap or blocked call)")
+	}
 	cancel()
 	if err := <-done; err == nil {
 		t.Fatal("cancel did not fail call")
