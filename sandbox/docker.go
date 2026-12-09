@@ -57,14 +57,15 @@ type DockerConfig struct {
 }
 
 type taskContainers struct {
-	mcps       map[string]*mcpContainer // protected by cleanupMu
-	mcpEpoch   uint64                   // protected by mu; invalidates calls arriving before pause/delete
-	taskID     string
-	workerID   string
-	proxyID    string
-	recorderID string
-	netName    string
-	scopeHash  string
+	mcps        map[string]*mcpContainer // protected by cleanupMu
+	mcpEpoch    uint64                   // protected by mu; invalidates calls arriving before pause/delete
+	taskID      string
+	workerID    string
+	workerProxy string // cached LabelWorkerProxy of workerID ("" until inspected)
+	proxyID     string
+	recorderID  string
+	netName     string
+	scopeHash   string
 	// cleanupMu serializes creation, recovery on exec, and cleanup for this task.
 	// Commands may execute concurrently, but lifecycle changes share this lock.
 	cleanupMu sync.Mutex
@@ -728,14 +729,19 @@ func (b *DockerBackend) ensureRecorder(ctx context.Context, tc *taskContainers) 
 	tc.recorderID = id
 	// traffic.Open creates the CA before the proxy starts accepting. Do not hand
 	// the MCP container a bind path that does not exist yet.
-	cert := filepath.Join(hostDir, "_ca", "mitmproxy-ca-cert.pem")
+	//
+	// Poll the local (mounted) copy: hostDir is a host path that only the Docker
+	// daemon can resolve, so inside the runner container the stat would never
+	// succeed and every cold start would time out after 30s.
+	local := b.localRecorderDir(tc.taskID)
+	cert := filepath.Join(local, "_ca", "mitmproxy-ca-cert.pem")
 	deadline := time.Now().Add(30 * time.Second)
 	for {
 		if _, err := os.Stat(cert); err == nil {
 			return nil
 		}
 		if time.Now().After(deadline) {
-			return fmt.Errorf("MCP recorder CA did not appear at %s", cert)
+			return fmt.Errorf("MCP recorder CA did not appear at %s (host %s)", cert, hostDir)
 		}
 		select {
 		case <-ctx.Done():
@@ -907,6 +913,15 @@ func (b *DockerBackend) ensureTaskState(ctx context.Context, tc *taskContainers,
 		b.removeContainer(ctx, workerName)
 		proxyURL := fmt.Sprintf("http://%s:%d", proxyName, DefaultProxyPort)
 		socksURL := fmt.Sprintf("socks5h://%s:%d", proxyName, DefaultSocksPort)
+		// HTTP(S) goes through the per-task recorder when it is up: the recorder
+		// MITMs each exchange into its ingest journal (the panel copies that into
+		// the global traffic store) and chains every request to the task egress
+		// proxy, so scope enforcement is unchanged. Non-HTTP TCP keeps the egress
+		// SOCKS listener; raw sockets never reach the recorder.
+		proxyMode := workerProxyModeFor(tc.recorderID)
+		if proxyMode == "recorder" {
+			proxyURL = fmt.Sprintf("http://artex-mcp-recorder-%s:%d", taskID, DefaultProxyPort)
+		}
 		workerEnv := []string{
 			"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 			"HOME=/home/exec",
@@ -924,6 +939,19 @@ func (b *DockerBackend) ensureTaskState(ctx context.Context, tc *taskContainers,
 			"all_proxy=" + socksURL,
 			"no_proxy=localhost,127.0.0.1",
 		}
+		workerBinds := []string{b.hostTaskDir(ctx, taskID) + ":/workspace:rw"}
+		if proxyMode == "recorder" {
+			// The recorder re-signs every HTTPS exchange, so the worker has to
+			// trust its CA. The four variables cover the common CLI stacks.
+			workerEnv = append(workerEnv,
+				"SSL_CERT_FILE="+WorkerCACertPath,
+				"NODE_EXTRA_CA_CERTS="+WorkerCACertPath,
+				"REQUESTS_CA_BUNDLE="+WorkerCACertPath,
+				"CURL_CA_BUNDLE="+WorkerCACertPath,
+			)
+			workerBinds = append(workerBinds,
+				filepath.Join(b.hostRecorderDir(ctx, taskID), "_ca", "mitmproxy-ca-cert.pem")+":"+WorkerCACertPath+":ro")
+		}
 		if b.cfg.GhidraURL != "" {
 			workerEnv = append(workerEnv, "ARTEX_GHIDRA_URL="+b.cfg.GhidraURL)
 			if b.cfg.GhidraAPIKey != "" {
@@ -937,9 +965,10 @@ func (b *DockerBackend) ensureTaskState(ctx context.Context, tc *taskContainers,
 			"WorkingDir": "/workspace",
 			"Env":        workerEnv,
 			"Labels": map[string]string{
-				LabelTask:      taskID,
-				LabelComponent: ComponentWorker,
-				LabelManagedBy: ManagedByRunner,
+				LabelTask:        taskID,
+				LabelComponent:   ComponentWorker,
+				LabelManagedBy:   ManagedByRunner,
+				LabelWorkerProxy: proxyMode,
 			},
 			"HostConfig": map[string]any{
 				"ReadonlyRootfs": true,
@@ -958,7 +987,7 @@ func (b *DockerBackend) ensureTaskState(ctx context.Context, tc *taskContainers,
 					WorkerPycachePrefix + "/tmp":       fmt.Sprintf("rw,noexec,nosuid,size=64m,uid=%d,gid=%d,mode=0700", WorkerUID, WorkerGID),
 					WorkerPycachePrefix + "/home/exec": fmt.Sprintf("rw,noexec,nosuid,size=64m,uid=%d,gid=%d,mode=0700", WorkerUID, WorkerGID),
 				},
-				"Binds":       []string{b.hostTaskDir(ctx, taskID) + ":/workspace:rw"},
+				"Binds":       workerBinds,
 				"NetworkMode": netName,
 			},
 		}
@@ -976,15 +1005,62 @@ func (b *DockerBackend) ensureTaskState(ctx context.Context, tc *taskContainers,
 			}
 		}
 		tc.workerID = wid
+		tc.workerProxy = proxyMode
 	}
 
 	return tc, nil
+}
+
+// workerProxyModeFor names the proxy a worker uses for HTTP(S): the per-task
+// recorder when one is running, otherwise the egress proxy.
+func workerProxyModeFor(recorderID string) string {
+	if recorderID != "" {
+		return "recorder"
+	}
+	return "egress"
+}
+
+// workerProxyMode reads the proxy-mode label of an existing worker container.
+// "" means the container is missing or predates the label (an older runner).
+func (b *DockerBackend) workerProxyMode(ctx context.Context, id string) string {
+	resp, err := b.dockerDo(ctx, http.MethodGet, "/containers/"+url.PathEscape(id)+"/json", nil)
+	if err != nil {
+		return ""
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return ""
+	}
+	var info struct {
+		Config struct {
+			Labels map[string]string `json:"Labels"`
+		} `json:"Config"`
+	}
+	if json.NewDecoder(resp.Body).Decode(&info) != nil {
+		return ""
+	}
+	return info.Config.Labels[LabelWorkerProxy]
 }
 
 // ensureWorkerStarted runs under the task lifecycle lock. Clear a stale ID only
 // after Docker confirms removal or absence so cleanup can be retried on failure.
 func (b *DockerBackend) ensureWorkerStarted(ctx context.Context, tc *taskContainers) error {
 	if tc.workerID == "" {
+		return nil
+	}
+	// A worker created before the recorder existed (or before its proxy mode
+	// changed) still points at the egress proxy. Recreate it so HTTP(S) is
+	// recorded; /workspace is a bind mount, so the task's files survive.
+	if tc.workerProxy == "" {
+		tc.workerProxy = b.workerProxyMode(ctx, tc.workerID)
+	}
+	if want := workerProxyModeFor(tc.recorderID); tc.workerProxy != want {
+		if err := b.removeContainer(ctx, tc.workerID); err != nil {
+			return err
+		}
+		log.Printf("[runner] task %s: recreating worker for proxy mode %s", tc.taskID, want)
+		tc.workerID = ""
+		tc.workerProxy = ""
 		return nil
 	}
 	if startErr := b.startContainer(ctx, tc.workerID); startErr != nil {

@@ -45,7 +45,17 @@ func (s *Server) ingestMCPRecorders() {
 	}
 }
 
+// recorderOffsetsPath stores ingest byte offsets beside the data dir, not inside
+// data/mcp-recorder: the runner creates that directory as root and the panel
+// (an unprivileged uid) cannot write into it, which silently reset the offsets
+// on every restart and replayed whole journals into the traffic index.
 func (s *Server) recorderOffsetsPath() string {
+	return filepath.Join(s.m.dir, "mcp-recorder-offsets.json")
+}
+
+// legacyRecorderOffsetsPath is where offsets were kept before the move; read
+// once so an upgrade does not replay journals that were already ingested.
+func (s *Server) legacyRecorderOffsetsPath() string {
 	return filepath.Join(s.m.dir, "mcp-recorder", "ingest-offsets.json")
 }
 
@@ -59,7 +69,11 @@ func (s *Server) loadRecorderOffsetsLocked() {
 	}
 	b, err := os.ReadFile(s.recorderOffsetsPath())
 	if err != nil {
-		return
+		// One-time migration from the old, panel-unwritable location.
+		b, err = os.ReadFile(s.legacyRecorderOffsetsPath())
+		if err != nil {
+			return
+		}
 	}
 	_ = json.Unmarshal(b, &s.recorderIngestOffsets)
 }
@@ -72,9 +86,12 @@ func (s *Server) saveRecorderOffsetsLocked() {
 	path := s.recorderOffsetsPath()
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+		log.Printf("[traffic] recorder ingest offsets: %v", err)
 		return
 	}
-	_ = os.Rename(tmp, path)
+	if err := os.Rename(tmp, path); err != nil {
+		log.Printf("[traffic] recorder ingest offsets rename: %v", err)
+	}
 }
 
 func (s *Server) ingestRecorderJournal(tr *traffic.Traffic, taskID, journal string) {

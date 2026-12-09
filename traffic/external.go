@@ -94,6 +94,14 @@ func (t *Traffic) insertExchange(id string, ts int64, host, method, urlTemplate,
 	if _, err := tx.Exec(`DELETE FROM exchange_rewrites WHERE exchange_id=?`, id); err != nil {
 		return fmt.Errorf("clearing rewrite trace: %w", err)
 	}
+	// Replaying a recorder journal repeats ids. INSERT OR REPLACE deletes the
+	// old row and inserts a new rowid, so the previous rowid's full-text entry
+	// has to go too or every replay leaks an orphan index row.
+	if t.fts {
+		if _, err := tx.Exec(`DELETE FROM ex_fts WHERE rowid IN (SELECT rowid FROM exchanges WHERE id=?)`, id); err != nil {
+			return fmt.Errorf("clearing full-text index: %w", err)
+		}
+	}
 	res, err := tx.Exec(`INSERT OR REPLACE INTO exchanges(id,ts,host,method,url_template,url,status,content_type,req_len,resp_len,path)
 VALUES(?,?,?,?,?,?,?,?,?,?,'')`,
 		id, ts, host, method, urlTemplate, rawURL, status, contentType, reqLen, respLen)

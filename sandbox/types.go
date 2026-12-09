@@ -52,6 +52,11 @@ const (
 	LabelTask      = "artex.task"
 	LabelComponent = "artex.component"
 	LabelManagedBy = "artex.managed_by"
+	// LabelWorkerProxy records whether the worker's HTTP(S) egress goes through
+	// the per-task recorder ("recorder") or straight to the egress proxy
+	// ("egress"). A worker created before the recorder existed carries no label
+	// and is recreated, so an upgraded runner records HTTP without a task restart.
+	LabelWorkerProxy = "artex.worker_proxy"
 
 	ComponentWorker   = "worker"
 	ComponentProxy    = "egress-proxy"
@@ -60,6 +65,11 @@ const (
 
 	WorkerUID = 10001
 	WorkerGID = 10001
+
+	// WorkerCACertPath is where the recorder CA is mounted in the worker when
+	// its HTTP(S) proxy is the recorder. The CLI tools read it through
+	// SSL_CERT_FILE / NODE_EXTRA_CA_CERTS / REQUESTS_CA_BUNDLE / CURL_CA_BUNDLE.
+	WorkerCACertPath = "/etc/artex/ca.pem"
 
 	// WorkerPycachePrefix is prebuilt by Dockerfile.worker on the read-only rootfs.
 	WorkerPycachePrefix = "/usr/local/lib/artex-pycache"
