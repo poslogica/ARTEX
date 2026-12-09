@@ -85,6 +85,15 @@ func seedMCP(t *testing.T, b *DockerBackend) *taskContainers {
 	raw, _ := json.Marshal(p)
 	tc := seedTask(b, "t1", "worker-1", "proxy-1", "artex-task-t1")
 	tc.scopeHash = scopeFingerprint(nil, nil)
+	// The task MCP recorder is ensured before the sidecar runs; seed it so the
+	// fixture only has to start (POST /containers/rec-1/start), not create it.
+	// Seed the worker's proxy/CA label cache too: with a recorder up the worker
+	// uses the recorder proxy and the combined CA, and without the cache the
+	// fixture would have to answer GET /containers/worker-1/json.
+	tc.recorderID = "rec-1"
+	tc.workerProxy = workerProxyModeFor(tc.recorderID)
+	tc.workerCA = WorkerCACombined
+	tc.workerLabels = true
 	tc.mcps = map[string]*mcpContainer{"fixture": {id: "mcp-1", fingerprint: fmtMCPHash(raw)}}
 	return tc
 }

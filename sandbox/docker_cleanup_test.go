@@ -40,6 +40,10 @@ func (f *fakeDocker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Unlock()
 
 	switch {
+	case r.Method == http.MethodPost && p == "/containers/create" && strings.Contains(r.URL.RawQuery, "artex-mcp"):
+		// The recorder-era MCP lifecycle creates its sidecar container (named
+		// artex-mcp-<fingerprint>); answer with an id the other routes cover.
+		_ = json.NewEncoder(w).Encode(map[string]string{"Id": "mcp-1"})
 	case r.Method == http.MethodPost && strings.HasPrefix(p, "/containers/") && strings.HasSuffix(p, "/start"):
 		w.WriteHeader(http.StatusNoContent)
 	case r.Method == http.MethodPost && strings.HasPrefix(p, "/containers/") && strings.HasSuffix(p, "/exec"):
@@ -68,6 +72,14 @@ func (f *fakeDocker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		_, _ = w.Write(f.execStream)
+	case r.Method == http.MethodGet && strings.HasPrefix(p, "/containers/") && strings.HasSuffix(p, "/json") && strings.HasPrefix(strings.TrimPrefix(p, "/containers/"), "worker-"):
+		// Worker proxy/CA label reconciliation: report the egress proxy mode so a
+		// fixture that seeded a worker is reused instead of recreated.
+		id := strings.TrimSuffix(strings.TrimPrefix(p, "/containers/"), "/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"Id":     id,
+			"Config": map[string]any{"Labels": map[string]string{LabelWorkerProxy: "egress"}},
+		})
 	case r.Method == http.MethodGet && strings.HasPrefix(p, "/exec/"):
 		if f.inspectBody != "" {
 			if f.inspectCode != 0 {

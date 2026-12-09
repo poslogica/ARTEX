@@ -46,6 +46,14 @@ func TestDockerRecoveredWorkerStartsAfterProxyReconciliation(t *testing.T) {
 		case "POST /containers/new-proxy/start":
 			proxyStarted.Store(true)
 			w.WriteHeader(http.StatusNoContent)
+		case "GET /containers/old-worker/json":
+			// Worker proxy/CA label reconciliation: the recovered worker predates the
+			// recorder and runs in egress mode, so it is reused, not recreated.
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"Id": "old-worker", "Config": map[string]any{
+					"Labels": map[string]string{LabelWorkerProxy: "egress"},
+				},
+			})
 		case "POST /containers/old-worker/start":
 			if !proxyStarted.Load() {
 				t.Error("worker started before the proxy was reconciled")
