@@ -466,6 +466,8 @@ func drainBrowserLog(r interface{ Read([]byte) (int, error) }) {
 
 // waitDevToolsPort waits for Chromium to write DevToolsActivePort: the port on the
 // first line, the browser websocket path on the second.
+//
+//nolint:unused // used by the !unix browser pipe implementation
 func waitDevToolsPort(ctx context.Context, profileDir string, exited <-chan struct{}) (string, string, error) {
 	file := filepath.Join(profileDir, "DevToolsActivePort")
 	deadline := time.NewTimer(20 * time.Second)
