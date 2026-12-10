@@ -144,7 +144,10 @@ services:
       ARTEX_HOST_WORKSPACE_ROOT: ${ARTEX_HOST_WORKSPACE_ROOT:-${PWD}/data/tasks}
       ARTEX_HOST_AUDIT_ROOT: ${ARTEX_HOST_AUDIT_ROOT:-${PWD}/data/egress-audit}
       ARTEX_MCP_PROFILES_FILE: /etc/artex/mcp-profiles.json
-      ARTEX_MCP_RECORDER_IMAGE: ${ARTEX_MCP_RECORDER_IMAGE:-artex-mcp-recorder:basewarden-v0.7.1-736-gdde7eec8-bw.2026-W50.dde7eec8a395}
+      # Work tag, like ARTEX_WORKER_IMAGE/ARTEX_EGRESS_PROXY_IMAGE above: the
+      # runner creates this container per task, and a pinned tag disappears
+      # when the image prune keeps only recent pins.
+      ARTEX_MCP_RECORDER_IMAGE: ${ARTEX_MCP_RECORDER_IMAGE:-artex-mcp-recorder:basewarden}
       ARTEX_MCP_RECORDER_ROOT: ${ARTEX_MCP_RECORDER_ROOT:-/app/data/mcp-recorder}
       ARTEX_HOST_MCP_RECORDER_ROOT: ${ARTEX_HOST_MCP_RECORDER_ROOT:-${PWD}/data/mcp-recorder}
     volumes:
