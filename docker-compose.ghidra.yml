@@ -1,10 +1,10 @@
-# Optional Ghidra analysis server. The sidecar runs in its own compose
-# project on the shared external `ghidra-mcp` network; this overlay only joins
-# ARTEX to that network and points the panel and runner at it:
+# Optional Ghidra analysis service (REST + MCP on one port). It runs in its own
+# compose project on the shared external `ghidra-mcp` network; this overlay only
+# joins ARTEX to that network and points the panel and runner at it:
 #
 #   docker network create ghidra-mcp                        # once
 #   (cd ../ai-reverse-engineering && basewarden build && \
-#      ARTEX_DATA_DIR="$PWD/../artex/data" docker compose -f sidecar/docker-compose.yml -p ghidra up -d)
+#      ARTEX_DATA_DIR="$PWD/../artex/data" docker compose -f service/docker-compose.yml -p ghidra up -d)
 #   docker compose -f docker-compose.yml -f docker-compose.ghidra.yml up -d
 #
 # Without this overlay the main compose file is unchanged and the ghidra_*
