@@ -338,7 +338,6 @@ export const api = {
         build_time?: string;
         modified?: boolean;
       };
-      latest_version?: string;
       isolation?: { mode: "isolated" | "degraded" | "sandboxed"; reason?: string };
     }>("/health"),
   targetGatePosture: (signal?: AbortSignal) =>
