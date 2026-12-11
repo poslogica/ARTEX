@@ -1,13 +1,28 @@
 #!/bin/sh
-# Lint gate for a repo without CI: every push runs golangci-lint with the
-# repository's configuration (.golangci.yml). The backlog is zero, so this is
-# the full check, not a diff-only one.
+# Local gates for a repo without CI. Every push runs:
+#   - golangci-lint with the repository's configuration (.golangci.yml); the
+#     backlog is zero, so this is the full check, not a diff-only one;
+#   - scripts/check-pinned.sh: docker-compose.pinned.yml must name the current
+#     work tags. A rebuild moves them, and a stale overlay is how a deployment
+#     ends up on pre-refresh images (or, with pinned tags pruned, fails to find
+#     one at all). Regenerate with `python3 ../basewarden/scripts/pin-compose.py .`.
 #
 # Enable once per clone with scripts/install-hooks.sh; bypass with
-# `git push --no-verify`.
-set -eu
-if ! command -v golangci-lint >/dev/null 2>&1; then
+# `git push --no-verify`. The pinned check is skipped when the sibling
+# basewarden checkout (which owns pin-compose.py) is absent.
+set -u
+status=0
+if command -v golangci-lint >/dev/null 2>&1; then
+	golangci-lint run ./... || status=1
+else
 	echo "[pre-push] golangci-lint not installed; skipping lint" >&2
-	exit 0
 fi
-exec golangci-lint run ./...
+if [ -f ../basewarden/scripts/pin-compose.py ]; then
+	if ! ./scripts/check-pinned.sh; then
+		echo "[pre-push] docker-compose.pinned.yml is stale; run: python3 ../basewarden/scripts/pin-compose.py ." >&2
+		status=1
+	fi
+else
+	echo "[pre-push] no ../basewarden checkout; skipping the pinned-overlay check" >&2
+fi
+exit $status
