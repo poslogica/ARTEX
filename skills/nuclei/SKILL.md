@@ -32,6 +32,10 @@ task egress policy (`10/8`, `172.16/12`, `192.168/16`, etc.), so use the shared
   `nuclei/scans/<run_id>.jsonl`; the reply gives counts, a deduplicated sample
   and the evidence path.
 - `mcp__nuclei__nuclei_environment` — scope, Nuclei version, scanners and template count.
+- `mcp__nuclei__nuclei_evidence` — `run_id` (the id `nuclei_scan` returned), optional
+  `max_bytes`: returns that run's JSONL. Use it to save the evidence into your run
+  directory (Write it as `nuclei/<run_id>.jsonl`) so the task carries its own copy and
+  the finding cites a task-local path, not `/scans/...` inside the MCP container.
 - `mcp__nuclei__nuclei_templates_status` — mounted template tree and YAML count.
 - `mcp__nuclei__nuclei_update_templates` — asks the authenticated host updater to refresh the local templates image/volume; it never downloads within the MCP. If the updater is not configured, it explains the host command.
 

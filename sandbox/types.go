@@ -25,6 +25,10 @@ const (
 	EnvEgressNet     = "ARTEX_EGRESS_NET"
 	EnvEgressSubnet  = "ARTEX_EGRESS_SUBNET"
 	EnvRunnerBackend = "ARTEX_RUNNER_BACKEND"
+	// EnvTaskID names the task in the environment of commands run in its
+	// worker. The runner sets it from the request path; panel-supplied env
+	// cannot (ARTEX_* is filtered), so an agent cannot pick another task's id.
+	EnvTaskID = "ARTEX_EXEC_TASK"
 
 	BackendDocker     = "docker"
 	BackendKubernetes = "kubernetes"

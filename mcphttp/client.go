@@ -556,7 +556,52 @@ func (c *Client) notify(ctx context.Context, method string, params any) error {
 // roundTrip POSTs one JSON-RPC frame. When expectResp is false (a notification) the
 // server replies 202 Accepted with no body. Otherwise the reply is parsed from JSON
 // or from an SSE stream, whichever the server chose.
+//
+// A Streamable HTTP server may forget a session (restart, retention, a proxy
+// restarting the backend) and answer the next request with 404 "Session not
+// found". The session id was assigned by that server, so the recovery is to drop
+// it, run the initialize handshake again and retry once: leaving the client down
+// makes every tool of that server vanish for the rest of the agent run (observed
+// with REA: connected, 280 cached tools, none callable until a fresh worker).
 func (c *Client) roundTrip(ctx context.Context, body rpcRequest, expectResp bool) (*rpcResponse, error) {
+	resp, err := c.roundTripOnce(ctx, body, expectResp)
+	if err == nil || c.legacySSE || body.Method == "initialize" || !c.sessionGone(err) {
+		return resp, err
+	}
+	if c.reinitialize(ctx) != nil {
+		return resp, err
+	}
+	return c.roundTripOnce(ctx, body, expectResp)
+}
+
+// sessionGone reports whether err is the server refusing the session id we sent.
+// Only meaningful after a session existed; a bare 404 from a wrong URL is not a
+// reason to re-handshake.
+func (c *Client) sessionGone(err error) bool {
+	c.mu.Lock()
+	had := c.sessionID != "" || c.initialized
+	c.mu.Unlock()
+	if !had {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "mcp http 404") ||
+		strings.Contains(msg, "session not found") ||
+		strings.Contains(msg, "invalid session") ||
+		strings.Contains(msg, "unknown session")
+}
+
+// reinitialize clears the dead session and runs the initialize handshake again.
+func (c *Client) reinitialize(ctx context.Context) error {
+	c.mu.Lock()
+	c.sessionID = ""
+	c.initialized = false
+	c.mu.Unlock()
+	return c.initialize(ctx)
+}
+
+// roundTripOnce is one request/response exchange, without session recovery.
+func (c *Client) roundTripOnce(ctx context.Context, body rpcRequest, expectResp bool) (*rpcResponse, error) {
 	if c.legacySSE {
 		return c.legacyRoundTrip(ctx, body, expectResp)
 	}

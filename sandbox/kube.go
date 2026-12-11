@@ -1225,6 +1225,9 @@ func (b *KubernetesBackend) Exec(ctx context.Context, taskID string, req ExecReq
 	if err := ValidateExecRequest(&req); err != nil {
 		return ExecResponse{}, err
 	}
+	// After validation: the task id is the runner's to set, not a caller's env
+	// entry (and ARTEX_* is rejected there by design).
+	req.Env = withTaskEnv(req.Env, taskID)
 	req.ScopeCIDRs = b.scopeForCluster(req.ScopeCIDRs)
 	start := time.Now()
 	kt, err := b.ensureTask(ctx, taskID, req.ScopeDomains, req.ScopeCIDRs)

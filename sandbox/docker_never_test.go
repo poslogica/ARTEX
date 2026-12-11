@@ -27,6 +27,7 @@ type fakeProxyDocker struct {
 	mu               sync.Mutex
 	nets             string // GET /networks body; "" answers 500
 	env              []string
+	execEnv          []string // Env of the last worker exec
 	creates, removes int
 }
 
@@ -58,6 +59,9 @@ func newFakeProxyDocker(t *testing.T) (*DockerBackend, *fakeProxyDocker) {
 			}
 			_ = json.NewEncoder(w).Encode(map[string]string{"Id": strings.TrimPrefix(r.URL.Query().Get("name"), "artex-")})
 		case "POST /containers/worker-n1/exec":
+			var spec struct{ Env []string }
+			_ = json.NewDecoder(r.Body).Decode(&spec)
+			f.execEnv = spec.Env
 			_ = json.NewEncoder(w).Encode(map[string]string{"Id": "exec-1"})
 		case "POST /exec/exec-1/start":
 		case "GET /exec/exec-1/json":
@@ -73,6 +77,18 @@ func newFakeProxyDocker(t *testing.T) (*DockerBackend, *fakeProxyDocker) {
 	}
 	t.Cleanup(tr.CloseIdleConnections)
 	return b, f
+}
+
+// execEnvValue returns the value of key in the last worker exec Env.
+func (f *fakeProxyDocker) execEnvValue(key string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, kv := range f.execEnv {
+		if v, ok := strings.CutPrefix(kv, key+"="); ok {
+			return v
+		}
+	}
+	return ""
 }
 
 func (f *fakeProxyDocker) envValue(key string) string {
