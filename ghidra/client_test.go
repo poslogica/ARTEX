@@ -65,6 +65,11 @@ func TestClient_UploadPostsMultipartFile(t *testing.T) {
 		if ct := r.Header.Get("Content-Type"); !strings.HasPrefix(ct, "multipart/form-data") {
 			t.Errorf("content-type = %q", ct)
 		}
+		// The sidecar rejects a multipart body without Content-Length ("upload
+		// exceeds the size limit"), so the upload must not be chunked.
+		if r.ContentLength <= 0 {
+			t.Errorf("Content-Length = %d, want the spooled body length", r.ContentLength)
+		}
 		file, header, err := r.FormFile("file")
 		if err != nil {
 			t.Errorf("form file: %v", err)

@@ -146,10 +146,20 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
+	c.applyHeaders(req)
+	return c.send(req)
+}
+
+// applyHeaders sets the headers every request carries.
+func (c *Client) applyHeaders(req *http.Request) {
 	if c.apiKey != "" {
 		req.Header.Set("Authorization", "Bearer "+c.apiKey)
 	}
 	req.Header.Set("Accept", "application/json")
+}
+
+// send performs one request and decodes whatever the sidecar answered.
+func (c *Client) send(req *http.Request) (json.RawMessage, error) {
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("ghidra request failed: %w", err)
@@ -191,8 +201,14 @@ func (c *Client) Capabilities(ctx context.Context) (json.RawMessage, error) {
 	return c.do(ctx, http.MethodGet, "/v1/capabilities", nil, nil, "")
 }
 
-// Upload streams a binary as multipart/form-data to POST /v1/jobs and returns
+// Upload sends a binary as multipart/form-data to POST /v1/jobs and returns
 // the job descriptor. The caller owns the reader and the context deadline.
+//
+// The body is spooled to a temp file first so the request carries an exact
+// Content-Length. The sidecar's multipart reader rejects a request without one
+// ("upload exceeds the size limit"), which is what a streaming io.Pipe body
+// produces (chunked, no length) — the built-in ghidra_analyze tool failed on
+// every non-empty file until the length was set.
 func (c *Client) Upload(ctx context.Context, filename string, r io.Reader) (json.RawMessage, error) {
 	if !c.Configured() {
 		return nil, ErrNotConfigured
@@ -207,25 +223,41 @@ func (c *Client) Upload(ctx context.Context, filename string, r io.Reader) (json
 	if limit <= 0 {
 		limit = DefaultMaxUploadBytes
 	}
-	pr, pw := io.Pipe()
-	mw := multipart.NewWriter(pw)
-	go func() {
-		part, err := mw.CreateFormFile("file", filename)
-		if err == nil {
-			n, copyErr := io.Copy(part, io.LimitReader(r, limit+1))
-			if copyErr != nil {
-				err = copyErr
-			} else if n > limit {
-				err = fmt.Errorf("upload exceeds maximum client limit of %d bytes", limit)
-			}
-		}
-		if err == nil {
-			err = mw.Close()
-		}
-		pw.CloseWithError(err)
-	}()
-	defer func() { _ = pr.Close() }()
-	raw, err := c.do(ctx, http.MethodPost, "/v1/jobs", nil, pr, mw.FormDataContentType())
+	tmp, err := os.CreateTemp("", "artex-ghidra-upload-*")
+	if err != nil {
+		return nil, fmt.Errorf("create upload spool: %w", err)
+	}
+	defer func() { _ = tmp.Close(); _ = os.Remove(tmp.Name()) }()
+	mw := multipart.NewWriter(tmp)
+	part, err := mw.CreateFormFile("file", filename)
+	if err != nil {
+		return nil, err
+	}
+	n, err := io.Copy(part, io.LimitReader(r, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if n > limit {
+		return nil, fmt.Errorf("upload exceeds maximum client limit of %d bytes", limit)
+	}
+	if err := mw.Close(); err != nil {
+		return nil, err
+	}
+	size, err := tmp.Seek(0, io.SeekEnd)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/v1/jobs", tmp)
+	if err != nil {
+		return nil, fmt.Errorf("build ghidra request: %w", err)
+	}
+	req.ContentLength = size
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	c.applyHeaders(req)
+	raw, err := c.send(req)
 	if err != nil {
 		return nil, err
 	}
