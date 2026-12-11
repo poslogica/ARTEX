@@ -106,7 +106,7 @@ func TestKubeExecCreatesIsolatedTaskAndRunsCommand(t *testing.T) {
 	// Exec argv: env(1) clears the environment, sets workdir, the worker base env and
 	// the request env, then artex-exec-wrap; every value is one argv element.
 	// The base env comes last so it wins over anything in the request.
-	wantArgv := []string{"/usr/bin/env", "-i", "-C", "/workspace/sub", "BAR=x=y", "FOO=a b; $(rm -rf /)"}
+	wantArgv := []string{"/usr/bin/env", "-i", "-C", "/workspace/sub", EnvTaskID + "=" + taskID, "BAR=x=y", "FOO=a b; $(rm -rf /)"}
 	for _, kv := range workerBaseEnv(clusterIP) {
 		wantArgv = append(wantArgv, kv[0]+"="+kv[1])
 	}

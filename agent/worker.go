@@ -14,6 +14,7 @@ import (
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/egress"
 	"github.com/Autumn-27/artex/intercept"
+	"github.com/Autumn-27/artex/sandbox"
 	"github.com/Autumn-27/norma/agentcore"
 	"github.com/Autumn-27/norma/harness"
 	"github.com/Autumn-27/norma/llm"
@@ -273,7 +274,7 @@ func proxyEnv(proxyAddr, caCert string) []string {
 // reads it to tell one task's processes from another's, since every task runs
 // as the same executor uid. It is not a secret and not a boundary: a process can
 // change it, for its own children only.
-const ExecTaskEnv = "ARTEX_EXEC_TASK"
+const ExecTaskEnv = sandbox.EnvTaskID
 
 // taskEnv returns the ExecTaskEnv entry for taskID.
 func taskEnv(taskID int64) string { return ExecTaskEnv + "=" + strconv.FormatInt(taskID, 10) }
