@@ -17,7 +17,15 @@ import (
 // newFakeDockerBackend but lets the test control WorkspaceRoot/AuditRoot/KeysRoot.
 func newExtraBindsBackend(t *testing.T, cfg DockerConfig, f http.Handler) *DockerBackend {
 	t.Helper()
-	sock := filepath.Join(t.TempDir(), "docker.sock")
+	// t.TempDir() embeds the whole test name and a unix socket path is capped at
+	// ~104 bytes on macOS, so the long test names here overflow it. Keep the
+	// socket on a short path; the backend only needs it to live somewhere.
+	sockDir, err := os.MkdirTemp("", "artexsock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(sockDir) })
+	sock := filepath.Join(sockDir, "d.sock")
 	ln, err := net.Listen("unix", sock)
 	if err != nil {
 		t.Fatal(err)
