@@ -16,6 +16,9 @@ import (
 // found". The client must drop the dead id, handshake again and retry, or every
 // tool of that server stays unusable for the rest of the run (REA).
 func TestStreamableClientRecoversAnExpiredSession(t *testing.T) {
+	// The test server listens on loopback; upstream's dialer refuses loopback
+	// unless this is set (see the MCP SSRF guard).
+	t.Setenv("ARTEX_MCP_ALLOW_LOCAL", "1")
 	var mu sync.Mutex
 	valid := "s1"
 	initializes := 0

@@ -45,7 +45,7 @@ func RestrictCAKey(root *os.Root, dirs ...string) error {
 		if err != nil {
 			return err
 		}
-		defer func() { _ = sub.Close() }()
+		defer sub.Close()
 		r = sub
 	}
 	return restrictFile(r, caKeyName, filepath.Join(filepath.Join(dirs...), caKeyName), 0o600)
@@ -67,7 +67,7 @@ func restrictFile(r *os.Root, file, shown string, perm os.FileMode) error {
 	if err != nil {
 		return err
 	}
-	defer func() { _ = f.Close() }()
+	defer f.Close()
 	fi, err := f.Stat()
 	if err != nil {
 		return err
@@ -110,7 +110,7 @@ func replaceFile(r *os.Root, file string, f *os.File, fi os.FileInfo, perm os.Fi
 	}
 	defer func() {
 		if err != nil {
-			_ = nf.Close()
+			nf.Close()
 			_ = r.Remove(tmp)
 		}
 	}()
@@ -157,64 +157,6 @@ func RestrictFile(root *os.Root, name string, perm os.FileMode) error {
 	return restrictFile(root, name, name, perm)
 }
 
-// OpenRealDir opens parent/name as a root, provided name is a directory and not
-// a symlink, and the directory opened is the one checked.
-func OpenRealDir(parent *os.Root, name string) (*os.Root, error) {
-	return openRealDir(parent, name, name)
-}
-
-// openRealDir opens parent/name as a root, provided name is a directory and not
-// a symlink, and the directory opened is the one checked.
-func openRealDir(parent *os.Root, name, shown string) (*os.Root, error) {
-	want, err := parent.Lstat(name)
-	if err != nil {
-		return nil, err
-	}
-	if !want.IsDir() {
-		return nil, fmt.Errorf("%s is not a directory (%s)", shown, want.Mode().Type())
-	}
-	sub, err := parent.OpenRoot(name)
-	if err != nil {
-		return nil, err
-	}
-	got, err := sub.Stat(".")
-	if err != nil {
-		_ = sub.Close()
-		return nil, err
-	}
-	if !os.SameFile(want, got) {
-		_ = sub.Close()
-		return nil, fmt.Errorf("%s changed while it was opened", shown)
-	}
-	return sub, nil
-}
-
-// openDataDir opens dir as a root, provided dir is a directory and not a symlink
-// (os.OpenRoot follows one), and the directory opened is the one checked.
-func openDataDir(dir string) (*os.Root, error) {
-	want, err := os.Lstat(dir)
-	if err != nil {
-		return nil, err
-	}
-	if !want.IsDir() {
-		return nil, fmt.Errorf("%s is not a directory (%s)", dir, want.Mode().Type())
-	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return nil, err
-	}
-	got, err := root.Stat(".")
-	if err != nil {
-		_ = root.Close()
-		return nil, err
-	}
-	if !os.SameFile(want, got) {
-		_ = root.Close()
-		return nil, fmt.Errorf("%s changed while it was opened", dir)
-	}
-	return root, nil
-}
-
 // caFiles are the CA files under _ca (loadCA).
 var caFiles = []string{caKeyName, caCertName, caCerName}
 
@@ -230,7 +172,7 @@ func checkCATree(dir string) error {
 	if err != nil {
 		return err
 	}
-	defer func() { _ = root.Close() }()
+	defer root.Close()
 	ca, err := openRealDir(root, "_ca", filepath.Join(dir, "_ca"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -238,7 +180,7 @@ func checkCATree(dir string) error {
 	if err != nil {
 		return err
 	}
-	defer func() { _ = ca.Close() }()
+	defer ca.Close()
 	for _, f := range caFiles {
 		fi, err := ca.Lstat(f)
 		if errors.Is(err, fs.ErrNotExist) {
@@ -284,7 +226,7 @@ func readCAKey(ca *os.Root) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = f.Close() }()
+	defer f.Close()
 	fi, err := f.Stat()
 	if err != nil {
 		return nil, err
