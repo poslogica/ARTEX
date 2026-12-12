@@ -8,12 +8,12 @@ improvements, proven rather than assumed.
 
 ## Status
 
-✅ Stack runs on `hardened-runtime` at **`f0f474bf`** (PR #87 upstream sync +
-PR #88 MCP template-root fix), 12 images rebuilt and pinned
-`v0.7.1-1111-gf0f474bf`, `rollout` recreated panel/runner/egress-guard,
+✅ Stack runs on `hardened-runtime` at **`fa66508e`** (PR #87 upstream sync,
+#88 MCP template root, #89/#90 docs and scope-row id), 13 images rebuilt and
+pinned `v0.7.1-1118-gfa66508e`, `rollout` recreated the panel on that build,
 `drift` reports no stale services. ✅ panel + runner healthy, deny rules,
-capture mode, recorder lifecycle, backup/restore, and **MCP tool calls with
-exchange recording** all verified — the last of them re-verified on the
+capture mode, recorder lifecycle, backup/restore, **MCP tool calls with
+exchange recording** and the **scope add/duplicate path** all verified on the
 merged, rebuilt images.
 
 ## What changed
@@ -45,7 +45,7 @@ merged, rebuilt images.
 | exchange recording | `data/mcp-recorder/34/ingest.jsonl` with request/response bodies; panel `/api/traffic` ingests it |
 | backup + restore | age round-trip; scratch restore `llm_profiles=3 tasks=6 findings=35 llm_records=2238` |
 | workspace editor save | `POST /api/workspace/write` -> file on the host under `data/` -> `GET /api/workspace/read` matches -> delete removes it |
-| scope add / duplicate | the same ip posted twice yields one row; with #90 both adds return the stored id (595 in the live check) instead of 0. The banner itself is still unrendered |
+| scope add / duplicate | the same ip posted twice yields one row and both adds return the stored id (597 on the merged build, was 0 before #90). The banner itself is still unrendered |
 
 ## Facts that cost time
 
