@@ -4864,8 +4864,12 @@ func (s *Server) finishTaskChat(taskID string, cancel context.CancelCauseFunc) {
 	delete(s.chatBusy, taskID)
 	delete(s.chatCancel, taskID)
 	s.chatMu.Unlock()
-	if t, ok := s.m.Task(taskID); ok && isTerminalStatus(t.lifecycleSnapshot().Status) {
-		s.releaseFinishedTaskSandbox(taskID)
+	// A Server built without a manager (unit tests of the chat barrier, and any
+	// embedding that has not attached one) has no task registry to consult.
+	if s.m != nil {
+		if t, ok := s.m.Task(taskID); ok && isTerminalStatus(t.lifecycleSnapshot().Status) {
+			s.releaseFinishedTaskSandbox(taskID)
+		}
 	}
 }
 
