@@ -127,6 +127,30 @@ func (s *AssetStore) upsertTaskScope(ts TaskScope) error {
 	return err
 }
 
+// taskScopeID reads back the row the upsert matched, using the same conflict key
+// as uq_task_scope so kind keeps ip and cidr apart exactly as the unique index
+// does.
+func (s *AssetStore) taskScopeID(ts TaskScope) (int64, error) {
+	// COALESCE(company_id,0)=$5 needs 0, not NULL: comparing a column to NULL
+	// is never true, so a nil argument would match no row at all.
+	company := any(int64(0))
+	if ts.CompanyID != nil && *ts.CompanyID > 0 {
+		company = *ts.CompanyID
+	}
+	const q = `SELECT id FROM task_scope
+WHERE task_id=$1 AND kind=$2 AND COALESCE(domain,'')=$3 AND COALESCE(net::text,'')=$4
+  AND COALESCE(company_id,0)=$5 AND COALESCE(value,'')=$6`
+	args := []any{ts.TaskID, ts.Kind, ts.Domain, ts.Net, company, ts.Value}
+	var id int64
+	var err error
+	if s.tx != nil {
+		err = s.tx.QueryRow(q, args...).Scan(&id)
+	} else {
+		err = s.db.QueryRow(q, args...).Scan(&id)
+	}
+	return id, err
+}
+
 // AddAutoScope records the conservative task scope implied by ONE explicitly-inserted
 // asset item (source='auto'). MUST be called only from insertAssets' top-level loop —
 // never from a db-layer side effect (linkHostAssets), so derived assets do not blindly expand the scope.
@@ -282,6 +306,15 @@ func (s *AssetStore) addScopeInternal(taskID int64, kind, value, reason, source 
 	}
 	if err := s.upsertTaskScope(ts); err != nil {
 		return ts, err
+	}
+	// A duplicate add matches the existing row, so the caller must return that
+	// row's id rather than the zero value: the operator API answers with the
+	// stored scope row, and a client that posts a target it already granted
+	// gets the grant it matched instead of an id it can never use.
+	if id, err := s.taskScopeID(ts); err != nil {
+		return ts, err
+	} else {
+		ts.ID = id
 	}
 	if approvedByOperator && ts.Kind == "company" && ts.CompanyID != nil {
 		// Freeze the inventory this approval covers. The sandbox proxy reads the
