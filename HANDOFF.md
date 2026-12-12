@@ -8,10 +8,11 @@ improvements, proven rather than assumed.
 
 ## Status
 
-✅ Stack runs on `hardened-runtime` at **`fa66508e`** (PR #87 upstream sync,
-#88 MCP template root, #89/#90 docs and scope-row id), 13 images rebuilt and
-pinned `v0.7.1-1118-gfa66508e`, `rollout` recreated the panel on that build,
-`drift` reports no stale services. ✅ panel + runner healthy, deny rules,
+✅ Stack runs on `hardened-runtime` at **`a5df07c6`** (PR #87 upstream sync,
+#88 MCP template root, #90 scope-row id, #92 web scope-grant key), 13 images
+rebuilt and pinned `v0.7.1-1123-ga5df07c6`, `rollout` recreated the panel on
+that build (the UI is compiled into the image), `drift` reports no stale
+services. ✅ panel + runner healthy, deny rules,
 capture mode, recorder lifecycle, backup/restore, **MCP tool calls with
 exchange recording** and the **scope add/duplicate path** all verified on the
 merged, rebuilt images.
