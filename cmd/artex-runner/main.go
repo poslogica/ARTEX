@@ -50,6 +50,7 @@ func parseDNSList(v string) []string {
 func buildBackend() (sandbox.Backend, error) {
 	wsRoot := envOr(sandbox.EnvWorkspaceRoot, sandbox.DefaultWorkspaceRoot)
 	auditRoot := envOr(sandbox.EnvAuditRoot, sandbox.DefaultAuditRoot)
+	keysRoot := envOr(sandbox.EnvKeysRoot, sandbox.DefaultKeysRoot)
 	workerImage := envOr(sandbox.EnvWorkerImage, sandbox.DefaultWorkerImage)
 	proxyImage := envOr(sandbox.EnvProxyImage, sandbox.DefaultProxyImage)
 	recorderImage := envOr(sandbox.EnvRecorderImage, sandbox.DefaultRecorderImage)
@@ -78,15 +79,20 @@ func buildBackend() (sandbox.Backend, error) {
 			HostAuditRoot:     envOr("ARTEX_HOST_AUDIT_ROOT", auditRoot),
 			RecorderRoot:      recorderRoot,
 			HostRecorderRoot:  envOr("ARTEX_HOST_MCP_RECORDER_ROOT", recorderRoot),
-			TaskNetPrefix:     envOr(sandbox.EnvTaskNetPrefix, sandbox.DefaultTaskNetPrefix),
-			EgressNet:         envOr(sandbox.EnvEgressNet, sandbox.DefaultEgressNet),
-			EgressSubnet:      envOr(sandbox.EnvEgressSubnet, sandbox.DefaultEgressSubnet),
-			TaskDNS:           parseDNSList(os.Getenv("ARTEX_TASK_DNS")),
+			KeysRoot:          keysRoot,
+			HostKeysRoot:      envOr("ARTEX_HOST_KEYS_ROOT", keysRoot),
+
+			TaskNetPrefix: envOr(sandbox.EnvTaskNetPrefix, sandbox.DefaultTaskNetPrefix),
+			EgressNet:     envOr(sandbox.EnvEgressNet, sandbox.DefaultEgressNet),
+			EgressSubnet:  envOr(sandbox.EnvEgressSubnet, sandbox.DefaultEgressSubnet),
+			TaskDNS:       parseDNSList(os.Getenv("ARTEX_TASK_DNS")),
 			// Optional Ghidra sidecar: the worker's ghidra_* tools need its URL,
 			// and reach it over the network it runs on (internal-only).
-			GhidraURL:    strings.TrimSpace(os.Getenv("ARTEX_GHIDRA_URL")),
-			GhidraAPIKey: strings.TrimSpace(os.Getenv("ARTEX_GHIDRA_API_KEY")),
-			GhidraNet:    strings.TrimSpace(os.Getenv("ARTEX_GHIDRA_NET")),
+			GhidraURL:       strings.TrimSpace(os.Getenv("ARTEX_GHIDRA_URL")),
+			GhidraAPIKey:    strings.TrimSpace(os.Getenv("ARTEX_GHIDRA_API_KEY")),
+			GhidraNet:       strings.TrimSpace(os.Getenv("ARTEX_GHIDRA_NET")),
+			CaptureUpstream: strings.TrimSpace(os.Getenv(sandbox.EnvCaptureUpstream)),
+			CaptureNet:      envOr(sandbox.EnvCaptureNet, sandbox.DefaultCaptureNet),
 		}), nil
 	case sandbox.BackendKubernetes:
 		cfg, err := sandbox.KubeConfigFromEnv()

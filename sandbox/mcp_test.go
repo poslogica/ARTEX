@@ -84,7 +84,7 @@ func seedMCP(t *testing.T, b *DockerBackend) *taskContainers {
 	b.cfg.MCPProfiles = map[string]MCPProfile{"fixture": p}
 	raw, _ := json.Marshal(p)
 	tc := seedTask(b, "t1", "worker-1", "proxy-1", "artex-task-t1")
-	tc.scopeHash = scopeFingerprint(nil, nil)
+	tc.scopeHash = scopeFingerprint(nil, nil, nil)
 	// The task MCP recorder is ensured before the sidecar runs; seed it so the
 	// fixture only has to start (POST /containers/rec-1/start), not create it.
 	// Seed the worker's proxy/CA label cache too: with a recorder up the worker
@@ -191,7 +191,7 @@ func TestMCPPauseDeleteAndRetry(t *testing.T) {
 				f.mu.Lock()
 				before := len(f.calls)
 				f.mu.Unlock()
-				if _, err := b.ensureTaskState(t.Context(), tc, nil, nil, &epoch); !errors.Is(err, ErrNotFound) {
+				if _, err := b.ensureTaskState(t.Context(), tc, nil, nil, nil, &epoch); !errors.Is(err, ErrNotFound) {
 					t.Fatal("stale MCP call reinitialized stopped task")
 				}
 				f.mu.Lock()
