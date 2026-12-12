@@ -15,3 +15,22 @@
   TestEnsureTaskConcurrentMCPWorkspaceSymlinkCannotRedirectExtraBind) and
   golangci-lint reports 18 issues (errcheck 5, staticcheck 13).
 - `hardened-runtime` untouched at 807c9474; nothing pushed or deployed.
+
+## Future enhancement — backups and restore rehearsal (2026-12-13)
+
+Today ARTEX has **no backups**: one Postgres volume (`artex_pgdata`) plus the
+`data/` bind mount hold everything (tasks, findings, evidence, `llm_records`,
+sealed LLM keys). `scripts/backup.sh` is hardened in PR #85 (700 dir / 600 files,
+`--encrypt` via age or gpg, rotation of 14, prune covers `.age`/`.gpg`), but no
+routine uses it yet.
+
+Decisions still open:
+1. A **real age keypair** for backups (private key off this machine); recipient via
+   `ARTEX_BACKUP_RECIPIENT` or `--recipient`.
+2. A **schedule** (launchd daily) so it is not a manual ritual.
+3. An **off-host copy** of `backups/*.age` (rsync/rclone to another disk or object
+   store) — safe because the dumps are encrypted.
+4. A **restore rehearsal** into a scratch database: an untested backup is not a backup.
+
+Keep `keys/secret.key` (the KEK) and the age private key separate from the dumps:
+the dump holds sealed LLM keys and `llm_records` bodies (177 MB here).
