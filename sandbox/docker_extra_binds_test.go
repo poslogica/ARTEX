@@ -170,8 +170,14 @@ func TestBuildExtraBindPolicyRefusesSymlinkResolvedArtexDir(t *testing.T) {
 	if !pathInSlice(p.refusedHostRoots, symWS) {
 		t.Fatalf("refusedHostRoots missing the lexical workspace root %q: %v", symWS, p.refusedHostRoots)
 	}
-	if !pathInSlice(p.refusedHostRoots, realWS) {
-		t.Fatalf("refusedHostRoots missing the symlink-resolved workspace root %q: %v", realWS, p.refusedHostRoots)
+	// EvalSymlinks resolves every component, so on macOS /tmp -> /private/tmp: the
+	// resolved form is the platform's, not necessarily the lexical one.
+	resolvedWS, err := filepath.EvalSymlinks(realWS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !pathInSlice(p.refusedHostRoots, resolvedWS) {
+		t.Fatalf("refusedHostRoots missing the symlink-resolved workspace root %q: %v", resolvedWS, p.refusedHostRoots)
 	}
 }
 
