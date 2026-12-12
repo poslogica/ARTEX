@@ -1491,6 +1491,11 @@ func (b *DockerBackend) ensureTaskStateCapture(ctx context.Context, tc *taskCont
 				"NetworkMode": netName,
 			},
 		}
+		// Extra operator binds go through the policy helper (refused roots,
+		// symlink resolution), after the workspace and recorder CA binds.
+		workerBinds = append(workerBinds, b.workerExtraBinds(ctx)...)
+		hc0 := workerSpec["HostConfig"].(map[string]any)
+		hc0["Binds"] = workerBinds
 		withCapture := b.cfg.CaptureUpstream != ""
 		if withCapture {
 			// The capture CA directory exists, empty while capture is off, so
