@@ -44,6 +44,8 @@ merged, rebuilt images.
 | MCP scan (post-merge, rebuilt images) | same call -> `exit 0`, 101.2s, **8 findings**; `...-225200Z-2371ce.jsonl`; journal grew to **2,675 exchanges / 4.6 MB**, panel Traffic 5,074 -> **6,425** rows |
 | exchange recording | `data/mcp-recorder/34/ingest.jsonl` with request/response bodies; panel `/api/traffic` ingests it |
 | backup + restore | age round-trip; scratch restore `llm_profiles=3 tasks=6 findings=35 llm_records=2238` |
+| workspace editor save | `POST /api/workspace/write` -> file on the host under `data/` -> `GET /api/workspace/read` matches -> delete removes it |
+| scope add / duplicate | the same ip posted twice yields one row; with #90 both adds return the stored id (595 in the live check) instead of 0. The banner itself is still unrendered |
 
 ## Facts that cost time
 
@@ -80,6 +82,7 @@ merged, rebuilt images.
    carries `NUCLEI_TEMPLATES_DIR`.
 2. A launchd schedule for `scripts/backup.sh --encrypt --keep 3` and an off-host
    copy of `backups/*.age` (safe: the dumps are encrypted). Deferred by the user.
-3. UI-only checks not yet done: workspace editor save, scope-approval banner for
-   a duplicate ip/cidr grant.
+3. One UI-only check left: the scope-approval banner's duplicate ip/cidr copy
+   (its backend path — one stored row and the id the banner would act on — is
+   verified; the component itself has not been rendered in a browser).
 4. firecrawl `rabbitmq`/`foundationdb` images: forks exist, builds not started.
