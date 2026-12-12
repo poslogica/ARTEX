@@ -45,6 +45,8 @@ merged, rebuilt images.
 | exchange recording | `data/mcp-recorder/34/ingest.jsonl` with request/response bodies; panel `/api/traffic` ingests it |
 | backup + restore | age round-trip; scratch restore `llm_profiles=3 tasks=6 findings=35 llm_records=2238` |
 | workspace editor save | `POST /api/workspace/write` -> file on the host under `data/` -> `GET /api/workspace/read` matches -> delete removes it |
+| full Go suite | `TMPDIR=/tmp go test ./... -count=1` -> 33 packages ok on the merged tree |
+| web suite | all 21 `test:*` scripts pass after `npm ci` (the sync added `@tanstack/react-query`, so a stale `node_modules` failed `test:query`), `npm run build` compiles, biome check clean |
 | scope add / duplicate | the same ip posted twice yields one row and both adds return the stored id (597 on the merged build, was 0 before #90). The banner itself is still unrendered |
 
 ## Facts that cost time
