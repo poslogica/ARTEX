@@ -29,7 +29,12 @@ func newExtraBindsBackend(t *testing.T, cfg DockerConfig, f http.Handler) *Docke
 		_ = ln.Close()
 	})
 	cfg.SocketPath = sock
-	return NewDockerBackend(cfg)
+	b := NewDockerBackend(cfg)
+	// These fakes model neither the recorder nor its CA; the tests here are about
+	// bind and MCP-container policy, so no recorder image means ensureRecorder is a
+	// no-op. Set after construction because NewDockerBackend defaults the image.
+	b.cfg.RecorderImage = ""
+	return b
 }
 
 // selfMountsHandlerFunc answers the runner's self-inspect (GET /containers/<id>/json)

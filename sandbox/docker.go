@@ -864,7 +864,9 @@ func (b *DockerBackend) localRecorderDir(taskID string) string {
 // scope and never-list policy still decide every target. Only its CA
 // certificate is ever mounted into an MCP container.
 func (b *DockerBackend) ensureRecorder(ctx context.Context, tc *taskContainers) error {
-	if len(b.cfg.MCPProfiles) == 0 {
+	// No profiles, or no recorder image configured: nothing to record with. The
+	// MCP containers then use the task egress proxy directly, as before.
+	if len(b.cfg.MCPProfiles) == 0 || b.cfg.RecorderImage == "" {
 		return nil
 	}
 	if tc.recorderID != "" {

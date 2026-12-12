@@ -79,5 +79,8 @@ func newDenyBackend(t *testing.T, f *denyDocker) *DockerBackend {
 	b.cfg.WorkspaceRoot, b.cfg.HostWorkspaceRoot = ws, ws
 	b.cfg.AuditRoot, b.cfg.HostAuditRoot = au, au
 	b.cfg.MCPProfiles = map[string]MCPProfile{"fixture": {Image: "test:local", Command: "/usr/bin/python3", MemoryMiB: 512}}
+	// No recorder image: this fake models the proxy/MCP containers only, and the
+	// test is about the deny rules the route carries, not recording.
+	b.cfg.RecorderImage = ""
 	return b
 }
