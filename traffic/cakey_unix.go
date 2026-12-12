@@ -111,7 +111,7 @@ func replaceFile(r *os.Root, file string, f *os.File, fi os.FileInfo, perm os.Fi
 	defer func() {
 		if err != nil {
 			nf.Close()
-			r.Remove(tmp)
+			_ = r.Remove(tmp)
 		}
 	}()
 	st := fi.Sys().(*syscall.Stat_t) // singleLinkRegular checked it

@@ -424,7 +424,7 @@ WHERE id=$1 AND status='pending' AND target_key IS NOT NULL FOR UPDATE`, id).Sca
 	if err != nil {
 		return nil, false, err
 	}
-	if turbo && !(taskID.Valid && taskTurbo) {
+	if turbo && (!taskID.Valid || !taskTurbo) {
 		return nil, false, ErrTurboNotApplied
 	}
 	if allowed && taskID.Valid && !taskGateEnabled {

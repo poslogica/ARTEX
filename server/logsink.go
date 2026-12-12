@@ -82,7 +82,7 @@ func (s *logSinkT) SetDB(ctx context.Context, pg *db.DB) {
 		logs, err := pg.RecentLogsContext(readCtx, logRestoreLimit)
 		cancel()
 		if err != nil && ctx.Err() == nil {
-			fmt.Fprintf(s.out, "[logsink] db restore: %s\n", logFailureReason(err))
+			_, _ = fmt.Fprintf(s.out, "[logsink] db restore: %s\n", logFailureReason(err))
 		} else if len(logs) > 0 {
 			restored := make([]LogLine, len(logs))
 			for i, row := range logs {
@@ -135,7 +135,7 @@ func (s *logSinkT) persistLogs(ctx context.Context, pg *db.DB, ch <-chan LogLine
 					return
 				}
 				// A timeout may follow a commit. Retrying could duplicate the row.
-				fmt.Fprintf(s.out, "[logsink] db write: %s seq=%d\n", logFailureReason(err), line.Seq)
+				_, _ = fmt.Fprintf(s.out, "[logsink] db write: %s seq=%d\n", logFailureReason(err), line.Seq)
 				continue
 			}
 			s.stampDBID(line.Seq, id)

@@ -96,7 +96,7 @@ func (teamsChannel) Validate(cfg map[string]any) error {
 	}
 	u, err := url.Parse(hook)
 	if err != nil || u.Host == "" {
-		return errors.New("invalid Webhook address: it should look like https://….environment.api.powerplatform.com/powerautomate/...")
+		return errors.New("invalid Webhook address: it should look like https://….environment.api.powerplatform.com/powerautomate")
 	}
 	host := strings.ToLower(u.Hostname())
 	if strings.ContainsFunc(hook, unicode.IsSpace) {
@@ -106,7 +106,7 @@ func (teamsChannel) Validate(cfg map[string]any) error {
 		return errors.New("invalid Webhook address: user info is not allowed")
 	}
 	insecure := teamsInsecureHosts[host]
-	if u.Scheme != "https" && !(u.Scheme == "http" && insecure) {
+	if u.Scheme != "https" && (u.Scheme != "http" || !insecure) {
 		return errors.New("invalid Webhook address: https is required")
 	}
 	if teamsLegacyHost(host) {

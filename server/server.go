@@ -4295,7 +4295,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	notifications, err := req.notifySettingsPatch.values()
+	notifications, err := req.values()
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return

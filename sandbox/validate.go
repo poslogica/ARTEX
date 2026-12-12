@@ -315,7 +315,7 @@ func validateCapture(c *ExecCapture) error {
 		return nil
 	}
 	if c.Token == "" || len(c.Token) > MaxCaptureTokenBytes || strings.ContainsFunc(c.Token, func(r rune) bool {
-		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_')
+		return (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && r != '-' && r != '_'
 	}) {
 		return fmt.Errorf("%w: capture token is empty or not 1 to %d characters of [A-Za-z0-9_-]", ErrBadRequest, MaxCaptureTokenBytes)
 	}

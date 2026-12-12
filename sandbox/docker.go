@@ -1108,7 +1108,7 @@ func (b *DockerBackend) writeCaptureCA(taskID, pem string) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(tmp.Name())
+	defer func() { _ = os.Remove(tmp.Name()) }()
 	if _, err := tmp.WriteString(pem); err != nil {
 		tmp.Close()
 		return err
@@ -1379,7 +1379,7 @@ func (b *DockerBackend) ensureTaskStateCapture(ctx context.Context, tc *taskCont
 		if tc.capture {
 			// The recording proxy is on the capture network only.
 			if err := b.connectNetwork(ctx, b.cfg.CaptureNet, pid); err != nil {
-				b.removeContainer(ctx, pid)
+				_ = b.removeContainer(ctx, pid)
 				return nil, err
 			}
 		}
