@@ -177,15 +177,6 @@ export function scopeApprovalTarget(row: TaskScopeRow): { kind: TaskScopeRow["ki
   }
 }
 
-// An agent may record a target as an ip row while the operator's approval lands
-// as a cidr row (POST /api/tasks/{id}/scope normalizes a value with a prefix to
-// cidr), or the other way round. Both grant the same egress, so the approved
-// mask has to ignore that difference or the banner never clears.
-function approvalKey(kind: TaskScopeRow["kind"], value: string): string {
-  if (kind === "ip" || kind === "cidr") return `net:${value}`;
-  return `${kind}:${value}`;
-}
-
 // scopeAddTarget applies the same host canonicalization to a scope value typed in
 // Overview, so a manual add and a banner approval update one row instead of two.
 // A bare IPv4-mapped IPv6 address is left as typed: storing it as a mapped /128
@@ -361,7 +352,7 @@ export function pendingScopeApprovals(rows: TaskScopeRow[], taskId: string): Sco
     if (row.task_id !== ownTaskID || row.approved_by_operator !== true || row.expanded === true) continue;
     const target = scopeApprovalTarget(row);
     if (!target) continue;
-    approved.add(approvalKey(target.kind, target.value));
+    approved.add(`${target.kind}:${target.value}`);
     if (row.kind !== "ip" && row.kind !== "cidr") continue;
     const grant = parseScopeNetwork(row.net ?? "");
     if (grant !== null && !grant.mapped && !coverageUnsafePrefixes.some((denied) => networkOverlaps(grant, denied))) {
@@ -374,7 +365,7 @@ export function pendingScopeApprovals(rows: TaskScopeRow[], taskId: string): Sco
     if (row.approved_by_operator === true) continue;
     const target = scopeApprovalTarget(row);
     if (!target) continue;
-    const key = approvalKey(target.kind, target.value);
+    const key = `${target.kind}:${target.value}`;
     if (approved.has(key) || scopeGrantCovers(grants, row) || seen.has(key)) continue;
     seen.add(key);
     pending.push({

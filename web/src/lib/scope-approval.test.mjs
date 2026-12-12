@@ -100,7 +100,7 @@ test("an inherited duplicate keeps the first row and is marked inherited", () =>
     "7",
   );
   assert.equal(pending.length, 1);
-  assert.equal(pending[0].key, "net:10.0.0.0/8");
+  assert.equal(pending[0].key, "cidr:10.0.0.0/8");
   assert.equal(pending[0].inherited, false);
 
   const inheritedOnly = pendingScopeApprovals([row({ task_id: 3, kind: "subdomain", domain: "vpn.test" })], "7");
