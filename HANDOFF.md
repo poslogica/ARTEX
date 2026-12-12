@@ -71,6 +71,13 @@ merged, rebuilt images.
   call the API from inside `artex-artex-1` with its own `ARTEX_RUNNER_TOKEN`.
 - Reaching the runner from the host: exec into `artex-artex-1` and use python3
   urllib against `http://artex-runner:8789` (the panel's token is in its env).
+- The `db` test suite skips without `ARTEX_PG_*`, so a green `go test ./db/` can
+  hide an untested query. To actually run it, forward Postgres to loopback
+  (`docker run --rm -d --name pg-fwd --network artex_default -p
+  127.0.0.1:55432:5432 alpine/socat tcp-listen:5432,fork,reuseaddr
+  tcp:artex-postgres-1:5432`), then export `ARTEX_PG_HOST=127.0.0.1`,
+  `ARTEX_PG_PORT=55432`, `ARTEX_PG_USER/PASSWORD` from `./.env` and a scratch
+  `ARTEX_PG_DBNAME`; drop that database afterwards.
 
 ## Next steps
 
