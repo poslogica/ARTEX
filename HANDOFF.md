@@ -34,3 +34,17 @@ Decisions still open:
 
 Keep `keys/secret.key` (the KEK) and the age private key separate from the dumps:
 the dump holds sealed LLM keys and `llm_records` bodies (177 MB here).
+
+### Backups now exist and restore (2026-12-13)
+
+- First real encrypted backup: `backups/artex-db-*.sql.gz.age` (age recipient from
+  `~/.config/artex/backup-age.key`, 600). `--encrypt --keep 3` works.
+- **Restore rehearsal passes**: decrypt -> psql into a scratch database ->
+  `llm_profiles=3 tasks=6 findings=35 llm_records=2238`, scratch db dropped.
+- Before that, restore failed with `unrecognized parameter "pg_attver"`: 2252 columns
+  carried an unknown column option `pg_attver=<n>` (left by an older/newer server),
+  and pg_dump emitted `ALTER TABLE ... SET (pg_attver=...)`, which PostgreSQL 16
+  rejects. Fixed by stripping that element from `pg_attribute.attoptions`; the
+  original mapping is saved at `~/.config/artex/pg_attver_map.txt` (600) for
+  reverting. No other attoptions existed on those columns.
+- Still open: a launchd schedule and an off-host copy of `backups/*.age`.
