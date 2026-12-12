@@ -141,7 +141,7 @@ func newFakeDockerBackend(t *testing.T, f http.Handler) *DockerBackend {
 			t.Error(err)
 		}
 	})
-	sock := filepath.Join(dir, "docker.sock")
+	sock := filepath.Join(testSocketDir(t), "docker.sock")
 	ln, err := net.Listen("unix", sock)
 	if err != nil {
 		t.Fatal(err)
