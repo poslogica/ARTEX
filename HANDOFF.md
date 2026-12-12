@@ -38,8 +38,8 @@ and (2026-12-13) **MCP tool calls with exchange recording** all verified.
 | capture mode | worker mounts `data/egress-audit/_capture-ca/<task>/ca.pem`, `ARTEX_CAPTURE_UPSTREAM=artex:8788` |
 | recorder lifecycle | CA + store per task, `data/mcp-recorder/<task>/{_ca,_index,ingest.jsonl}` |
 | MCP `list`/`call` | `POST /v1/tasks/{id}/mcp` -> 200; names must be `mcp__<profile>__<tool>`, methods only `list`/`call` |
-| MCP scan | `nuclei_scan` -> `exit 0`, 76.6s, **8 findings** (nginx-version, php-detect, tech-detect, waf-detect) |
-| exchange recording | 1,324 exchanges in `ingest.jsonl` with request/response bodies; panel `/api/traffic` ingests them (5,074 rows) |
+| MCP scan | `nuclei_scan` -> `exit 0`, 76.6s, **8 findings** (nginx-version, php-detect, tech-detect, waf-detect); evidence `data/tasks/34/.nuclei-scans/20261212T222805Z-76a391.jsonl` (the failed pre-fix run is the 0-byte `...-071f31.jsonl` beside it) |
+| exchange recording | 1,324 exchanges in `data/mcp-recorder/34/ingest.jsonl` (2.3 MB) with request/response bodies; panel `/api/traffic` ingests them (5,074 rows) |
 | backup + restore | age round-trip; scratch restore `llm_profiles=3 tasks=6 findings=35 llm_records=2238` |
 
 ## Facts that cost time
@@ -69,8 +69,11 @@ and (2026-12-13) **MCP tool calls with exchange recording** all verified.
 
 ## Next steps
 
-1. Merge nuclei PR #5, then rebuild `nuclei-mcp:basewarden` and
-   `artex-mcp-nuclei:basewarden` through basewarden and re-run the scan once.
+1. Merge poslogica/nuclei#5 and poslogica/ARTEX#88. `artex-mcp-nuclei:basewarden`
+   is already rebuilt from the branch and pinned
+   (`artex-mcp-nuclei:basewarden-v0.7.1-1109-g7a4bb324-bw.2026-12-11T135210.7a4bb3240a2b`);
+   after the merge, rebuild from `hardened-runtime` and re-run the scan once, then
+   rebuild `nuclei-mcp:basewarden` so the server-side fix is in the image too.
 2. A launchd schedule for `scripts/backup.sh --encrypt --keep 3` and an off-host
    copy of `backups/*.age` (safe: the dumps are encrypted). Deferred by the user.
 3. UI-only checks not yet done: workspace editor save, scope-approval banner for
