@@ -48,6 +48,7 @@ merged, rebuilt images.
 | workspace editor save | `POST /api/workspace/write` -> file on the host under `data/` -> `GET /api/workspace/read` matches -> delete removes it |
 | full Go suite | `TMPDIR=/tmp go test ./... -count=1` -> 33 packages ok on the merged tree |
 | web suite | all 21 `test:*` scripts pass after `npm ci` (the sync added `@tanstack/react-query`, so a stale `node_modules` failed `test:query`), `npm run build` compiles, biome check clean |
+| UI smoke (headless) | `scripts/ui-smoke.mjs` in the panel image: logs in, opens task 34, renders the scope banner with the seeded pending `198.51.100.69/32`, Approve clears it and the row becomes `approved_by_operator`; an approved `cidr` twin hides a pending `ip` twin (no banner). Screenshots `data/ui-smoke/*.png` |
 | scope add / duplicate | the same ip posted twice yields one row and both adds return the stored id (597 on the merged build, was 0 before #90). The banner itself is still unrendered |
 
 ## Facts that cost time
@@ -74,6 +75,12 @@ merged, rebuilt images.
   call the API from inside `artex-artex-1` with its own `ARTEX_RUNNER_TOKEN`.
 - Reaching the runner from the host: exec into `artex-artex-1` and use python3
   urllib against `http://artex-runner:8789` (the panel's token is in its env).
+- Panel login is **password-only**: the username input is `readonly` and prefilled
+  (`value="ARTEX"`), and the form needs the Terms checkbox before Sign in.
+  `scripts/ui-smoke.mjs` drives it headlessly from inside the panel image
+  (Playwright + `/usr/bin/chromium`, `--user 0:0` so it can read the 600 creds
+  file, `--network artex_default`), and its only console noise is a benign
+  `Cross-Origin-Opener-Policy ignored` warning on the http origin.
 - The `db` test suite skips without `ARTEX_PG_*`, so a green `go test ./db/` can
   hide an untested query. To actually run it, forward Postgres to loopback
   (`docker run --rm -d --name pg-fwd --network artex_default -p
@@ -92,7 +99,7 @@ merged, rebuilt images.
    carries `NUCLEI_TEMPLATES_DIR`.
 2. A launchd schedule for `scripts/backup.sh --encrypt --keep 3` and an off-host
    copy of `backups/*.age` (safe: the dumps are encrypted). Deferred by the user.
-3. One UI-only check left: the scope-approval banner's duplicate ip/cidr copy
-   (its backend path — one stored row and the id the banner would act on — is
-   verified; the component itself has not been rendered in a browser).
+3. ~~UI-only checks.~~ Done headlessly: the workspace save path, the scope
+   banner rendering and approval, and the ip/cidr duplicate case all ran in
+   Chromium against the deployed panel (`scripts/ui-smoke.mjs`).
 4. firecrawl `rabbitmq`/`foundationdb` images: forks exist, builds not started.
