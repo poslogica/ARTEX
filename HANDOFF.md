@@ -19,9 +19,9 @@ merged, rebuilt images.
 
 ## Create-task wizard (merged #100, deployed 2026-12-14)
 
-✅ Merged `c2d2cc18` (#100) and `cb2e99c4` (#101), rebuilt and rolled out both,
-verified live each time. Deployed panel: `v0.7.1-1209-gcb2e99c4`, pinned
-`bw.2026-W51.cb2e99c4455e` (`build` changed only the panel; it re-pins every image
+✅ Merged `c2d2cc18` (#100), `cb2e99c4` (#101) and `af168535` (#103), rebuilt and
+rolled out each, verified live. Deployed panel: `v0.7.1-1213-gaf168535`, pinned
+`bw.2026-W51.af16853580d0` (`build` changes only the panel; it re-pins every image
 at the new build identity, so the pins move even for unchanged layers).
 
 ### Deployment
@@ -51,6 +51,46 @@ at the new build identity, so the pins move even for unchanged layers).
   the panel log before, and had to be reconstructed from `llm_records`.
 - UI: the active profile has no display name when configured from the
   environment, so the model label printed `X · X`; `modelLabel()` prints it once.
+
+### spawn_task parity (#103, deployed `af168535`)
+
+The chat path now matches the web form: `spawn_task` takes an optional `name`
+(empty = derived from the description, ≤80 runes at a word boundary) and runs
+`goalGateIssues` before anything is created, refusing with the gate's own
+instruction-shaped message so the model can rewrite and retry. Turbo stays `true`,
+now documented in the tool description instead of implicit.
+
+**Two silent-failure handoffs verified live in the deployed panel** — both would
+have left the change dead without a log line:
+
+- `tools.schema->properties->name` for `spawn_task` is now `object` (was absent:
+  `SeedTool` is first-insert-only, so the `tool_schema_refresh_v9_*` flag bump is
+  what pushes a new param to an existing DB). Log:
+  `[tools] refreshed orchestration/platform tool schemas to code defaults (one-time)`.
+- `agent_prompts` for `auto` is now **version 2** (2,648 chars, contains the name
+  and dispatchable-goal rules); version 1 (2,058) stays in history. The reseed
+  guard matched v1 as unmodified, so it replaced it — had the operator edited the
+  prompt it would have logged "auto prompt was edited; not reseeding" and left it.
+  Log: `[prompts] auto prompt: appended a new default version (task name +
+  dispatchable goal rules, one-time)`.
+
+**Model-level verification is BLOCKED on host memory, not code.** An Auto chat
+turn (fresh conversation, one short message) fails before any tool call with:
+
+```
+oMLX prefill memory guard rejected this prompt: Prefill would require ~101.59 GB peak
+(current 99.64 GB + KV+SDPA 1.95 GB) but the prefill limit is 101.34 GB
+(dynamic ceiling 104.47 GB - safety margin 3.13 GB)
+```
+
+oMLX itself holds 99.64 GB of a 125.44 GB cap; the chat prompt's prefill needs
+~0.25 GB more than the guard allows. The same box, same minute, drafts fine
+through the wizard (828-token prompt, `attempts=1`, gate `ok`) — so it is prompt
+size × headroom, not the panel. The parity change's own delta is ~150 tokens
+(~0.0005 GB), three orders of magnitude below the shortfall, so this is
+pre-existing for Auto on this model, not a regression. Unblock by raising oMLX's
+`memory_guard_tier`, freeing ~1 GB, or waiting for an idle box; then one Auto turn
+against a closed port tells us whether the model retries on a refusal.
 
 Re-verified after the #101 rollout (`v0.7.1-1209-gcb2e99c4`): check-only still
 returns `too_short`+`no_target` for a thin goal; a fresh brief drafted in **37s**,
