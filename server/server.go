@@ -2474,6 +2474,9 @@ func (s *Server) taskScopeAdd(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err.Error())
 		return
 	}
+	// An approval that unblocks the host a worker was refused on resumes that
+	// worker; see resumeIntentsAfterScopeGrant for what it will and will not do.
+	s.resumeIntentsAfterScopeGrant(t, body.Kind, body.Value)
 	writeJSON(w, 200, ts)
 }
 

@@ -31,6 +31,12 @@ const (
 	GapUnrecordedRiskClass = "unrecorded_risk_class"
 	GapMissingEvidence     = "missing_evidence"
 	GapMissingReason       = "missing_reason"
+	// GapFindingBackedClass is a mandatory class with no ledger entry that a
+	// confirmed finding already covers. It stays a gap - a finding proves that
+	// something of that class was reached, not that the class was systematically
+	// tested - but it is no longer reported as "not tested", which read as a
+	// contradiction next to the finding itself. See ReclassifyFindingBackedGaps.
+	GapFindingBackedClass = "finding_backed_class"
 )
 
 // EndReasonBudget is the tasks.end_reason of a run settled by the run-budget
@@ -82,10 +88,15 @@ type CoverageGap struct {
 }
 
 func (g CoverageGap) String() string {
-	if g.Surface == "" {
-		return g.Kind + " " + g.RiskArea
+	s := g.Kind
+	if g.Surface != "" {
+		s += " " + g.Surface
 	}
-	return g.Kind + " " + g.Surface + " " + g.RiskArea
+	s += " " + g.RiskArea
+	if g.Kind == GapFindingBackedClass {
+		s += " (a confirmed finding covers it; no coverage entry was recorded)"
+	}
+	return s
 }
 
 // CoverageCompleteness says whether the run ended as a complete scan. Caveat is
@@ -263,6 +274,7 @@ FROM tasks t WHERE t.id=$1`, taskID, EndReasonBudget).Scan(&status, &paused, &bu
 	}
 	l := BuildCoverageLedger(entries, classes, CoverageCompletenessFor(status, paused, budget, pastDeadline))
 	l.FindingsByClass = byClass
+	ReclassifyFindingBackedGaps(l)
 	return l, nil
 }
 
@@ -318,6 +330,45 @@ func BuildCoverageLedger(entries []CoverageEntry, mandatory []string, c Coverage
 	}
 	l.Gaps = append(unrecorded, l.Gaps...) // the central invariant first
 	return l
+}
+
+// ReclassifyFindingBackedGaps moves mandatory classes that a confirmed finding
+// already covers out of Unexamined and into GapFindingBackedClass gaps. It keeps
+// the ledger invariant intact - an absent finding still never closes a class, and
+// a class with no entry stays a gap - while refusing to call a class "not tested"
+// when a finding of that class exists. FindingsByClass must be populated first.
+func ReclassifyFindingBackedGaps(l *CoverageLedger) {
+	if l == nil || len(l.Unexamined) == 0 {
+		return
+	}
+	// Normalise both sides: RiskArea values are already folded by normRiskArea,
+	// while FindingsByClass comes from a caller that may or may not have.
+	findings := make(map[string]int, len(l.FindingsByClass))
+	for class, n := range l.FindingsByClass {
+		findings[normRiskArea(class)] += n
+	}
+	backed := func(class string) bool { return findings[normRiskArea(class)] > 0 }
+	keep := make([]string, 0, len(l.Unexamined))
+	moved := make([]CoverageGap, 0, len(l.Unexamined))
+	for _, class := range l.Unexamined {
+		if backed(class) {
+			moved = append(moved, CoverageGap{Kind: GapFindingBackedClass, RiskArea: class})
+			continue
+		}
+		keep = append(keep, class)
+	}
+	if len(moved) == 0 {
+		return
+	}
+	l.Unexamined = keep
+	rest := make([]CoverageGap, 0, len(l.Gaps))
+	for _, g := range l.Gaps {
+		if g.Kind == GapUnrecordedRiskClass && backed(g.RiskArea) {
+			continue
+		}
+		rest = append(rest, g)
+	}
+	l.Gaps = append(moved, rest...) // the central invariant first, as BuildCoverageLedger orders it
 }
 
 // CoverageCompletenessFor maps a task's end state to completeness. Only a task that

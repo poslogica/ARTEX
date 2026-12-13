@@ -283,3 +283,49 @@ func TestNormalizeCoverageEntry(t *testing.T) {
 		t.Fatal("blank surface accepted")
 	}
 }
+
+// A confirmed finding must not be reported as "not tested": the class stays a
+// gap (a finding is a point result, not systematic coverage) but moves out of
+// Unexamined and carries GapFindingBackedClass instead of GapUnrecordedRiskClass.
+func TestReclassifyFindingBackedGaps(t *testing.T) {
+	entry := func(surface, risk, outcome string) CoverageEntry {
+		return CoverageEntry{Surface: surface, RiskArea: risk, Outcome: outcome}
+	}
+	l := BuildCoverageLedger(
+		[]CoverageEntry{entry("/a", "xss", OutcomeNeedsFollowUp)},
+		[]string{"sqli", "xss", "command injection"},
+		CoverageCompleteness{},
+	)
+	l.FindingsByClass = map[string]int{"sqli": 2, "XSS": 1}
+	ReclassifyFindingBackedGaps(l)
+
+	if want := []string{"command injection"}; !reflect.DeepEqual(l.Unexamined, want) {
+		t.Fatalf("Unexamined = %v, want %v", l.Unexamined, want)
+	}
+	got := []string{}
+	for _, g := range l.Gaps {
+		got = append(got, g.String())
+	}
+	// xss already has an entry, so it stays examined; sqli (findings, no entry)
+	// moves out of unexamined; command injection stays truly unexamined.
+	want := []string{
+		"finding_backed_class sqli (a confirmed finding covers it; no coverage entry was recorded)",
+		"unrecorded_risk_class command injection",
+		"needs_follow_up /a xss",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("Gaps = %#v\nwant %#v", got, want)
+	}
+}
+
+func TestReclassifyFindingBackedGapsLeavesCleanLedgersAlone(t *testing.T) {
+	l := BuildCoverageLedger(nil, []string{"ssrf"}, CoverageCompleteness{})
+	l.FindingsByClass = map[string]int{"sqli": 1}
+	before := append([]CoverageGap(nil), l.Gaps...)
+	ReclassifyFindingBackedGaps(l)
+	if !reflect.DeepEqual(l.Gaps, before) || !reflect.DeepEqual(l.Unexamined, []string{"ssrf"}) {
+		t.Fatalf("ledger changed: gaps=%v unexamined=%v", l.Gaps, l.Unexamined)
+	}
+	var nilLedger *CoverageLedger
+	ReclassifyFindingBackedGaps(nilLedger) // must not panic
+}
