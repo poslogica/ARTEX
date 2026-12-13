@@ -19,9 +19,9 @@ merged, rebuilt images.
 
 ## Create-task wizard (merged #100, deployed 2026-12-14)
 
-✅ Merged `c2d2cc18` (#100) and `cb2e99c4` (#101), rebuilt and rolled out both,
-verified live each time. Deployed panel: `v0.7.1-1209-gcb2e99c4`, pinned
-`bw.2026-W51.cb2e99c4455e` (`build` changed only the panel; it re-pins every image
+✅ Merged `c2d2cc18` (#100), `cb2e99c4` (#101) and `af168535` (#103), rebuilt and
+rolled out each, verified live. Deployed panel: `v0.7.1-1213-gaf168535`, pinned
+`bw.2026-W51.af16853580d0` (`build` changes only the panel; it re-pins every image
 at the new build identity, so the pins move even for unchanged layers).
 
 ### Deployment
@@ -51,6 +51,70 @@ at the new build identity, so the pins move even for unchanged layers).
   the panel log before, and had to be reconstructed from `llm_records`.
 - UI: the active profile has no display name when configured from the
   environment, so the model label printed `X · X`; `modelLabel()` prints it once.
+
+### spawn_task parity (#103, deployed `af168535`)
+
+The chat path now matches the web form: `spawn_task` takes an optional `name`
+(empty = derived from the description, ≤80 runes at a word boundary) and runs
+`goalGateIssues` before anything is created, refusing with the gate's own
+instruction-shaped message so the model can rewrite and retry. Turbo stays `true`,
+now documented in the tool description instead of implicit.
+
+**Two silent-failure handoffs verified live in the deployed panel** — both would
+have left the change dead without a log line:
+
+- `tools.schema->properties->name` for `spawn_task` is now `object` (was absent:
+  `SeedTool` is first-insert-only, so the `tool_schema_refresh_v9_*` flag bump is
+  what pushes a new param to an existing DB). Log:
+  `[tools] refreshed orchestration/platform tool schemas to code defaults (one-time)`.
+- `agent_prompts` for `auto` is now **version 2** (2,648 chars, contains the name
+  and dispatchable-goal rules); version 1 (2,058) stays in history. The reseed
+  guard matched v1 as unmodified, so it replaced it — had the operator edited the
+  prompt it would have logged "auto prompt was edited; not reseeding" and left it.
+  Log: `[prompts] auto prompt: appended a new default version (task name +
+  dispatchable goal rules, one-time)`.
+
+**Model-level verification: done on the cloud profile (deepseek-flash).** It was
+first blocked on the local oMLX — worth keeping as an operational fact:
+
+```
+oMLX prefill memory guard rejected this prompt: Prefill would require ~101.59 GB peak
+(current 99.64 GB + KV+SDPA 1.95 GB) but the prefill limit is 101.34 GB
+(dynamic ceiling 104.47 GB - safety margin 3.13 GB)
+```
+
+oMLX held 99.64 GB of its 125.44 GB cap, so Auto's tool-schema-rich prompt was
+~0.25 GB over the guard while a wizard draft succeeded on the same box in the same
+minute. The parity change's own delta is ~150 tokens ≈ 0.0005 GB, so that rejection
+was pre-existing for Auto on the local model, not a regression. After the operator
+switched the active profile to `deepseek-flash` (cloud), three real Auto turns
+verified the behaviour end to end:
+
+1. **Target-bearing brief** ("dispatch a task to check http://127.0.0.1:9/v1 …"):
+   `spawn_task` was called with `name` = "127.0.0.1:9/v1 - unauth data exposure"
+   (unprompted — the new param), a 203-char goal naming the target and stating the
+   deliverable, and `seed_first_intent: true`. The task row was **named**; before
+   this change it would have been empty (cf. tasks 39/40).
+2. **Target-less brief** ("summarise the notes I'll paste later"): the model's
+   thinking cites the rule verbatim — "for a genuinely target-less analysis task
+   include the literal marker [targetless]" — and it wrote `[targetless]`
+   proactively, so the gate never fired.
+3. **Forced refusal** (goal text `audit the site` verbatim): the gate refused, the
+   model read the message and reported it back ("Submitted exactly as given — and
+   the platform rejected it:", then offered a rewrite). It did not stall, and no
+   task was created. Residual risk closed.
+
+Cosmetic finding: the refusal glue renders as "… analysis tasks Rewrite the goal
+and call spawn_task again." — the gate message ends without punctuation, so the
+two sentences run together. Understandable to the model (it parsed it), worth a
+full stop if the wording is next touched.
+
+The cloud profile also changes the wizard's cost profile: a draft took **3.0 s**
+against 37-60 s on the local 9B, with the same discipline (target verbatim, scope
+not widened, constraints captured).
+
+Both test tasks (44, 45) and the throwaway conversation were deleted afterwards;
+the task table is back to 5 rows.
 
 Re-verified after the #101 rollout (`v0.7.1-1209-gcb2e99c4`): check-only still
 returns `too_short`+`no_target` for a thin goal; a fresh brief drafted in **37s**,
