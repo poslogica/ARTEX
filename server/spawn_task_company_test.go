@@ -13,6 +13,10 @@ import (
 	"github.com/Autumn-27/artex/db"
 )
 
+// companyTestGoal is a goal that passes the create gate now applied to spawn_task, so
+// these cases test company validation rather than the gate.
+const companyTestGoal = "Map every host and service under acme.example.test and report the unauthenticated ones with one evidence record each, then stop."
+
 func TestSpawnTaskCompanyIDsScopeAndFilter(t *testing.T) {
 	skipWithoutDSN(t)
 
@@ -53,9 +57,9 @@ func TestSpawnTaskCompanyIDsScopeAndFilter(t *testing.T) {
 
 	// 3. Invalid or nonexistent company_ids return a tool error.
 	for _, bad := range []string{
-		`{"description":"bad","goal":"audit","company_ids":[0]}`,
-		`{"description":"bad","goal":"audit","company_ids":[-5]}`,
-		`{"description":"bad","goal":"audit","company_ids":[999999999]}`,
+		`{"description":"bad","goal":"` + companyTestGoal + `","company_ids":[0]}`,
+		`{"description":"bad","goal":"` + companyTestGoal + `","company_ids":[-5]}`,
+		`{"description":"bad","goal":"` + companyTestGoal + `","company_ids":[999999999]}`,
 	} {
 		res, callErr := s.toolSpawnTask().Call(ctx, json.RawMessage(bad), nil)
 		if callErr != nil || !res.IsError {
@@ -66,7 +70,7 @@ func TestSpawnTaskCompanyIDsScopeAndFilter(t *testing.T) {
 	// 4. Valid (and duplicated) company_ids normalize cleanly, populate task_scope, and appear in company filter.
 	in, _ := json.Marshal(map[string]any{
 		"description": "Acme assessment",
-		"goal":        "Map acme.example.test",
+		"goal":        companyTestGoal,
 		"company_ids": []int64{acmeID, acmeID},
 	})
 	res, err := s.toolSpawnTask().Call(ctx, in, nil)

@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
@@ -268,12 +269,38 @@ func (s *Server) toolListLLMProfiles() actool.CoreTool {
 		})
 }
 
+// maxAutoTaskNameRunes caps the name derived from a description when the caller
+// supplied none. It is well under maxTaskNameRunes (the PATCH limit) because a
+// derived name is a label, not a title.
+const maxAutoTaskNameRunes = 80
+
+// autoTaskName derives a display name for a task created without one. Before this,
+// an agent-spawned task carried an empty name into the task list, the findings
+// grouped by task (db/findings) and the archive snapshot (db/task_archives), so
+// those views fell back to the description anyway.
+func autoTaskName(description string) string {
+	s := strings.Join(strings.Fields(description), " ")
+	if s == "" {
+		return ""
+	}
+	r := []rune(s)
+	if len(r) <= maxAutoTaskNameRunes {
+		return s
+	}
+	cut := string(r[:maxAutoTaskNameRunes])
+	if i := strings.LastIndexAny(cut, " "); i > maxAutoTaskNameRunes/2 {
+		cut = cut[:i]
+	}
+	return strings.TrimRight(cut, " ,.;:-") + "…"
+}
+
 func (s *Server) toolSpawnTask() actool.CoreTool {
 	return wrTool("spawn_task",
-		"Create a subtask and start its exploration engine; returns task_id. Use it to spin one piece of work (e.g. a challenge/a goal) off into an independent task. parent_ref is optional: set the parent task id of the current orchestration to link parent and child.",
+		"Create a subtask and start its exploration engine; returns task_id. Use it to spin one piece of work (e.g. a challenge/a goal) off into an independent task. The goal must state a final result and name the concrete target (URL/host/IP/port/path), or carry the literal marker [targetless]: the same create gate the web form applies rejects a goal under 80 characters or one naming no target, and this call fails so you can rewrite it. Give the task a short name (empty = derived from the description). The task starts in Turbo mode: its approvals are accepted automatically. parent_ref is optional: set the parent task id of the current orchestration to link parent and child.",
 		objSchema(map[string]any{
+			"name":                   strParam("optional: short display name for the task (<=80 chars), e.g. \"Acme portal - auth bypass\"; empty = derived from the description. It labels the task in the list, in findings grouped by task, and in the archive snapshot."),
 			"description":            strParam("task description (short title)"),
-			"goal":                   strParam("task goal (what to achieve)"),
+			"goal":                   strParam("task goal (the final result to achieve, naming the concrete target; see the tool description for the gate this must pass)"),
 			"parent_ref":             strParam("optional: parent task id (for parent-child linking)"),
 			"source_task_ids":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": fmt.Sprintf("optional: ids of source tasks to inherit read-only (at most %d). The subtask may read the assets/conclusions those tasks already explored as its starting point; unlike parent_ref's plain parent-child pointer, this is content inheritance.", db.MaxTaskSourceCount)},
 			"company_ids":            map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": fmt.Sprintf("optional: ids of companies to link to this task at creation (at most %d). Populates task_scope from the linked companies and makes the task visible in company-filtered views.", db.MaxTaskCompanyCount)},
@@ -284,6 +311,7 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 		}, "description", "goal"),
 		func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
+				Name                 string          `json:"name"`
 				Description          string          `json:"description"`
 				Goal                 string          `json:"goal"`
 				ParentRef            string          `json:"parent_ref"`
@@ -300,6 +328,14 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 			}
 			if strings.TrimSpace(a.Goal) == "" {
 				return actool.Errorf("goal is required"), nil
+			}
+			// The same gate POST /api/tasks applies (server/goal_gate.go). Agent-spawned
+			// tasks were the one creation path that could hand the goal decomposer a goal
+			// naming no target -- the exact failure the gate was written for (#99: workers
+			// dispatched against an unrelated asset). The message is instruction-shaped on
+			// purpose: the caller is a model that can rewrite the goal and call again.
+			if issues := goalGateIssues(a.Goal); len(issues) > 0 {
+				return actool.Errorf(issues[0].Message + " Rewrite the goal and call spawn_task again."), nil
 			}
 			if a.TimeoutSeconds < 0 {
 				a.TimeoutSeconds = 0
@@ -370,7 +406,15 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 					}
 				}
 			}
+			name := strings.TrimSpace(a.Name)
+			if name == "" {
+				name = autoTaskName(a.Description)
+			}
+			if utf8.RuneCountInString(name) > maxTaskNameRunes {
+				name = string([]rune(name)[:maxTaskNameRunes])
+			}
 			t, err := s.m.CreateTaskWithOptions(a.Description, a.Goal, db.TaskCreateOptions{
+				Name:                 name,
 				SourceTaskIDs:        sourceIDs,
 				CompanyIDs:           companyIDs,
 				CompanyScopeByAgent:  true,
@@ -732,7 +776,7 @@ WHERE key='add_task_scope' AND system AND description IN ($2,$3)`, seed.Desc, ol
 // reaches an old DB otherwise. Preserves each tool's agent binding + enabled flag.
 // Bump the flag whenever these tools' schemas/descriptions change in code.
 func (s *Server) refreshBuiltinToolSchemas() {
-	const flag = "tool_schema_refresh_v8_spawn_task_company_ids"
+	const flag = "tool_schema_refresh_v9_spawn_task_name_and_goal_gate"
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}
@@ -844,27 +888,39 @@ func (s *Server) reseedMainAgentPrompt() {
 // reseedAutoPrompt refreshes the Auto agent prompt to the hardened orchestration
 // default on existing DBs (once per flag; old versions remain in prompt history).
 func (s *Server) reseedAutoPrompt() {
-	const flag = "auto_prompt_orchestrator_v1"
+	const flag = "auto_prompt_dispatch_rules_v2"
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}
-	defer func() { _ = s.m.pg.SetSetting(flag, "true") }()
+	defer func() { _ = s.m.pg.SetSetting(flag, "true") }() // attempt only once regardless of outcome
 	a, err := s.m.pg.GetAgentByKey("auto")
 	if err != nil || a == nil {
-		return
+		return // fresh DB without agent rows yet: seedPrompts seeds the latest default directly
 	}
 	tmpl := agent.BuiltinPromptSeeds()["auto"]
 	if tmpl == "" {
 		return
 	}
-	if cur, err := s.m.pg.CurrentPrompt(a.ID); err == nil && cur == tmpl {
+	cur, err := s.m.pg.CurrentPrompt(a.ID)
+	if err != nil {
+		return
+	}
+	if cur == tmpl {
+		return // already the new default
+	}
+	// Only replace a prompt that is still a code default. An operator who edited Auto's
+	// prompt owns that text: silently resetting it would throw their rules away for a
+	// two-line addition they can make themselves (spawn_task's schema still carries the
+	// gate, so a stale prompt costs a retry, not a broken dispatch).
+	if cur != agent.AutoDefaultPromptPrevious() {
+		log.Printf("[prompts] auto prompt was edited; not reseeding (add the name and goal-gate rules by hand if wanted)")
 		return
 	}
 	if _, err := s.m.pg.ResetPromptToDefault(a.ID, tmpl); err != nil {
 		log.Printf("[prompts] failed to refresh auto prompt to the new default: %v", err)
 		return
 	}
-	log.Printf("[prompts] auto prompt: appended a new default version (explicit dispatch rules, one-time)")
+	log.Printf("[prompts] auto prompt: appended a new default version (task name + dispatchable goal rules, one-time)")
 }
 
 // reseedPlannerPrompt refreshes the planner prompt to [the current code default] — the default body was slimmed down and "restraint" demoted to
