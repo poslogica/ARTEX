@@ -13,4 +13,4 @@ services:
   egress-guard:
     image: artex-egress-guard:basewarden-v0.7.1-1118-gfa66508e-bw.2026-12-11T135210.fa66508e227e
   postgres:
-    image: basewarden-postgres-16:basewarden-16.15-bw.2026-12-11T135210.0f1018417150
+    image: basewarden-postgres-16:basewarden-16.15-bw.2026-12-13T155839.0f1018417150
