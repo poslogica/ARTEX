@@ -74,8 +74,8 @@ have left the change dead without a log line:
   Log: `[prompts] auto prompt: appended a new default version (task name +
   dispatchable goal rules, one-time)`.
 
-**Model-level verification is BLOCKED on host memory, not code.** An Auto chat
-turn (fresh conversation, one short message) fails before any tool call with:
+**Model-level verification: done on the cloud profile (deepseek-flash).** It was
+first blocked on the local oMLX — worth keeping as an operational fact:
 
 ```
 oMLX prefill memory guard rejected this prompt: Prefill would require ~101.59 GB peak
@@ -83,14 +83,38 @@ oMLX prefill memory guard rejected this prompt: Prefill would require ~101.59 GB
 (dynamic ceiling 104.47 GB - safety margin 3.13 GB)
 ```
 
-oMLX itself holds 99.64 GB of a 125.44 GB cap; the chat prompt's prefill needs
-~0.25 GB more than the guard allows. The same box, same minute, drafts fine
-through the wizard (828-token prompt, `attempts=1`, gate `ok`) — so it is prompt
-size × headroom, not the panel. The parity change's own delta is ~150 tokens
-(~0.0005 GB), three orders of magnitude below the shortfall, so this is
-pre-existing for Auto on this model, not a regression. Unblock by raising oMLX's
-`memory_guard_tier`, freeing ~1 GB, or waiting for an idle box; then one Auto turn
-against a closed port tells us whether the model retries on a refusal.
+oMLX held 99.64 GB of its 125.44 GB cap, so Auto's tool-schema-rich prompt was
+~0.25 GB over the guard while a wizard draft succeeded on the same box in the same
+minute. The parity change's own delta is ~150 tokens ≈ 0.0005 GB, so that rejection
+was pre-existing for Auto on the local model, not a regression. After the operator
+switched the active profile to `deepseek-flash` (cloud), three real Auto turns
+verified the behaviour end to end:
+
+1. **Target-bearing brief** ("dispatch a task to check http://127.0.0.1:9/v1 …"):
+   `spawn_task` was called with `name` = "127.0.0.1:9/v1 - unauth data exposure"
+   (unprompted — the new param), a 203-char goal naming the target and stating the
+   deliverable, and `seed_first_intent: true`. The task row was **named**; before
+   this change it would have been empty (cf. tasks 39/40).
+2. **Target-less brief** ("summarise the notes I'll paste later"): the model's
+   thinking cites the rule verbatim — "for a genuinely target-less analysis task
+   include the literal marker [targetless]" — and it wrote `[targetless]`
+   proactively, so the gate never fired.
+3. **Forced refusal** (goal text `audit the site` verbatim): the gate refused, the
+   model read the message and reported it back ("Submitted exactly as given — and
+   the platform rejected it:", then offered a rewrite). It did not stall, and no
+   task was created. Residual risk closed.
+
+Cosmetic finding: the refusal glue renders as "… analysis tasks Rewrite the goal
+and call spawn_task again." — the gate message ends without punctuation, so the
+two sentences run together. Understandable to the model (it parsed it), worth a
+full stop if the wording is next touched.
+
+The cloud profile also changes the wizard's cost profile: a draft took **3.0 s**
+against 37-60 s on the local 9B, with the same discipline (target verbatim, scope
+not widened, constraints captured).
+
+Both test tasks (44, 45) and the throwaway conversation were deleted afterwards;
+the task table is back to 5 rows.
 
 Re-verified after the #101 rollout (`v0.7.1-1209-gcb2e99c4`): check-only still
 returns `too_short`+`no_target` for a thin goal; a fresh brief drafted in **37s**,
