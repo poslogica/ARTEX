@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/norma/llm"
@@ -21,14 +22,24 @@ type wizardFakeProvider struct {
 	replies  []string
 	errs     []error
 	requests []llm.CompletionRequest
+	// delay makes Complete block like a slow model (until the call is cancelled),
+	// for the deadline path.
+	delay time.Duration
 }
 
 func (p *wizardFakeProvider) Stream(context.Context, llm.CompletionRequest) iter.Seq2[llm.StreamEvent, error] {
 	return func(func(llm.StreamEvent, error) bool) {}
 }
 
-func (p *wizardFakeProvider) Complete(_ context.Context, req llm.CompletionRequest) (llm.Message, string, llm.Usage, error) {
+func (p *wizardFakeProvider) Complete(ctx context.Context, req llm.CompletionRequest) (llm.Message, string, llm.Usage, error) {
 	p.requests = append(p.requests, req)
+	if p.delay > 0 {
+		select {
+		case <-time.After(p.delay):
+		case <-ctx.Done():
+			return llm.Message{}, "", llm.Usage{}, ctx.Err()
+		}
+	}
 	i := len(p.requests) - 1
 	if i < len(p.errs) && p.errs[i] != nil {
 		return llm.Message{}, "", llm.Usage{}, p.errs[i]
@@ -314,6 +325,31 @@ func TestTaskWizardRetriesATransportError(t *testing.T) {
 	_, resp := callWizard(t, wizardTestServer(p), taskWizardReq{Goal: wizardGoodGoal})
 	if resp.Draft == nil || resp.Attempts != 2 {
 		t.Fatalf("attempts = %d draft = %+v warnings = %v", resp.Attempts, resp.Draft, resp.Warnings)
+	}
+}
+
+// TestTaskWizardReportsASlowModelHonestly pins the deadline path: a call the
+// deadline killed must not be retried (the next attempt would die on the already
+// cancelled context and report "failed to resolve endpoint host", which describes
+// nothing the operator can act on: llm_records 8158/8159 in the live panel).
+func TestTaskWizardReportsASlowModelHonestly(t *testing.T) {
+	old := wizardTimeout
+	wizardTimeout = 80 * time.Millisecond
+	t.Cleanup(func() { wizardTimeout = old })
+
+	p := &wizardFakeProvider{delay: 5 * time.Second}
+	code, resp := callWizard(t, wizardTestServer(p), taskWizardReq{Goal: wizardGoodGoal})
+	if code != http.StatusOK || resp.Mode != "check" {
+		t.Fatalf("code/mode = %d/%q warnings=%v", code, resp.Mode, resp.Warnings)
+	}
+	if len(p.requests) != 1 || resp.Attempts != 1 {
+		t.Fatalf("a timed-out call was retried: calls=%d attempts=%d", len(p.requests), resp.Attempts)
+	}
+	if !containsWarning(resp.Warnings, "did not answer within") {
+		t.Fatalf("warnings do not name the timeout: %v", resp.Warnings)
+	}
+	if containsWarning(resp.Warnings, "resolve") {
+		t.Fatalf("the cancelled-context error leaked to the operator: %v", resp.Warnings)
 	}
 }
 
