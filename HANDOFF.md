@@ -19,9 +19,9 @@ merged, rebuilt images.
 
 ## Create-task wizard (merged #100, deployed 2026-12-14)
 
-✅ Merged `c2d2cc18` (#100), `cb2e99c4` (#101) and `af168535` (#103), rebuilt and
-rolled out each, verified live. Deployed panel: `v0.7.1-1213-gaf168535`, pinned
-`bw.2026-W51.af16853580d0` (`build` changes only the panel; it re-pins every image
+✅ Merged `c2d2cc18` (#100), `cb2e99c4` (#101), `af168535` (#103) and `53524a3f`
+(#105), rebuilt and rolled out each, verified live. Deployed panel:
+`v0.7.1-1218-g53524a3f`, pinned `bw.2026-W51.53524a3f64c7` (`build` changes only the panel; it re-pins every image
 at the new build identity, so the pins move even for unchanged layers).
 
 ### Deployment
@@ -104,11 +104,14 @@ verified the behaviour end to end:
    the platform rejected it:", then offered a rewrite). It did not stall, and no
    task was created. Residual risk closed.
 
-Cosmetic finding, now fixed (#105): the refusal glue rendered as "… analysis tasks
-Rewrite the goal and call spawn_task again." because the gate messages ended
-without punctuation. Both messages now end with a full stop, and a test
-(`TestGoalGateMessagesAreCompleteSentences`) pins that invariant so the next edit
-to the wording cannot silently re-introduce the run-on.
+Cosmetic finding, fixed in #105 and **confirmed live on `v0.7.1-1218-g53524a3f`**:
+the refusal glue rendered as "… analysis tasks Rewrite the goal and call spawn_task
+again." because the gate messages ended without punctuation. Both messages now end
+with a full stop, and `TestGoalGateMessagesAreCompleteSentences` pins that
+invariant. Verified through all three paths — HTTP 400 body
+(`…analysis tasks.`), the wizard's `goal_issues[].message` (both messages), and a
+forced `spawn_task` refusal in an Auto turn, which the model received as
+"…analysis tasks. Rewrite the goal and call spawn_task again."
 
 The cloud profile also changes the wizard's cost profile: a draft took **3.0 s**
 against 37-60 s on the local 9B, with the same discipline (target verbatim, scope
