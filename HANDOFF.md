@@ -19,8 +19,10 @@ merged, rebuilt images.
 
 ## Create-task wizard (merged #100, deployed 2026-12-14)
 
-✅ Merged `c2d2cc18`, rebuilt, rolled out and verified live. The fix PR below is
-open; the pins in this file's PR follow the deployed build.
+✅ Merged `c2d2cc18` (#100) and `cb2e99c4` (#101), rebuilt and rolled out both,
+verified live each time. Deployed panel: `v0.7.1-1209-gcb2e99c4`, pinned
+`bw.2026-W51.cb2e99c4455e` (`build` changed only the panel; it re-pins every image
+at the new build identity, so the pins move even for unchanged layers).
 
 ### Deployment
 - `basewarden -C ../ARTEX build` → 14 images, **11 changed** (the ISO week rolled
@@ -40,7 +42,7 @@ open; the pins in this file's PR follow the deployed build.
 | slow-model honesty | **60s** for one draft (3,372 output tokens on the local 9B); a cold first call blew the old 120s budget and surfaced as "failed to resolve endpoint host" — see `llm_records` 8158/8159 |
 | UI shipped | `/function/tasks` chunks `1amtr2r4-n0l9.js`, `1bmgdqij_bdpo.js` returned over HTTP contain `New task (AI assisted)` |
 
-### Fix PR (open)
+### Fix PR #101 (merged)
 - `wizardTimeout` 120s → **180s** (two completions: a slow draft + one rewrite).
 - A call the deadline killed is **not retried**: the next attempt dies on the
   cancelled context and its "failed to resolve endpoint host" describes nothing.
@@ -49,6 +51,14 @@ open; the pins in this file's PR follow the deployed build.
   the panel log before, and had to be reconstructed from `llm_records`.
 - UI: the active profile has no display name when configured from the
   environment, so the model label printed `X · X`; `modelLabel()` prints it once.
+
+Re-verified after the #101 rollout (`v0.7.1-1209-gcb2e99c4`): check-only still
+returns `too_short`+`no_target` for a thin goal; a fresh brief drafted in **37s**,
+`attempts=1`, gate `ok`, scope `subdomain=api.acme-lab.test`, three constraint
+items, no warnings. Two differing drafts from the same model show the variance to
+expect: it copies the target verbatim and never widens the scope, but how it
+phrases the deliverable (and how many constraint entries it splits out) is not
+stable.
 
 ### Why it exists
 Every rule that decides whether a task is dispatchable was checked only *after*
