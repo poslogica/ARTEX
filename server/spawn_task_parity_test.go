@@ -85,6 +85,11 @@ func TestSpawnTaskAppliesTheCreateGate(t *testing.T) {
 			if !strings.Contains(out, tc.want) {
 				t.Fatalf("want a gate refusal containing %q, got %q", tc.want, out)
 			}
+			// The gate text and the corrective sentence must read as two sentences,
+			// not as one run-on ("... analysis tasks Rewrite the goal ...").
+			if !strings.Contains(out, ". Rewrite the goal and call spawn_task again.") {
+				t.Fatalf("refusal does not read as two sentences: %q", out)
+			}
 			if strings.Contains(out, "task created") {
 				t.Fatalf("a rejected goal still produced a task: %q", out)
 			}

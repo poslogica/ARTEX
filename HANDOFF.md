@@ -104,10 +104,11 @@ verified the behaviour end to end:
    the platform rejected it:", then offered a rewrite). It did not stall, and no
    task was created. Residual risk closed.
 
-Cosmetic finding: the refusal glue renders as "… analysis tasks Rewrite the goal
-and call spawn_task again." — the gate message ends without punctuation, so the
-two sentences run together. Understandable to the model (it parsed it), worth a
-full stop if the wording is next touched.
+Cosmetic finding, now fixed (#105): the refusal glue rendered as "… analysis tasks
+Rewrite the goal and call spawn_task again." because the gate messages ended
+without punctuation. Both messages now end with a full stop, and a test
+(`TestGoalGateMessagesAreCompleteSentences`) pins that invariant so the next edit
+to the wording cannot silently re-introduce the run-on.
 
 The cloud profile also changes the wizard's cost profile: a draft took **3.0 s**
 against 37-60 s on the local 9B, with the same discipline (target verbatim, scope

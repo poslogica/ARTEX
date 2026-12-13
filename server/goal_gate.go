@@ -36,8 +36,8 @@ const (
 	goalIssueTooShort = "too_short"
 	goalIssueNoTarget = "no_target"
 
-	goalMsgTooShort = "goal is too short to carry a testable objective (min 80 chars): name the target and what counts as success; add the literal marker [targetless] only for genuinely target-less analysis tasks"
-	goalMsgNoTarget = "goal names no target: include the URL/host/IP/path under test (or the literal marker [targetless] for target-less analysis tasks) so workers cannot be dispatched against an unrelated asset"
+	goalMsgTooShort = "goal is too short to carry a testable objective (min 80 chars): name the target and what counts as success; add the literal marker [targetless] only for genuinely target-less analysis tasks."
+	goalMsgNoTarget = "goal names no target: include the URL/host/IP/path under test (or the literal marker [targetless] for target-less analysis tasks) so workers cannot be dispatched against an unrelated asset."
 )
 
 // goalTargetless reports whether the goal carries the explicit opt-out marker.
