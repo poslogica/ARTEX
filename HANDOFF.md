@@ -17,50 +17,66 @@ capture mode, recorder lifecycle, backup/restore, **MCP tool calls with
 exchange recording** and the **scope add/duplicate path** all verified on the
 merged, rebuilt images.
 
-## Create-task wizard (2026-12-14, branch `basewarden/task-wizard-assistant`)
+## Create-task wizard (merged #100, deployed 2026-12-14)
 
-🔄 Built, tested locally, **not merged and not deployed**. The panel image bakes
-the UI, so after the merge it needs a rebuild + rollout like any web change.
+✅ Merged `c2d2cc18`, rebuilt, rolled out and verified live. The fix PR below is
+open; the pins in this file's PR follow the deployed build.
 
-- **Why**: every rule that decides whether a task is dispatchable was checked
-  only *after* the operator filled the whole drawer — `goalGateCheck` on
-  `POST /api/tasks`, round-0 decomposition after the task row commits, and the
-  asset scope (coverage denominator) derived from the goal text at that moment.
-- **Two ways in**: the `New task` button is now a menu with `New task` (plain
-  form) and `New task (AI assisted)`.
-- **Endpoint**: `POST /api/tasks/wizard` (`server/task_wizard.go`), authenticated,
-  **uses the ACTIVE LLM profile and takes no profile id**. Body
-  `{intent, name, description, goal, check_only}`. Returns
-  `{mode, draft?, checks, warnings, attempts?, model?, usage?}`. Writes nothing.
-- **Deterministic layer** (always, no LLM): structured goal-gate issues
-  (`goalGateIssues`, the gate refactored in `server/goal_gate.go` — same messages),
-  the hosts the text names (`wizardTargets`, whole-host matching + file-extension
-  filter), and the asset scope the decomposer would register
-  (`wizardScopeFromText`, minimal-scope: full hostname, bare domain = root_domain,
-  IP/CIDR, a CIDR is not also recorded as one IP).
-- **LLM layer**: `agent.DraftTaskBrief` — one non-streaming completion
-  (`renderSystem("task_wizard", …)`, editable later via a DB prompt row) returning
-  `{name, description, goal, goals[], constraints[], notes[]}`. Its goal is then
-  run back through `goalGateIssues`; a failing draft is retried ONCE with the
-  gate's own messages plus the rejected goal. Transport errors also get one retry.
-- **Sanitising** (`wizardSanitizeDraft`): a `[targetless]` marker on a task whose
-  operator text names a target is removed (it switches off the gate, target
-  fingerprinting and scope); a host that appears nowhere in the operator text is
-  reported as a warning, never silently kept.
-- **UI**: assisted drawer = plain-language brief + `Draft name, description and
-  goal` / `Check only`, then the report (gate verdict, target, scope, decomposition,
-  recognized constraints, warnings, model + tokens). The draft is applied into the
-  ordinary editable fields; **editing the goal or description clears the report**
-  (`formFieldChanged`) so a stale pass is never shown as current. Nothing is
-  created until the operator presses Create.
-- i18n: 19 new keys × fr/pt-BR/tr/vi/zh-CN, appended per file (the dictionaries are
-  not in plain code-point order — re-sorting one rewrites 1,500 lines).
-- Local gates: `go test ./server/ ./agent/` ok (server 95.9s), `go vet ./...` clean,
-  `golangci-lint run ./server/... ./agent/...` 0 issues, `tsc --noEmit` clean,
-  `biome check` exit 0, `test:reducers` 199/199, `test:i18n` 11/11, `build:static` ok.
-- Deliberately **not** touched: `spawn_task` (chat path) still has no `name`
-  parameter and still skips `goalGateCheck`; that parity change is a separate
-  decision.
+### Deployment
+- `basewarden -C ../ARTEX build` → 14 images, **11 changed** (the ISO week rolled
+  to `2026-W51`, so bases python-3.12/golang/node-22/postgres-16 rebuilt too).
+  Everything pinned `v0.7.1-1206-gc2d2cc18-bw.2026-W51.c2d2cc18d7b9`.
+- `basewarden -C ../ARTEX rollout --yes --timeout 10m` → artex, artex-runner,
+  egress-guard, postgres recreated, all healthy. `drift` → **No stale services**.
+  (worker / egress-proxy are per-task containers: rebuilt, not part of drift.)
+- `docker-compose.pinned.yml` regenerated; 6 image lines changed.
+
+### Verified live on `127.0.0.1:8787`
+| Check | Result |
+| --- | --- |
+| `POST /api/tasks/wizard` before the build | 405 (path matched `GET /api/tasks/{id}`) — the baseline that proved the route was new |
+| check-only, thin goal | 200, `mode=check`, `goal_issues` = `too_short` + `no_target`, `targets`/`scope` `[]` |
+| real draft, messy brief | 200, `mode=draft`, `attempts=1`, gate `ok`, `scope` = `subdomain=staging.acme-lab.test` (not widened), constraints deny+allow, 3 notes |
+| slow-model honesty | **60s** for one draft (3,372 output tokens on the local 9B); a cold first call blew the old 120s budget and surfaced as "failed to resolve endpoint host" — see `llm_records` 8158/8159 |
+| UI shipped | `/function/tasks` chunks `1amtr2r4-n0l9.js`, `1bmgdqij_bdpo.js` returned over HTTP contain `New task (AI assisted)` |
+
+### Fix PR (open)
+- `wizardTimeout` 120s → **180s** (two completions: a slow draft + one rewrite).
+- A call the deadline killed is **not retried**: the next attempt dies on the
+  cancelled context and its "failed to resolve endpoint host" describes nothing.
+  The operator now gets "the model did not answer within 180s …". Logged
+  server-side (`[wizard] draft attempt N failed: …`) — the error was invisible in
+  the panel log before, and had to be reconstructed from `llm_records`.
+- UI: the active profile has no display name when configured from the
+  environment, so the model label printed `X · X`; `modelLabel()` prints it once.
+
+### Why it exists
+Every rule that decides whether a task is dispatchable was checked only *after*
+the operator filled the whole drawer — `goalGateCheck` on `POST /api/tasks`,
+round-0 decomposition after the task row commits, and the asset scope (coverage
+denominator) derived from the goal text at that moment.
+
+### Design as merged
+- **Two ways in**: the `New task` button is a menu — `New task` (plain form) and
+  `New task (AI assisted)`.
+- **Endpoint**: `POST /api/tasks/wizard`, authenticated, **takes no profile id**
+  (uses the active profile), writes nothing. `{intent, name, description, goal,
+  check_only}` → `{mode, draft?, checks, warnings, attempts?, model?, usage?}`.
+- **Deterministic layer** (no LLM): `goalGateIssues` (gate refactored to report
+  every issue, same messages), `wizardTargets` (whole-host matching — the gate's
+  `goalDomainRE` truncates `app.example.com` to `app.example`; file-ish TLDs
+  filtered), `wizardScopeFromText` (minimal scope; CIDR not also one IP).
+- **LLM layer**: `agent.DraftTaskBrief`, one non-streaming completion via
+  `renderSystem("task_wizard", …)`; a draft whose goal fails the gate is retried
+  once with the gate's messages + the rejected goal; `checks` always describe the
+  DRAFT.
+- **Sanitising**: `[targetless]` stripped when the text names a target; a host the
+  operator never wrote is reported, not trusted.
+- **UI**: report panel with gate verdict, target, scope, decomposition,
+  constraints, warnings, model + tokens. Editing the goal/description clears the
+  report so a stale pass is never shown as current.
+- Deliberately untouched: `spawn_task` (chat path) still has **no `name`** and
+  still **skips `goalGateCheck`** — verified in the DB (`spawn_task | ["auto"]`).
 
 ## What changed
 
