@@ -1146,5 +1146,19 @@
     "package": "setuptools",
     "reason": "Bundled with the Ghidra build shipped inside the REA image (its Gradle dependencies: io.netty, com.google.guava; and the PyGhidra venv's setuptools) - the same six the ghidra images carry. The fix is a dependency bump in the Ghidra build, not anything REA pins. Accepted for 90 days.",
     "expires": "2027-03-08"
+  },
+  {
+    "cve": "CVE-2026-85280",
+    "image": "artex:*",
+    "package": "github.com/go-openapi/swag/yamlutils",
+    "reason": "Bundled in third-party tools, not ARTEX code: nuclei v3.11.1 (the latest projectdiscovery release, 2026-08-08, fetched as a release asset) and bbot's gowitness. The fix is swag 0.27.1 in the tools' own go.mod, so only an upstream release can clear it; our pins are already at upstream's latest. Re-review at expiry or when projectdiscovery ships nuclei >= v3.11.2 / bbot ships a newer gowitness.",
+    "expires": "2027-03-13"
+  },
+  {
+    "cve": "CVE-2026-116591",
+    "image": "artex:*",
+    "package": "github.com/klauspost/compress",
+    "reason": "Bundled in the projectdiscovery tools fetched as release assets (nuclei v3.11.1, httpx v1.13.0, katana v1.9.0, subfinder v2.17.0), all at their latest upstream releases as of 2026-12-13; not ARTEX code. Needs compress >= 1.20.2 in those tools' go.mod, so only an upstream release can clear it. Re-review at expiry or when the tools publish a release with the newer module.",
+    "expires": "2027-03-13"
   }
 ]
