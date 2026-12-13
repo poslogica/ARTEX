@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -43,6 +44,24 @@ func parseDNSList(v string) []string {
 		out = append(out, f)
 	}
 	return out
+}
+
+// envBool reads a boolean env var: 1, true, on or yes (any case) is true.
+func envBool(k string) bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(k))) {
+	case "1", "true", "on", "yes":
+		return true
+	}
+	return false
+}
+
+// envInt reads an integer env var, 0 when unset or invalid.
+func envInt(k string) int {
+	n, err := strconv.Atoi(strings.TrimSpace(os.Getenv(k)))
+	if err != nil || n < 0 {
+		return 0
+	}
+	return n
 }
 
 // buildBackend selects the container backend from ARTEX_RUNNER_BACKEND
@@ -81,11 +100,12 @@ func buildBackend() (sandbox.Backend, error) {
 			HostRecorderRoot:  envOr("ARTEX_HOST_MCP_RECORDER_ROOT", recorderRoot),
 			KeysRoot:          keysRoot,
 			HostKeysRoot:      envOr("ARTEX_HOST_KEYS_ROOT", keysRoot),
-
-			TaskNetPrefix: envOr(sandbox.EnvTaskNetPrefix, sandbox.DefaultTaskNetPrefix),
-			EgressNet:     envOr(sandbox.EnvEgressNet, sandbox.DefaultEgressNet),
-			EgressSubnet:  envOr(sandbox.EnvEgressSubnet, sandbox.DefaultEgressSubnet),
-			TaskDNS:       parseDNSList(os.Getenv("ARTEX_TASK_DNS")),
+			TaskNetPrefix:     envOr(sandbox.EnvTaskNetPrefix, sandbox.DefaultTaskNetPrefix),
+			EgressNet:         envOr(sandbox.EnvEgressNet, sandbox.DefaultEgressNet),
+			EgressSubnet:      envOr(sandbox.EnvEgressSubnet, sandbox.DefaultEgressSubnet),
+			TaskDNS:           parseDNSList(os.Getenv("ARTEX_TASK_DNS")),
+			WorkerKVM:         envBool("ARTEX_WORKER_KVM"),
+			WorkerKVMGID:      envInt("ARTEX_WORKER_KVM_GID"),
 			// Optional Ghidra sidecar: the worker's ghidra_* tools need its URL,
 			// and reach it over the network it runs on (internal-only).
 			GhidraURL:       strings.TrimSpace(os.Getenv("ARTEX_GHIDRA_URL")),
