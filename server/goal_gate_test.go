@@ -35,3 +35,19 @@ func TestGoalGateCheck(t *testing.T) {
 		}
 	}
 }
+
+// TestGoalGateMessagesAreCompleteSentences pins the punctuation invariant. The
+// spawn_task refusal appends its own corrective sentence to issues[0].Message
+// ("... Rewrite the goal and call spawn_task again."), so a message without a full
+// stop renders as "…analysis tasks Rewrite the goal…" — the cosmetic defect this
+// guards against when the wording is next edited.
+func TestGoalGateMessagesAreCompleteSentences(t *testing.T) {
+	for name, msg := range map[string]string{
+		"too short": goalMsgTooShort,
+		"no target": goalMsgNoTarget,
+	} {
+		if !strings.HasSuffix(msg, ".") {
+			t.Errorf("%s message does not end with a full stop: %q", name, msg)
+		}
+	}
+}
