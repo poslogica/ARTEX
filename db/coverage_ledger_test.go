@@ -296,7 +296,8 @@ func TestReclassifyFindingBackedGaps(t *testing.T) {
 		[]string{"sqli", "xss", "command injection"},
 		CoverageCompleteness{},
 	)
-	l.FindingsByClass = map[string]int{"sqli": 2, "XSS": 1}
+	// The goal vocabulary says sqli; the finding says "sql injection".
+	l.FindingsByClass = map[string]int{"SQL Injection": 2, "reflected cross-site scripting (xss)": 1}
 	ReclassifyFindingBackedGaps(l)
 
 	if want := []string{"command injection"}; !reflect.DeepEqual(l.Unexamined, want) {
@@ -328,4 +329,38 @@ func TestReclassifyFindingBackedGapsLeavesCleanLedgersAlone(t *testing.T) {
 	}
 	var nilLedger *CoverageLedger
 	ReclassifyFindingBackedGaps(nilLedger) // must not panic
+}
+
+// The planner writes short classes on goals and the model writes long names on
+// findings; the matcher has to bridge that gap without backing a near miss.
+func TestFindingBacksClass(t *testing.T) {
+	findings := map[string]int{
+		"sql injection":                        1,
+		"reflected cross-site scripting (xss)": 1,
+		"os command injection":                 1,
+		"local file inclusion":                 1,
+		"unrestricted file upload":             1,
+		"cross-site request forgery (csrf)":    1,
+		"information disclosure":               1,
+	}
+	backed := []string{"sqli", "SQL Injection", "xss", "command injection", "file inclusion", "file upload", "csrf"}
+	for _, class := range backed {
+		if !findingBacksClass(findings, class) {
+			t.Errorf("findingBacksClass(%q) = false, want true", class)
+		}
+	}
+	notBacked := []string{"ssrf", "rce", "file inclusion", "idor"}
+	for _, class := range notBacked {
+		got := findingBacksClass(map[string]int{"unrestricted file upload": 1}, class)
+		if got {
+			t.Errorf("findingBacksClass(%q) = true, want false (only a file-upload finding)", class)
+		}
+	}
+	// A finding with no count or no words never backs anything.
+	if findingBacksClass(map[string]int{"sql injection": 0}, "sqli") {
+		t.Error("zero-count finding backed a class")
+	}
+	if findingBacksClass(map[string]int{"": 1}, "sqli") {
+		t.Error("empty finding label backed a class")
+	}
 }

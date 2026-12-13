@@ -341,13 +341,7 @@ func ReclassifyFindingBackedGaps(l *CoverageLedger) {
 	if l == nil || len(l.Unexamined) == 0 {
 		return
 	}
-	// Normalise both sides: RiskArea values are already folded by normRiskArea,
-	// while FindingsByClass comes from a caller that may or may not have.
-	findings := make(map[string]int, len(l.FindingsByClass))
-	for class, n := range l.FindingsByClass {
-		findings[normRiskArea(class)] += n
-	}
-	backed := func(class string) bool { return findings[normRiskArea(class)] > 0 }
+	backed := func(class string) bool { return findingBacksClass(l.FindingsByClass, class) }
 	keep := make([]string, 0, len(l.Unexamined))
 	moved := make([]CoverageGap, 0, len(l.Unexamined))
 	for _, class := range l.Unexamined {
@@ -369,6 +363,80 @@ func ReclassifyFindingBackedGaps(l *CoverageLedger) {
 		rest = append(rest, g)
 	}
 	l.Gaps = append(moved, rest...) // the central invariant first, as BuildCoverageLedger orders it
+}
+
+// riskClassAliases expands the abbreviations the planner writes in goal payloads
+// and the longer names the model writes on findings, so "sqli" and "SQL Injection"
+// describe the same class. Without this the two vocabularies never meet: a run
+// whose goals say sqli/xss/lfi records findings called "sql injection" /
+// "reflected cross-site scripting (xss)" / "local file inclusion", and every one
+// of its classes looked untested.
+var riskClassAliases = map[string]string{
+	"sqli": "sql injection",
+	"xss":  "cross site scripting",
+	"csrf": "cross site request forgery",
+	"lfi":  "local file inclusion",
+	"rfi":  "remote file inclusion",
+	"ssrf": "server side request forgery",
+	"xxe":  "xml external entity",
+	"idor": "insecure direct object reference",
+	"rce":  "remote code execution",
+	"ssti": "server side template injection",
+	"dos":  "denial of service",
+	"mitm": "man in the middle",
+}
+
+// riskClassTokens folds a class label to the words it carries: lower case, every
+// run of non-alphanumerics becomes one space, and each known abbreviation expands
+// to its full name. Parenthesised hints therefore help rather than hurt
+// ("reflected cross-site scripting (xss)" carries both spellings).
+func riskClassTokens(label string) map[string]bool {
+	folded := strings.Map(func(r rune) rune {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+			return unicode.ToLower(r)
+		}
+		return ' '
+	}, label)
+	out := map[string]bool{}
+	for _, word := range strings.Fields(folded) {
+		if expanded, ok := riskClassAliases[word]; ok {
+			for _, w := range strings.Fields(expanded) {
+				out[w] = true
+			}
+			continue
+		}
+		out[word] = true
+	}
+	return out
+}
+
+// findingBacksClass reports whether some recorded finding class covers the ledger
+// class: every word of the ledger class must appear in the finding's words. That
+// accepts "sql injection" for sqli and "os command injection" for command
+// injection, and rejects a near miss such as a file-upload finding backing a file
+// inclusion class.
+func findingBacksClass(findingsByClass map[string]int, class string) bool {
+	want := riskClassTokens(class)
+	if len(want) == 0 {
+		return false
+	}
+	for label, n := range findingsByClass {
+		if n <= 0 {
+			continue
+		}
+		have := riskClassTokens(label)
+		covered := true
+		for word := range want {
+			if !have[word] {
+				covered = false
+				break
+			}
+		}
+		if covered {
+			return true
+		}
+	}
+	return false
 }
 
 // CoverageCompletenessFor maps a task's end state to completeness. Only a task that
