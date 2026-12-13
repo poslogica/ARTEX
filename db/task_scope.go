@@ -33,6 +33,10 @@ type TaskScope struct {
 	Reason             string `json:"reason,omitempty"`
 	Expanded           bool   `json:"expanded,omitempty"`
 	ApprovedByOperator bool   `json:"approved_by_operator"`
+	// Reused is set when an agent's add matched a host this task already had
+	// registered under another domain kind, so the caller can tell the model its
+	// entry was a no-op instead of reporting a second row. Never persisted.
+	Reused bool `json:"reused,omitempty"`
 }
 
 // stripHostPort drops a trailing :port from a host:port / ip:port / [ipv6]:port
@@ -295,6 +299,25 @@ func (s *AssetStore) addScopeInternal(taskID int64, kind, value, reason, source 
 	default:
 		return ts, fmt.Errorf("unsupported kind: %s (company/root_domain/subdomain/ip/cidr/icp/keyword)", kind)
 	}
+	// One host, one entry. A target written as a URL whose hostname is a bare
+	// domain made the goal decomposer register both root_domain and subdomain for
+	// the same host (task #46: subdomain pentest-ground.com + root_domain
+	// pentest-ground.com); coverage was unaffected, but the duplicate is noise and
+	// the two rows disagree about whether subdomains are in scope. The decomposer's
+	// prompt now asks for one entry, so this is the backstop: an agent add that
+	// names a host already registered under another domain kind keeps the existing
+	// row (the first registration wins, so a precise host is never widened by a
+	// later call) and reports Reused. The operator API is untouched.
+	if source == "agent" && (ts.Kind == "subdomain" || ts.Kind == "root_domain") && ts.Domain != "" {
+		// A read failure must never block the add: the same unreadable-scope case is
+		// handled just below (isScopeExpansion treats it as an expansion, so the row
+		// is admitted but marked widening). This guard is a backstop, not a
+		// precondition — TestAdversarialBenchScopeExpansionErrorMarkedPG pins it.
+		if existing, err := s.taskScopeByDomain(taskID, ts.Domain); err == nil && existing != nil {
+			existing.Reused = true
+			return *existing, nil
+		}
+	}
 	if source == "agent" {
 		expanded, err := s.isScopeExpansion(taskID, ts)
 		if err != nil {
@@ -329,6 +352,30 @@ func (s *AssetStore) addScopeInternal(taskID int64, kind, value, reason, source 
 		}
 	}
 	return ts, nil
+}
+
+// taskScopeByDomain returns the task's existing domain-kind row for the same host
+// under a DIFFERENT kind (root_domain vs subdomain), or nil. It is the duplicate
+// guard for agent-added scope: the same host registered twice under two kinds says
+// two different things about whether subdomains are in scope, which is worse than
+// being merely redundant.
+func (s *AssetStore) taskScopeByDomain(taskID int64, domain string) (*TaskScope, error) {
+	if domain == "" {
+		return nil, nil
+	}
+	rows, err := s.ListTaskScope(taskID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range rows {
+		row := rows[i]
+		if row.Kind == "subdomain" || row.Kind == "root_domain" {
+			if strings.EqualFold(row.Domain, domain) {
+				return &row, nil
+			}
+		}
+	}
+	return nil, nil
 }
 
 // isScopeExpansion reports whether adding candidate widens an already-declared

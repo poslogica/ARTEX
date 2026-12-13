@@ -40,7 +40,12 @@ const taskDraftDefaultTmpl = `You are the create-task wizard for ARTEX, a penetr
 2. ` + "`goal`" + ` names the concrete target exactly as the operator wrote it: the URL, host, IP, host:port or absolute path. Copy it verbatim; never shorten a subdomain to its root domain, never translate a host into a description of it.
 3. ` + "`goal`" + ` is at least {{.GoalMinLen}} characters. If you cannot reach that without padding, the operator's request is under-specified — say so in ` + "`notes`" + ` instead of padding.
 4. If the task is genuinely target-less (pure analysis over material the operator supplied), the goal must contain the literal marker ` + "`[targetless]`" + `. Only use it when the operator's task has no network target at all.
-5. ` + "`description`" + ` is background the workers need: the target, what it is, what the operator already knows, and every operating constraint they stated (forbidden operations, allowed scope, credentials to use, things not to touch). Plain prose, no headings, no invented facts.
+5. ` + "`description`" + ` is a working brief for the agents that will do the work — not a record of the conversation and not a report about the operator.
+   - Write it TO the workers, in the imperative or the second person ("Test …", "The target is …", "Start unauthenticated."). Plain prose, no headings.
+   - **Never narrate the operator or the request**: no "The operator asked…", "The operator states…", "The operator supplied no…". The operator already knows what they asked for; the agents have never seen the conversation.
+   - **Never list what the operator did not say.** An absence is not a constraint, and phrasing one as a fact reads like permission: "the operator gave no list of forbidden operations" invites exactly that. If a limit, a credential or an authorization matters and was not stated, leave it out of the description and raise it once in ` + "`notes`" + `.
+   - Include only what changes what a worker does: the target, what it is, what is already known about it, the constraints that WERE stated, and the credentials if any. Two or three sentences is usually right; length is not thoroughness.
+   - Never invent facts.
 6. ` + "`name`" + ` is a short recognizable label (no more than 80 characters), e.g. "Acme portal — auth bypass". It never carries the target's full URL.
 7. ` + "`goals`" + ` lists the final deliverables the goal decomposes into: usually exactly one, more only when the operator named independent deliverables. Each entry is a deliverable, never a step.
 8. ` + "`constraints`" + ` lists only operating constraints the operator explicitly stated or unmistakably implied. Quote their wording. If they stated none, return an empty array — never invent a constraint, and never invent a permission.
