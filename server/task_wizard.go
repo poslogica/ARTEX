@@ -3,6 +3,8 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"log"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -42,7 +44,13 @@ import (
 // taken from the model -- the preview is derived from the text, so a draft cannot
 // widen it.
 
-const wizardTimeout = 120 * time.Second
+// wizardTimeout bounds one request end to end. It has to cover TWO completions:
+// a slow local model takes ~60s for a full draft (measured on a 9B at 56 tok/s),
+// and a draft the goal gate rejects is rewritten once. A shorter budget turned a
+// cold first call into "context deadline exceeded" plus a second attempt that
+// failed instantly on the already-cancelled context, which surfaced as a
+// confusing "failed to resolve endpoint host" (llm_records 8158/8159).
+var wizardTimeout = 180 * time.Second
 
 // wizardFakeHostTLDs are file-ish "TLDs" that goalDomainRE happily matches in
 // ordinary prose ("app.py", "notes.md"). Hosts ending in one of these are not
@@ -308,13 +316,22 @@ func (s *Server) taskWizard(w http.ResponseWriter, r *http.Request) {
 		usage.Add(u)
 		resp.Attempts = attempt
 		if err != nil {
-			if attempt == 1 {
+			log.Printf("[wizard] draft attempt %d failed: %v", attempt, err)
+			// A retry is only meaningful while there is time left to make the call:
+			// past the deadline the next attempt dies on the cancelled context and its
+			// error ("failed to resolve endpoint host") describes nothing the operator
+			// can act on.
+			if attempt == 1 && ctx.Err() == nil {
 				in.Feedback = []string{"Return exactly one JSON object with the fields name, description, goal, goals, constraints and notes. No prose, no code fences."}
 				continue
 			}
 			resp.Mode = "check"
 			resp.Checks = wizardChecksFor(req.Name, req.Description, req.Goal)
-			resp.Warnings = append(resp.Warnings, "the model did not return a usable draft ("+err.Error()+"), so only the built-in checks ran")
+			if ctx.Err() != nil {
+				resp.Warnings = append(resp.Warnings, fmt.Sprintf("the model did not answer within %s, so only the built-in checks ran: draft again, or configure a faster LLM profile (a cold local model needs its first call to load)", wizardTimeout))
+			} else {
+				resp.Warnings = append(resp.Warnings, "the model did not return a usable draft ("+err.Error()+"), so only the built-in checks ran")
+			}
 			writeJSON(w, 200, resp)
 			return
 		}

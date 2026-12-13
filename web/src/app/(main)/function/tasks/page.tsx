@@ -2451,6 +2451,14 @@ function BulkDeleteTasksDialog({
   );
 }
 
+// modelLabel names the profile that answered. The active profile carries no name
+// when it was configured through the environment rather than the profile list, so
+// its model string is already the whole answer -- printing "X · X" tells nobody
+// anything.
+function modelLabel(model: { name: string; model: string }): string {
+  return model.name && model.name !== model.model ? `${model.name} · ${model.model}` : model.model;
+}
+
 // CreateTaskWizardReport is the AI-assisted drawer's verdict panel: the platform's own
 // goal-gate check on the drafted text, the hosts it found, the asset scope the goal
 // decomposer would register from it, and what the model changed. Server text (issue
@@ -3540,9 +3548,7 @@ function CreateTaskSheet({
                     {t("Check only")}
                   </Button>
                   {wizard?.model ? (
-                    <span className="text-muted-foreground text-xs">
-                      {wizard.model.name ? `${wizard.model.name} · ${wizard.model.model}` : wizard.model.model}
-                    </span>
+                    <span className="text-muted-foreground text-xs">{modelLabel(wizard.model)}</span>
                   ) : null}
                 </div>
                 {wizard ? <CreateTaskWizardReport wizard={wizard} /> : null}
