@@ -79,7 +79,13 @@ func TestDockerfileBaseImagesArePinnedByDigest(t *testing.T) {
 // Dockerfile.worker must install the same pinned ffuf release and SHA-256
 // checksums as the main Dockerfile, verify sha256sum before extracting, and
 // place the binary on /usr/local/bin/ffuf alongside /opt/wordlists.
-func TestWorkerDockerfilePinsFfufMatchingMainDockerfile(t *testing.T) {
+func TestWorkerDockerfileBuildsFfufFromPinnedCommit(t *testing.T) {
+	// The worker does not take ffuf's release asset: upstream v2.3.0 binaries
+	// carry golang.org/x/net v0.7.0 and Go 1.27.1 (High CVEs fixed in 0.62.0 and
+	// 1.27.3) and v2.3.0 is already the latest release, so the worker builds the
+	// same tag from source on the Go base with x/net bumped. The tag must still
+	// match the panel's FFUF_VERSION, and it is pinned by commit rather than by
+	// asset checksum.
 	parseArgs := func(path string) (string, map[string]string) {
 		raw, err := os.ReadFile(path)
 		if err != nil {
@@ -104,26 +110,62 @@ func TestWorkerDockerfilePinsFfufMatchingMainDockerfile(t *testing.T) {
 	_, mainArgs := parseArgs(filepath.Join("..", "Dockerfile"))
 	workerText, workerArgs := parseArgs(filepath.Join("..", "Dockerfile.worker"))
 
-	sha256Re := regexp.MustCompile(`^[0-9a-f]{64}$`)
-	for _, key := range []string{"FFUF_VERSION", "FFUF_SHA256_AMD64", "FFUF_SHA256_ARM64"} {
-		want := mainArgs[key]
-		got := workerArgs[key]
-		if want == "" {
-			t.Fatalf("Dockerfile missing ARG %s", key)
-		}
-		if got == "" {
-			t.Fatalf("Dockerfile.worker missing ARG %s", key)
-		}
-		if got != want {
-			t.Errorf("Dockerfile.worker %s = %q, want %q (matching Dockerfile)", key, got, want)
-		}
-		if strings.Contains(key, "SHA256") && !sha256Re.MatchString(got) {
-			t.Errorf("Dockerfile.worker %s = %q is not a 64-hex SHA-256 digest", key, got)
+	if mainArgs["FFUF_VERSION"] == "" {
+		t.Fatal("Dockerfile missing ARG FFUF_VERSION")
+	}
+	if got := workerArgs["FFUF_VERSION"]; got != mainArgs["FFUF_VERSION"] {
+		t.Errorf("Dockerfile.worker FFUF_VERSION = %q, want %q (matching Dockerfile)", got, mainArgs["FFUF_VERSION"])
+	}
+	if commit := workerArgs["FFUF_COMMIT"]; !regexp.MustCompile(`^[0-9a-f]{40}$`).MatchString(commit) {
+		t.Errorf("Dockerfile.worker FFUF_COMMIT = %q is not a 40-hex commit id", commit)
+	}
+	if xnet := workerArgs["FFUF_XNET_VERSION"]; !regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`).MatchString(xnet) {
+		t.Errorf("Dockerfile.worker FFUF_XNET_VERSION = %q is not a vX.Y.Z version", xnet)
+	}
+	// The release-asset path must be gone: it is what carried the vulnerable deps.
+	for _, gone := range []string{"FFUF_SHA256_AMD64", "FFUF_SHA256_ARM64"} {
+		if _, ok := workerArgs[gone]; ok {
+			t.Errorf("Dockerfile.worker still sets %s; ffuf is built from source now", gone)
 		}
 	}
-	for _, needle := range []string{"sha256sum", "/usr/local/bin/ffuf", "FFUF_WORDLISTS_DIR=/opt/wordlists"} {
+	if strings.Contains(workerText, "releases/download/${FFUF_VERSION}") {
+		t.Error("Dockerfile.worker still fetches ffuf's release asset")
+	}
+	for _, needle := range []string{"go mod edit", "-require=\"golang.org/x/net@", "/usr/local/bin/ffuf", "FFUF_WORDLISTS_DIR=/opt/wordlists"} {
 		if !strings.Contains(workerText, needle) {
 			t.Errorf("Dockerfile.worker missing expected %q", needle)
+		}
+	}
+}
+
+// The Skill tool's base directory and ${SKILL_DIR} name the panel skill dir,
+// and in sandbox mode the agent's Bash runs in the worker, so the worker must
+// ship skills at the panel path for skill scripts/ and references/ to resolve.
+func TestWorkerImageShipsSkillsAtPanelPath(t *testing.T) {
+	read := func(f string) string {
+		raw, err := os.ReadFile(filepath.Join("..", f))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.ReplaceAll(string(raw), "\r\n", "\n")
+	}
+	for _, f := range []string{"Dockerfile", "Dockerfile.worker"} {
+		if !strings.Contains(read(f), "\nCOPY skills/ /app/skills/\n") {
+			t.Errorf("%s does not COPY skills/ to /app/skills/", f)
+		}
+	}
+	if !strings.Contains(read("Dockerfile.worker"), "\nRUN chmod -R a+rX /app/skills\n") {
+		t.Error("Dockerfile.worker does not make /app/skills readable by the worker user")
+	}
+
+	if _, err := os.Stat(filepath.Join("..", "skills", "api-recon", "wordlists", "api.txt")); err != nil {
+		t.Errorf("skills/api-recon/wordlists/api.txt is not in the repository: %v", err)
+	}
+
+	for _, line := range strings.Split(read(".dockerignore"), "\n") {
+		switch strings.TrimSpace(line) {
+		case "skills", "skills/", "/skills", "skills/**":
+			t.Errorf(".dockerignore excludes skills/ from the build context: %q", line)
 		}
 	}
 }
