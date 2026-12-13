@@ -113,6 +113,7 @@ import type {
   TaskNode,
   TaskScopeRow,
   TaskTemplate,
+  TaskWizardResult,
   TokenTotal,
   TokenUsage,
   Tool,
@@ -405,6 +406,17 @@ export const api = {
       credentials: input.credentials ?? [], // test accounts declared at creation; an empty password = the agent generates and records it (#3)
       target_gate: input.targetGate, // undefined is dropped by JSON.stringify: the backend then defaults it on for scoped tasks
       turbo: input.turbo, // undefined is dropped by JSON.stringify, so an untouched form sends the same payload as before
+    }),
+  // taskWizard asks the create-task wizard to format a task brief and/or to report the
+  // platform's own checks on it. checkOnly skips the model and returns the checks alone.
+  // It uses the ACTIVE LLM profile: the endpoint takes no profile id.
+  taskWizard: (input: { intent?: string; name?: string; description?: string; goal?: string; checkOnly?: boolean }) =>
+    post<TaskWizardResult>("/tasks/wizard", {
+      intent: input.intent ?? "",
+      name: input.name ?? "",
+      description: input.description ?? "",
+      goal: input.goal ?? "",
+      check_only: input.checkOnly ?? false,
     }),
   taskCategories: () => get<{ categories: TaskCategory[] }>("/task-categories").then((r) => arr(r.categories)),
   updateTask: (id: string, input: { name?: string; pinned?: boolean }) => patch<Task>(`/tasks/${id}`, input),

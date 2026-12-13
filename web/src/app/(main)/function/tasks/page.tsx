@@ -21,7 +21,9 @@ import {
   ArrowDownIcon,
   ArrowUpDownIcon,
   ArrowUpIcon,
+  ChevronDownIcon,
   ChevronRightIcon,
+  CircleAlertIcon,
   EyeIcon,
   FolderInputIcon,
   GripVerticalIcon,
@@ -36,10 +38,12 @@ import {
   SaveIcon,
   SearchIcon,
   SlidersHorizontalIcon,
+  SparklesIcon,
   StarIcon,
   TagsIcon,
   Trash2Icon,
   TrashIcon,
+  TriangleAlertIcon,
   Undo2Icon,
   XIcon,
 } from "lucide-react";
@@ -87,6 +91,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import {
   Field,
@@ -139,6 +149,7 @@ import type {
   TaskCategory,
   TaskMode,
   TaskStatus,
+  TaskWizardResult,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useActiveCompanyID } from "@/stores/company/company-store";
@@ -2440,6 +2451,108 @@ function BulkDeleteTasksDialog({
   );
 }
 
+// CreateTaskWizardReport is the AI-assisted drawer's verdict panel: the platform's own
+// goal-gate check on the drafted text, the hosts it found, the asset scope the goal
+// decomposer would register from it, and what the model changed. Server text (issue
+// messages, warnings) is English by design, like every other API message.
+function CreateTaskWizardReport({ wizard }: { wizard: TaskWizardResult }) {
+  const { checks, draft } = wizard;
+  return (
+    <div className="grid gap-2 border-t pt-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant={checks.ok ? "secondary" : "destructive"}>
+          {checks.ok ? t("Passes the create check") : t("Would be rejected at creation")}
+        </Badge>
+        {checks.targetless ? (
+          <Badge variant="outline" className="font-mono text-xs">
+            {"[targetless]"}
+          </Badge>
+        ) : null}
+        {wizard.usage ? (
+          <span className="text-muted-foreground text-xs">
+            {t("{input} in / {output} out tokens", {
+              input: formatTokens(wizard.usage.input_tokens),
+              output: formatTokens(wizard.usage.output_tokens),
+            })}
+          </span>
+        ) : null}
+      </div>
+      {checks.goal_issues.length > 0 ? (
+        <ul className="grid gap-1">
+          {checks.goal_issues.map((issue) => (
+            <li key={issue.code} className="flex items-start gap-2 text-xs">
+              <CircleAlertIcon className="mt-0.5 size-3.5 shrink-0 text-destructive" />
+              <span>{issue.message}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {checks.targets.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-1 text-xs">
+          <span className="text-muted-foreground">{t("Target")}</span>
+          {checks.targets.map((host) => (
+            <Badge key={host} variant="outline" className="font-mono text-xs">
+              {host}
+            </Badge>
+          ))}
+        </div>
+      ) : null}
+      {checks.scope.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-1 text-xs">
+          <span className="text-muted-foreground">{t("Scope this goal registers")}</span>
+          {checks.scope.map((hint) => (
+            <Badge key={`${hint.kind}-${hint.value}`} variant="outline" className="font-mono text-xs">
+              {hint.kind} {hint.value}
+            </Badge>
+          ))}
+        </div>
+      ) : null}
+      {draft?.goals && draft.goals.length > 0 ? (
+        <div className="grid gap-0.5 text-xs">
+          <span className="text-muted-foreground">{t("This goal decomposes into")}</span>
+          <ul className="grid gap-0.5">
+            {draft.goals.map((g, i) => (
+              <li key={`${i}-${g.text}`}>
+                · {g.vulnclass ? `[${g.vulnclass}] ` : ""}
+                {g.text}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {draft?.constraints && draft.constraints.length > 0 ? (
+        <div className="grid gap-0.5 text-xs">
+          <span className="text-muted-foreground">{t("Recognized constraints")}</span>
+          <ul className="grid gap-0.5">
+            {draft.constraints.map((c, i) => (
+              <li key={`${i}-${c.text}`} className={c.type === "allow" ? "" : "text-destructive"}>
+                · {c.type === "allow" ? t("allow") : t("deny")} — {c.text}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {wizard.warnings.length > 0 ? (
+        <ul className="grid gap-1">
+          {wizard.warnings.map((w, i) => (
+            <li key={`${i}-${w}`} className="flex items-start gap-2 text-amber-600 text-xs dark:text-amber-500">
+              <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
+              <span>{w}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {draft?.notes && draft.notes.length > 0 ? (
+        <ul className="grid gap-0.5 text-muted-foreground text-xs">
+          {draft.notes.map((n, i) => (
+            <li key={`${i}-${n}`}>· {n}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 // CreateTaskSheet is the create-task drawer. Its form state lives HERE, not in TasksPage: with
 // description/goal held by the page component every keystroke re-rendered the whole task table
 // behind the drawer (plus its sticky column and 20 AlertDialog trees), which showed up as
@@ -3181,7 +3294,7 @@ function CreateTaskSheet({
   onCategoriesChanged: () => void;
 }) {
   const [state, dispatch] = React.useReducer(createTaskSheetReducer, initialCreateTaskSheetState);
-  const { open, form } = state;
+  const { open, form, mode, intent, wizard } = state;
   const {
     name,
     categoryID,
@@ -3205,6 +3318,7 @@ function CreateTaskSheet({
   } = form;
   const { profiles, companies } = state.options;
   const { pending: creating } = state.requests.create;
+  const { pending: drafting } = state.requests.wizard;
   // Method 1, file upload: files are staged under drafts/<draftId>/uploads/ before the task is created, and their absolute paths are appended to the description.
   const { pending: uploading } = state.requests.upload;
   const { count: uploadCount } = state.upload;
@@ -3247,6 +3361,33 @@ function CreateTaskSheet({
     } finally {
       dispatch({ type: "request/finished", key: "upload" });
       if (fileInputRef.current) fileInputRef.current.value = ""; // allow re-picking the same file
+    }
+  }
+
+  // runWizard asks the create-task wizard for a draft (or, with checkOnly, just the
+  // deterministic verdict) and applies the draft into the ordinary editable fields.
+  // Nothing is created here: the operator still reviews and presses Create.
+  async function runWizard(checkOnly: boolean) {
+    dispatch({ type: "request/started", key: "wizard" });
+    try {
+      const result = await api.taskWizard({ intent, name, description, goal, checkOnly });
+      // Apply first, then record the answer: editing the goal or description clears the
+      // report (it describes the old text), so the order here matters.
+      if (result.draft) {
+        dispatch({
+          type: "formFieldChanged",
+          patch: {
+            name: result.draft.name || name,
+            description: result.draft.description || description,
+            goal: result.draft.goal || goal,
+          },
+        });
+      }
+      dispatch({ type: "wizardLoaded", wizard: result });
+    } catch (e) {
+      toast.error(t("Draft failed: {error}", { error: (e as Error).message }));
+    } finally {
+      dispatch({ type: "request/finished", key: "wizard" });
     }
   }
 
@@ -3305,11 +3446,41 @@ function CreateTaskSheet({
 
   return (
     <Sheet open={open} onOpenChange={(nextOpen) => dispatch({ type: "openChanged", open: nextOpen })}>
-      <SheetTrigger asChild>
-        <Button size="sm">
-          <PlusIcon /> {t("New task")}
-        </Button>
-      </SheetTrigger>
+      {/* Two ways in: the plain form, or the AI-assisted one. The drawer is controlled,
+          so neither item needs to be the sheet's own trigger. */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button size="sm">
+            <PlusIcon /> {t("New task")} <ChevronDownIcon data-icon="inline-end" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-72">
+          <DropdownMenuItem
+            className="items-start py-1.5"
+            onSelect={() => dispatch({ type: "openRequested", assisted: false })}
+          >
+            <PlusIcon />
+            <div className="grid gap-0.5">
+              <span>{t("New task")}</span>
+              <span className="text-muted-foreground text-xs">
+                {t("Classic form: fill in the target, description and goal yourself")}
+              </span>
+            </div>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="items-start py-1.5"
+            onSelect={() => dispatch({ type: "openRequested", assisted: true })}
+          >
+            <SparklesIcon />
+            <div className="grid gap-0.5">
+              <span>{t("New task (AI assisted)")}</span>
+              <span className="text-muted-foreground text-xs">
+                {t("Describe it in plain words; the assistant drafts the fields for you to review")}
+              </span>
+            </div>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       {/* A 45vw-wide right drawer: full-height and scrollable, so long forms are no longer bound by dialog height. Narrow screens fall back to full width.
             The content is a flex column: header/footer fixed, the middle field area flex-1 scrolling independently. */}
       <SheetContent
@@ -3318,14 +3489,65 @@ function CreateTaskSheet({
         className="w-full! max-w-none! gap-0 p-0 sm:w-[45vw]! sm:max-w-[45vw]!"
       >
         <SheetHeader className="border-b p-6">
-          <SheetTitle>{t("New task")}</SheetTitle>
+          <SheetTitle>{mode === "assisted" ? t("New task (AI assisted)") : t("New task")}</SheetTitle>
           <SheetDescription>
-            {t("Fill in the test target and goal; advanced parameters can be expanded as needed.")}
+            {mode === "assisted"
+              ? t(
+                  "Describe the engagement in plain words; the assistant drafts the name, description and goal, and the built-in checks show whether the platform would accept them.",
+                )
+              : t("Fill in the test target and goal; advanced parameters can be expanded as needed.")}
           </SheetDescription>
         </SheetHeader>
 
         <div className="flex-1 overflow-y-auto p-6">
           <div className="grid gap-5">
+            {mode === "assisted" ? (
+              <div className="grid gap-3 rounded-lg border bg-muted/30 p-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="wizard-intent">{t("Describe the engagement in plain words")}</Label>
+                  <Textarea
+                    id="wizard-intent"
+                    className="min-h-24 bg-background"
+                    placeholder={t(
+                      "e.g. a colleague says the customer portal lets you read other people's invoices; I need proof, and the exact request that does it — no port scanning",
+                    )}
+                    value={intent}
+                    onChange={(e) => dispatch({ type: "intentChanged", intent: e.target.value })}
+                  />
+                  <p className="text-muted-foreground text-xs">
+                    {t(
+                      "The assistant fills the fields below and the built-in checks report what the platform would accept. It never creates the task, and it uses the active LLM profile.",
+                    )}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={drafting || (!intent.trim() && !description.trim() && !goal.trim())}
+                    onClick={() => void runWizard(false)}
+                  >
+                    {drafting ? <Spinner data-icon="inline-start" /> : <SparklesIcon data-icon="inline-start" />}
+                    {wizard ? t("Draft again") : t("Draft name, description and goal")}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={drafting || (!description.trim() && !goal.trim())}
+                    onClick={() => void runWizard(true)}
+                  >
+                    {t("Check only")}
+                  </Button>
+                  {wizard?.model ? (
+                    <span className="text-muted-foreground text-xs">
+                      {wizard.model.name ? `${wizard.model.name} · ${wizard.model.model}` : wizard.model.model}
+                    </span>
+                  ) : null}
+                </div>
+                {wizard ? <CreateTaskWizardReport wizard={wizard} /> : null}
+              </div>
+            ) : null}
             <TaskTemplateControls
               drafts={templateDrafts}
               description={description}
