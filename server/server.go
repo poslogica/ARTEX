@@ -870,6 +870,10 @@ func (s *Server) apiRoutes() *apiMux {
 
 	s.handle(mux, "GET /api/tasks", perm.Authenticated, s.listTasks)
 	s.handle(mux, "POST /api/tasks", perm.Authenticated, s.createTask)
+	// Create-task wizard: deterministic checks plus an optional LLM draft of the
+	// name/description/goal. Writes nothing; the operator applies the draft into the
+	// ordinary create form (server/task_wizard.go).
+	s.handle(mux, "POST /api/tasks/wizard", perm.Authenticated, s.taskWizard)
 	s.handle(mux, "GET /api/skill-gaps", perm.Authenticated, s.skillGaps)
 	s.handle(mux, "GET /api/task-categories", perm.Authenticated, s.pgListTaskCategories)
 	s.handle(mux, "POST /api/task-categories", perm.Authenticated, s.pgCreateTaskCategory)

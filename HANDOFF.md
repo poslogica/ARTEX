@@ -17,6 +17,51 @@ capture mode, recorder lifecycle, backup/restore, **MCP tool calls with
 exchange recording** and the **scope add/duplicate path** all verified on the
 merged, rebuilt images.
 
+## Create-task wizard (2026-12-14, branch `basewarden/task-wizard-assistant`)
+
+🔄 Built, tested locally, **not merged and not deployed**. The panel image bakes
+the UI, so after the merge it needs a rebuild + rollout like any web change.
+
+- **Why**: every rule that decides whether a task is dispatchable was checked
+  only *after* the operator filled the whole drawer — `goalGateCheck` on
+  `POST /api/tasks`, round-0 decomposition after the task row commits, and the
+  asset scope (coverage denominator) derived from the goal text at that moment.
+- **Two ways in**: the `New task` button is now a menu with `New task` (plain
+  form) and `New task (AI assisted)`.
+- **Endpoint**: `POST /api/tasks/wizard` (`server/task_wizard.go`), authenticated,
+  **uses the ACTIVE LLM profile and takes no profile id**. Body
+  `{intent, name, description, goal, check_only}`. Returns
+  `{mode, draft?, checks, warnings, attempts?, model?, usage?}`. Writes nothing.
+- **Deterministic layer** (always, no LLM): structured goal-gate issues
+  (`goalGateIssues`, the gate refactored in `server/goal_gate.go` — same messages),
+  the hosts the text names (`wizardTargets`, whole-host matching + file-extension
+  filter), and the asset scope the decomposer would register
+  (`wizardScopeFromText`, minimal-scope: full hostname, bare domain = root_domain,
+  IP/CIDR, a CIDR is not also recorded as one IP).
+- **LLM layer**: `agent.DraftTaskBrief` — one non-streaming completion
+  (`renderSystem("task_wizard", …)`, editable later via a DB prompt row) returning
+  `{name, description, goal, goals[], constraints[], notes[]}`. Its goal is then
+  run back through `goalGateIssues`; a failing draft is retried ONCE with the
+  gate's own messages plus the rejected goal. Transport errors also get one retry.
+- **Sanitising** (`wizardSanitizeDraft`): a `[targetless]` marker on a task whose
+  operator text names a target is removed (it switches off the gate, target
+  fingerprinting and scope); a host that appears nowhere in the operator text is
+  reported as a warning, never silently kept.
+- **UI**: assisted drawer = plain-language brief + `Draft name, description and
+  goal` / `Check only`, then the report (gate verdict, target, scope, decomposition,
+  recognized constraints, warnings, model + tokens). The draft is applied into the
+  ordinary editable fields; **editing the goal or description clears the report**
+  (`formFieldChanged`) so a stale pass is never shown as current. Nothing is
+  created until the operator presses Create.
+- i18n: 19 new keys × fr/pt-BR/tr/vi/zh-CN, appended per file (the dictionaries are
+  not in plain code-point order — re-sorting one rewrites 1,500 lines).
+- Local gates: `go test ./server/ ./agent/` ok (server 95.9s), `go vet ./...` clean,
+  `golangci-lint run ./server/... ./agent/...` 0 issues, `tsc --noEmit` clean,
+  `biome check` exit 0, `test:reducers` 199/199, `test:i18n` 11/11, `build:static` ok.
+- Deliberately **not** touched: `spawn_task` (chat path) still has no `name`
+  parameter and still skips `goalGateCheck`; that parity change is a separate
+  decision.
+
 ## What changed
 
 - `mcp-profiles.json`: `nuclei-task` now exports

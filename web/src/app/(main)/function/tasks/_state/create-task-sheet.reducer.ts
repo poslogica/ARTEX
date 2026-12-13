@@ -13,6 +13,7 @@ import type {
   LLMProfile,
   TaskCredentialInput,
   TaskMode,
+  TaskWizardResult,
 } from "@/lib/types";
 
 // UPLOAD_MARKER labels the auto-appended block of uploaded-file paths inside the task
@@ -77,13 +78,21 @@ export type CreateTaskUpload = {
   count: number;
 };
 
-export type CreateTaskRequest = "upload" | "create";
+export type CreateTaskRequest = "upload" | "create" | "wizard";
+
+/** CreateTaskMode picks how the drawer was opened: the plain form, or the AI-assisted one. */
+export type CreateTaskMode = "plain" | "assisted";
 
 export type CreateTaskSheetState = {
   open: boolean;
+  mode: CreateTaskMode;
   form: CreateTaskForm;
   options: CreateTaskOptions;
   upload: CreateTaskUpload;
+  /** intent is the assisted mode's plain-language brief; it never becomes a form field. */
+  intent: string;
+  /** wizard is the last answer of POST /tasks/wizard (checks, or a draft that was applied). */
+  wizard: TaskWizardResult | null;
   requests: Requests<CreateTaskRequest>;
 };
 
@@ -92,6 +101,9 @@ export type CreateTaskTemplate = Pick<CreateTaskForm, "description" | "goal" | "
 export type CreateTaskSheetAction =
   | RequestAction<CreateTaskRequest>
   | { type: "openChanged"; open: boolean }
+  | { type: "openRequested"; assisted: boolean }
+  | { type: "intentChanged"; intent: string }
+  | { type: "wizardLoaded"; wizard: TaskWizardResult }
   | { type: "formFieldChanged"; patch: Partial<CreateTaskForm> }
   | { type: "templateApplied"; template: CreateTaskTemplate }
   | { type: "credentialAdded" }
@@ -126,10 +138,13 @@ export const initialCreateTaskForm: CreateTaskForm = {
 
 export const initialCreateTaskSheetState: CreateTaskSheetState = {
   open: false,
+  mode: "plain",
   form: initialCreateTaskForm,
   options: { profiles: [], companies: [] },
   upload: { count: 0 },
-  requests: createRequests(["upload", "create"]),
+  intent: "",
+  wizard: null,
+  requests: createRequests(["upload", "create", "wizard"]),
 };
 
 function withForm(state: CreateTaskSheetState, patch: Partial<CreateTaskForm>): CreateTaskSheetState {
@@ -145,7 +160,15 @@ export function createTaskSheetReducer(
   switch (action.type) {
     case "openChanged":
       if (action.open === state.open) return state;
-      return { ...state, open: action.open };
+      // Closing discards the wizard answer (the applied text stays in the form); the
+      // intent survives, so reopening assisted mode still shows what was written.
+      return action.open ? { ...state, open: true } : { ...state, open: false, wizard: null };
+    case "openRequested":
+      return { ...state, open: true, mode: action.assisted ? "assisted" : "plain", wizard: null };
+    case "intentChanged":
+      return { ...state, intent: action.intent };
+    case "wizardLoaded":
+      return { ...state, wizard: action.wizard };
     case "formFieldChanged": {
       const next = { ...state.form, ...action.patch };
       if (action.patch.taskMode === "coverage") {
@@ -153,11 +176,15 @@ export function createTaskSheetReducer(
       } else if (action.patch.coverageEnabled === false) {
         next.taskMode = "goal";
       }
-      return { ...state, form: next };
+      // The wizard's verdict describes the text it was given: once the goal or the
+      // description is edited, its check, scope and decomposition are stale, so the
+      // report goes with them and the operator re-checks instead of reading a stale pass.
+      const textChanged = action.patch.goal !== undefined || action.patch.description !== undefined;
+      return { ...state, form: next, wizard: textChanged ? null : state.wizard };
     }
     case "templateApplied":
       // A template replaces the description, so the uploaded-files note no longer applies.
-      return { ...withForm(state, action.template), upload: { ...state.upload, count: 0 } };
+      return { ...withForm(state, action.template), upload: { ...state.upload, count: 0 }, wizard: null };
     case "credentialAdded":
       return withForm(state, {
         credentials: [...state.form.credentials, { domain: "", username: "", password: "", note: "" }],
@@ -180,6 +207,14 @@ export function createTaskSheetReducer(
         upload: { ...state.upload, count: state.upload.count + action.manifestLines.length },
       };
     case "taskCreated":
-      return { ...state, open: false, form: initialCreateTaskForm, upload: { ...state.upload, count: 0 } };
+      return {
+        ...state,
+        open: false,
+        mode: "plain",
+        form: initialCreateTaskForm,
+        upload: { ...state.upload, count: 0 },
+        intent: "",
+        wizard: null,
+      };
   }
 }

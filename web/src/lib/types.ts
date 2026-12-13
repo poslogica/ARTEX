@@ -50,6 +50,53 @@ export interface Task {
   turbo?: boolean; // Turbo mode (on by default): the platform accepts this task's approvals automatically; block rules and network controls still apply
 }
 
+// ---- create-task wizard (POST /tasks/wizard) ----
+// The wizard proposes a name/description/goal for a new task and reports the
+// platform's own verdict on the text: it writes nothing and creates nothing.
+export interface TaskWizardIssue {
+  code: "too_short" | "no_target" | string;
+  message: string;
+}
+
+// TaskWizardScopeHint is one asset-scope entry the goal decomposer would register
+// from the text (minimal scope: the host the operator named, never its root domain).
+export interface TaskWizardScopeHint {
+  kind: "subdomain" | "root_domain" | "ip" | "cidr" | string;
+  value: string;
+  reason: string;
+}
+
+// TaskWizardChecks is the deterministic verdict on the text a create would carry.
+export interface TaskWizardChecks {
+  ok: boolean;
+  goal_issues: TaskWizardIssue[];
+  targetless: boolean;
+  targets: string[];
+  scope: TaskWizardScopeHint[];
+  name_len: number;
+  description_len: number;
+  goal_len: number;
+}
+
+export interface TaskWizardDraft {
+  name: string;
+  description: string;
+  goal: string;
+  goals?: { text: string; vulnclass?: string }[];
+  constraints?: { type: "deny" | "allow" | string; text: string }[];
+  notes?: string[];
+}
+
+export interface TaskWizardResult {
+  mode: "draft" | "check";
+  draft?: TaskWizardDraft;
+  checks: TaskWizardChecks;
+  warnings: string[];
+  attempts?: number;
+  model?: { profile_id?: number; name: string; model: string };
+  usage?: { input_tokens: number; output_tokens: number };
+}
+
 // TaskPlanning is the planner_progress row of GET /tasks/{id}.
 export interface TaskPlanning {
   state: "active" | "waiting" | "stalled" | "retrying" | "needs_attention" | string;
