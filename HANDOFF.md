@@ -52,7 +52,29 @@ at the new build identity, so the pins move even for unchanged layers).
 - UI: the active profile has no display name when configured from the
   environment, so the model label printed `X · X`; `modelLabel()` prints it once.
 
-### Wizard brief + one-host-one-scope (this PR)
+### Wizard brief + one-host-one-scope (#107, deployed `7717045d`)
+
+**Re-ran the task #46 brief on the deployed build** (`deepseek-flash`, 1 attempt,
+gate ok, no warnings) and created one task from the draft to watch the decomposer,
+then paused and deleted it (task 47; scope row and goal node read first):
+
+| | task #46 (before) | re-run (after) |
+| --- | --- | --- |
+| description | 765 chars, "The operator asked… The operator gave no list of forbidden operations…" | **446 chars**, addressed to the workers: "Target: … begin unauthenticated and work outward… Cover a wide range of vulnerability classes rather than hunting one class" |
+| goal | 241 chars, "deepest practical compromise" | **215 chars**, bounded: "…return the evidence verbatim from the live target: an authenticated session, or data the application does not serve to unauthenticated visitors" |
+| scope registered | `subdomain` + `root_domain` for one host | **one row**: `root_domain pentest-ground.com` |
+| decomposed goals | 1 | 1 |
+
+No operator narration, no inventory of absences, and the one "absence" that
+remained ("No credentials were supplied, so begin unauthenticated") is a fact that
+changes what a worker does — which is the distinction the prompt now draws.
+
+**Nuance worth knowing:** an apex target now registers `root_domain`, which the
+platform's convention treats as "the domain including subdomains". That was already
+the documented rule before this change (the old duplicate happened to leave a
+narrower `subdomain` row first), so nothing widened beyond spec — but an operator
+who wants the apex only should say "only this host, no subdomains".
+
 
 Task #46 (the operator's own use of the wizard, `pentest-ground.com:9000`) exposed
 two defects, both fixed here:
