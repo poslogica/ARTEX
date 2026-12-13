@@ -1385,6 +1385,30 @@ WHERE id=$2 AND exploration_id=$3 AND kind='intent' AND state='open' AND `+inten
 	return token, nil
 }
 
+// PausedIntents lists this exploration's paused intents, oldest first. It backs
+// operator actions that unblock a paused worker (a scope grant for the host its
+// last request was refused on), so those do not need the UI to resume it by hand.
+func (s *ExplorationStore) PausedIntents(limit int) ([]int64, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
+	rows, err := s.db.Query(`SELECT id FROM exploration_nodes
+WHERE exploration_id=$1 AND kind='intent' AND state='paused' ORDER BY id LIMIT $2`, s.expID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
 // ClaimPausedIntentToken is the paused->running counterpart of ClaimIntentToken
 // (the human-message path, which never goes through 'open'). It applies the same
 // column updates as CompareAndSetIntentState(id, "paused", "running") and starts
