@@ -52,6 +52,35 @@ at the new build identity, so the pins move even for unchanged layers).
 - UI: the active profile has no display name when configured from the
   environment, so the model label printed `X · X`; `modelLabel()` prints it once.
 
+### Wizard brief + one-host-one-scope (this PR)
+
+Task #46 (the operator's own use of the wizard, `pentest-ground.com:9000`) exposed
+two defects, both fixed here:
+
+- **The description narrated the operator.** With a thin brief the model padded it:
+  "The operator asked for… The operator states they hold permission… The operator
+  gave no list of forbidden operations, no rate limits and no maintenance window…".
+  ~40% was an inventory of what was NOT said, and one line ("gave no list of
+  forbidden operations") reads like permission. The wizard prompt now asks for a
+  working brief addressed to the agents, forbids narrating the operator, forbids
+  listing absences (raise a genuinely missing authorization once in `notes`
+  instead), and says two or three sentences is usually right.
+- **The task registered one host twice**: `subdomain pentest-ground.com` +
+  `root_domain pentest-ground.com`. Coverage was unaffected (two rows, one asset in
+  the ledger) but the pair contradicts itself about whether subdomains are in scope.
+  `goalsScopeTail` now branches on the **shape of the hostname** (≥3 labels →
+  subdomain, exactly 2 → root_domain) instead of on whether the target was written
+  as a URL, and says "register exactly ONE entry per target host". Backstop:
+  `AddAgentScope` keeps the first row when an agent adds the same host under the
+  other domain kind and reports `reused: true` (operator API unchanged).
+
+The backstop nearly broke a deliberate design decision: `TaskAdversarial…` /
+`TestAdversarialBenchScopeExpansionErrorMarkedPG` renames `companies` to make the
+scope read fail and asserts the add still **succeeds**, marked `expanded`. The first
+version of the dedupe propagated that error and refused the add. It now ignores the
+read error and falls through — the duplicate guard is a backstop, never a
+precondition on the write.
+
 ### spawn_task parity (#103, deployed `af168535`)
 
 The chat path now matches the web form: `spawn_task` takes an optional `name`

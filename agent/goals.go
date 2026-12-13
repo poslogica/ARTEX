@@ -56,10 +56,12 @@ const goalsScopeTail = `
 
 **Extra duty: register the test asset scope**
 Besides decomposing goals, you must also identify the **explicitly stated test asset scope** from the "task goal / task description" and register it via add_task_scope (this task's ` + taskScopeLabel + `: the denominator of asset test coverage, and the root under which auto-added hosts count). **Minimal-scope principle: register only the one target the user explicitly named — never enlarge it on your own.**
-- The goal is a URL or a host-bearing address (e.g. https://xxx.example.com/path, app.example.com) → take its **full hostname**, kind=subdomain, value=full hostname.
+- Take the target's **full hostname** first (https://xxx.example.com:9000/path → xxx.example.com), then choose the kind from the **shape of that hostname** — not from whether the target was written as a URL:
+  - three or more labels (app.example.com, a1b2c3.lab.example.net) → kind=subdomain, value=the full hostname;
+  - exactly two labels (example.com, pentest-ground.com) → kind=root_domain, value=that hostname.
   Example: goal https://a1b2c3.lab.example.net/path → kind=subdomain, value=a1b2c3.lab.example.net (**not** example.net).
   **Never** shrink a subdomain-bearing hostname to its root domain — registering all of example.com upon seeing xxx.example.com expands the scope beyond the user's target, violating the minimal-scope principle.
-- Only when the user gives a **bare root domain with no subdomain** (e.g. simply example.com), or explicitly says "the whole site / all subdomains / the entire domain" → use kind=root_domain, value=example.com.
+- **Register exactly ONE entry per target host.** Never register the same host under both subdomain and root_domain: a URL target whose hostname happens to be a bare domain (https://pentest-ground.com:9000) is root_domain, and gets no second subdomain row. Two rows for one host say contradictory things about whether subdomains are in scope.
 - A bare IP or network range → kind=ip / cidr, value=IP or CIDR.
 - Do **not** register a company scope (company) — the task has just been created and the asset system usually has no such company yet, so registration would fail; company-level scope is handled in the later plan phase.
 Other rules:

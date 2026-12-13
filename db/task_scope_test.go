@@ -93,3 +93,66 @@ func TestAddOperatorScopeReturnsTheStoredRowID(t *testing.T) {
 		t.Fatalf("scope rows = %+v, want exactly the one granted row %d", rows, first.ID)
 	}
 }
+
+// TestAddAgentScopeOneHostOneEntry pins the duplicate guard: a URL target whose
+// hostname is a bare domain made the goal decomposer register both root_domain and
+// subdomain for the same host (task #46: subdomain + root_domain
+// pentest-ground.com). Coverage was unaffected — two rows, one asset — but the pair
+// says contradictory things about whether subdomains are in scope, so an agent add
+// that names a host already registered under the other domain kind keeps the first
+// row and reports Reused.
+func TestAddAgentScopeOneHostOneEntry(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		SkipPGUnavailable(t, err)
+	}
+	defer d.Close()
+	task, err := d.CreateTaskWithOptions("scope dedupe", "goal", TaskCreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := task.ID
+	t.Cleanup(func() { _ = d.DeleteTask(task.ID) })
+
+	first, err := d.Assets().AddAgentScope(id, "subdomain", "pentest-ground.com", "the goal names it", "agent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Reused {
+		t.Fatal("the first registration reported Reused")
+	}
+	second, err := d.Assets().AddAgentScope(id, "root_domain", "pentest-ground.com", "same host, other kind", "agent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !second.Reused || second.ID != first.ID || second.Kind != "subdomain" {
+		t.Fatalf("second add = %+v, want the first row (id %d, subdomain) with Reused", second, first.ID)
+	}
+	rows, err := d.Assets().ListTaskScope(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 {
+		t.Fatalf("scope rows = %d, want 1: %+v", len(rows), rows)
+	}
+
+	// Different hosts are untouched: a real subdomain under the same apex registers.
+	sub, err := d.Assets().AddAgentScope(id, "subdomain", "api.pentest-ground.com", "a different host", "agent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sub.Reused {
+		t.Fatalf("a different host was treated as a duplicate: %+v", sub)
+	}
+	if rows, _ = d.Assets().ListTaskScope(id); len(rows) != 2 {
+		t.Fatalf("scope rows = %d, want 2", len(rows))
+	}
+
+	// The operator API keeps allowing both kinds explicitly.
+	if _, err := d.Assets().AddOperatorScope(id, "root_domain", "pentest-ground.com", "operator"); err != nil {
+		t.Fatalf("operator add failed: %v", err)
+	}
+	if rows, _ = d.Assets().ListTaskScope(id); len(rows) != 3 {
+		t.Fatalf("operator row not added: %d rows", len(rows))
+	}
+}
