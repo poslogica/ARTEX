@@ -74,7 +74,20 @@ revision**, not an operator edit:
 
 So `reseedPlannerPrompt`'s flag (`planner_prompt_compact_realistic_v2`) was consumed
 before later edits to the default landed, and those edits never reached this DB.
-**Follow-up PR** therefore replaces "reset to the default" with an **anchored patch**
+**Follow-up #110 replaced "reset to the default" with an anchored patch, deployed
+`32c70e8e` and confirmed:**
+
+```
+[prompts] planner prompt: patched in place (name the operator control, one-time)
+
+planner v2  14,696 chars  note "operator-action rule (patched in place)"
+            has "name the exact control" + "or by an operator waiver"   ✓
+            stale sentence gone                                        ✓
+            still keeps asset_neighbors and /app/skills/api-recon/...  ✓  (no reset)
+goals   v2  has the negative-branch rule                                ✓
+```
+
+The patch was designed as
 (`agent.PatchPlannerOperatorAction`): it rewrites only the completion sentence and
 inserts the "name the exact control" rule, preserving every other line, and refuses
 when the anchor is gone. A wholesale reset would have changed a dozen unrelated rules
