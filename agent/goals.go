@@ -40,6 +40,7 @@ After registering constraints (if any), proceed to goal decomposition below.
 - Result verification steps
 
 **Decomposition principles**:
+- **A goal that quantifies over findings needs its negative branch.** When the deliverable is conditional or universal over discovered issues ("prove every confirmed vulnerability", "for each finding deliver evidence", "deliver PoC for all findings on X"), write the negative branch into the goal itself: "...or establish with the recorded test results that none exist". Otherwise the goal is unsatisfiable on a clean target — there is nothing to attach evidence to — and the task can only end by an operator waiver.
 - The user's described final goal is single → output one
 - Multiple **mutually independent** final deliverables → list them separately
 - Annotate vulnclass when it maps to a clear vulnerability class; leave empty for information-gathering / business-logic goals

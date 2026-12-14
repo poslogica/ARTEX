@@ -2,7 +2,9 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -672,14 +674,16 @@ func (s *Server) seedOrchestrationTools() {
 	s.healListTaskCredentialsSchema()
 	s.seedAutoReportFindingBinding()
 	s.unbindGoalMetDefault()
-	s.reseedGoalsPrompt()             // goals prompt gains the "extract operation constraints" step → old DBs append a new default version (one-time)
-	s.reseedMainAgentPrompt()         // mainagent prompt updated to orchestration-only (no shell/file/HTTP tools) → old DBs append a new default version (one-time)
-	s.reseedAutoPrompt()              // auto prompt hardened with explicit spawn_task(seed_first_intent=true) dispatch rules (one-time)
-	s.reseedPlannerPrompt()           // planner prompt: rewrites the "zero intents" justification rules + adds quantitative acceptance checks (one-time)
-	s.reseedWorkerPrompt()            // worker prompt: evidence quotes output lines only, the command goes in detail (one-time)
-	s.seedReporterAgent()             // seeds the "report writer" agent + tool bindings + finding trigger (one-time)
-	s.upgradeReporterTriggerMessage() // backfill migration for old DBs: makes the reporter send evidence_version back (one-time)
-	s.seedFindingTrafficTools()       // adds optional evidence params and read-only evidence tools, preserving user config
+	s.reseedGoalsPrompt()                 // goals prompt gains the "extract operation constraints" step → old DBs append a new default version (one-time)
+	s.reseedMainAgentPrompt()             // mainagent prompt updated to orchestration-only (no shell/file/HTTP tools) → old DBs append a new default version (one-time)
+	s.reseedAutoPrompt()                  // auto prompt hardened with explicit spawn_task(seed_first_intent=true) dispatch rules (one-time)
+	s.reseedPlannerPrompt()               // planner prompt: rewrites the "zero intents" justification rules + adds quantitative acceptance checks (one-time)
+	s.reseedGoalsPromptNegativeBranch()   // goals prompt: conditional/universal goals carry their negative branch (one-time)
+	s.reseedPlannerPromptOperatorAction() // planner prompt: name the operator control when completion needs a human decision (one-time)
+	s.reseedWorkerPrompt()                // worker prompt: evidence quotes output lines only, the command goes in detail (one-time)
+	s.seedReporterAgent()                 // seeds the "report writer" agent + tool bindings + finding trigger (one-time)
+	s.upgradeReporterTriggerMessage()     // backfill migration for old DBs: makes the reporter send evidence_version back (one-time)
+	s.seedFindingTrafficTools()           // adds optional evidence params and read-only evidence tools, preserving user config
 	s.seedFindingWorkflowTools()
 	s.seedFindingVerificationSchema() // S1: poe_level / evidence_quotes on update_finding_report, added once per DB
 	s.seedFindingEvidenceSchema()     // optional counterevidence / confidence_rationale on report_finding, added once per DB
@@ -921,6 +925,86 @@ func (s *Server) reseedAutoPrompt() {
 		return
 	}
 	log.Printf("[prompts] auto prompt: appended a new default version (task name + dispatchable goal rules, one-time)")
+}
+
+// promptUnchangedByHash reports whether the stored prompt is still the code default
+// that shipped before a given change. The reseed migrations below only replace a
+// prompt nobody edited: the previous body is identified by its SHA-256 rather than
+// kept as a duplicate const (the planner body alone is ~10 KB), and an operator's
+// customised prompt is left exactly as written.
+func promptUnchangedByHash(cur, previousSHA256 string) bool {
+	sum := sha256.Sum256([]byte(cur))
+	return hex.EncodeToString(sum[:]) == previousSHA256
+}
+
+// reseedGoalsPromptNegativeBranch adds the "a goal that quantifies over findings
+// carries its negative branch" rule. Task #48 (a clean target) showed why: its only
+// goal demanded PoC evidence for every confirmed vulnerability, there were zero
+// findings, so nothing could be bound to it and the task could only end by an
+// operator waiver. The previous body's SHA-256 guards an edited prompt.
+func (s *Server) reseedGoalsPromptNegativeBranch() {
+	const flag = "goals_prompt_negative_branch_v1"
+	const previousSHA256 = "cf51a95afa3b88aefb3ccf842fab84bcc3f0e4016c275a1bd2fcc86a88e31ad4"
+	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
+		return
+	}
+	defer func() { _ = s.m.pg.SetSetting(flag, "true") }()
+	a, err := s.m.pg.GetAgentByKey("goals")
+	if err != nil || a == nil {
+		return // fresh DB: seedPrompts seeds the latest default directly
+	}
+	tmpl := agent.BuiltinPromptSeeds()["goals"]
+	if tmpl == "" {
+		return
+	}
+	cur, err := s.m.pg.CurrentPrompt(a.ID)
+	if err != nil || cur == tmpl {
+		return
+	}
+	if !promptUnchangedByHash(cur, previousSHA256) {
+		log.Printf("[prompts] goals prompt was edited; not reseeding (add the negative-branch rule by hand if wanted)")
+		return
+	}
+	if _, err := s.m.pg.ResetPromptToDefault(a.ID, tmpl); err != nil {
+		log.Printf("[prompts] failed to refresh goals prompt to the new default: %v", err)
+		return
+	}
+	log.Printf("[prompts] goals prompt: appended a new default version (negative branch for conditional goals, one-time)")
+}
+
+// reseedPlannerPromptOperatorAction corrects the completion sentence ("driven solely
+// by prove_goal calls") and adds the rule that a planner blocked on a human decision
+// must name the control — task #48's planner wrote "revisit when the operator accepts
+// closure" without saying that the control is the goal waiver, so the operator had to
+// ask what was wrong with a task that was in fact finished.
+func (s *Server) reseedPlannerPromptOperatorAction() {
+	const flag = "planner_prompt_operator_action_v1"
+	const previousSHA256 = "bc15f14ff9cc7fbba5dc8924ca1712bed5cfbf53ccee8afe27e21111d58d2722"
+	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
+		return
+	}
+	defer func() { _ = s.m.pg.SetSetting(flag, "true") }()
+	a, err := s.m.pg.GetAgentByKey("planner")
+	if err != nil || a == nil {
+		return
+	}
+	tmpl := agent.BuiltinPromptSeeds()["planner"]
+	if tmpl == "" {
+		return
+	}
+	cur, err := s.m.pg.CurrentPrompt(a.ID)
+	if err != nil || cur == tmpl {
+		return
+	}
+	if !promptUnchangedByHash(cur, previousSHA256) {
+		log.Printf("[prompts] planner prompt was edited; not reseeding (add the operator-action rule by hand if wanted)")
+		return
+	}
+	if _, err := s.m.pg.ResetPromptToDefault(a.ID, tmpl); err != nil {
+		log.Printf("[prompts] failed to refresh planner prompt to the new default: %v", err)
+		return
+	}
+	log.Printf("[prompts] planner prompt: appended a new default version (name the operator control, one-time)")
 }
 
 // reseedPlannerPrompt refreshes the planner prompt to [the current code default] — the default body was slimmed down and "restraint" demoted to
