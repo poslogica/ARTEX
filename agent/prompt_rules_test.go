@@ -80,3 +80,40 @@ func TestPlannerPromptNamesTheOperatorControl(t *testing.T) {
 		t.Error("plannerDefaultTmpl still claims prove_goal is the only way a goal settles")
 	}
 }
+
+// TestPatchPlannerOperatorAction covers the anchored patch used on a database whose
+// planner prompt is an older revision (this deployment's is): it must apply to the old
+// sentence, be idempotent, and refuse a body where the operator rewrote that part.
+func TestPatchPlannerOperatorAction(t *testing.T) {
+	// The current code default already carries the rule, so patching is a no-op.
+	if got, ok := PatchPlannerOperatorAction(plannerDefaultTmpl); !ok || got != plannerDefaultTmpl {
+		t.Fatal("patching the current default changed it")
+	}
+
+	// An older body: the anchor sentence, no rule.
+	old := strings.Replace(plannerDefaultTmpl,
+		plannerOperatorActionReplacement,
+		plannerOperatorActionAnchor, 1)
+	old = strings.Replace(old, "name the exact control", "N/A", 1)
+	patched, ok := PatchPlannerOperatorAction(old)
+	if !ok {
+		t.Fatal("the anchor was not found in an older body")
+	}
+	for _, want := range []string{"or by an operator waiver", "name the exact control", "waive goal #N"} {
+		if !strings.Contains(patched, want) {
+			t.Errorf("patched body missing %q", want)
+		}
+	}
+	if strings.Contains(patched, plannerOperatorActionAnchor) {
+		t.Error("the old completion sentence survived the patch")
+	}
+	// Idempotent: a second pass changes nothing.
+	if again, ok := PatchPlannerOperatorAction(patched); !ok || again != patched {
+		t.Error("the patch is not idempotent")
+	}
+
+	// A body the operator rewrote in that spot is left alone.
+	if got, ok := PatchPlannerOperatorAction("a completely rewritten planner prompt"); ok || got != "a completely rewritten planner prompt" {
+		t.Error("a rewritten prompt was patched")
+	}
+}

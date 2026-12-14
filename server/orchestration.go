@@ -972,14 +972,15 @@ func (s *Server) reseedGoalsPromptNegativeBranch() {
 	log.Printf("[prompts] goals prompt: appended a new default version (negative branch for conditional goals, one-time)")
 }
 
-// reseedPlannerPromptOperatorAction corrects the completion sentence ("driven solely
-// by prove_goal calls") and adds the rule that a planner blocked on a human decision
-// must name the control — task #48's planner wrote "revisit when the operator accepts
-// closure" without saying that the control is the goal waiver, so the operator had to
-// ask what was wrong with a task that was in fact finished.
+// reseedPlannerPromptOperatorAction applies the operator-action rule to the LIVE
+// planner body instead of resetting it to the code default. Reset was the first
+// attempt and it refused, correctly: this deployment's planner prompt is an older
+// default (it still lists the removed asset_neighbors tool and the /app/skills
+// wordlist path), so a wholesale reset would change a dozen unrelated rules. An
+// anchored patch changes only the two sentences this fix is about, and refuses when
+// the anchor is missing (the operator rewrote that part).
 func (s *Server) reseedPlannerPromptOperatorAction() {
-	const flag = "planner_prompt_operator_action_v1"
-	const previousSHA256 = "bc15f14ff9cc7fbba5dc8924ca1712bed5cfbf53ccee8afe27e21111d58d2722"
+	const flag = "planner_prompt_operator_action_v2_patch"
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}
@@ -993,18 +994,25 @@ func (s *Server) reseedPlannerPromptOperatorAction() {
 		return
 	}
 	cur, err := s.m.pg.CurrentPrompt(a.ID)
-	if err != nil || cur == tmpl {
+	if err != nil {
 		return
 	}
-	if !promptUnchangedByHash(cur, previousSHA256) {
-		log.Printf("[prompts] planner prompt was edited; not reseeding (add the operator-action rule by hand if wanted)")
+	if cur == tmpl {
+		return // fresh DB: the seeded default already carries the rule
+	}
+	patched, ok := agent.PatchPlannerOperatorAction(cur)
+	if !ok {
+		log.Printf("[prompts] planner prompt: operator-action anchor not found (rewritten?); leaving the prompt alone")
 		return
 	}
-	if _, err := s.m.pg.ResetPromptToDefault(a.ID, tmpl); err != nil {
-		log.Printf("[prompts] failed to refresh planner prompt to the new default: %v", err)
+	if patched == cur {
+		return // already applied
+	}
+	if _, err := s.m.pg.SavePrompt(a.ID, patched, "operator-action rule (patched in place)", "system"); err != nil {
+		log.Printf("[prompts] failed to save the patched planner prompt: %v", err)
 		return
 	}
-	log.Printf("[prompts] planner prompt: appended a new default version (name the operator control, one-time)")
+	log.Printf("[prompts] planner prompt: patched in place (name the operator control, one-time)")
 }
 
 // reseedPlannerPrompt refreshes the planner prompt to [the current code default] — the default body was slimmed down and "restraint" demoted to
