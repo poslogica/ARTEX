@@ -52,6 +52,45 @@ at the new build identity, so the pins move even for unchanged layers).
 - UI: the active profile has no display name when configured from the
   environment, so the model label printed `X · X`; `modelLabel()` prints it once.
 
+### Clean-target dead end (task #48) — diagnosis and fix
+
+The operator reported task #48 "everything done but the status shows running". It was
+not stuck: 298 LLM calls / 14.5M input tokens over 53 min, coverage 13/13, 11/11
+intents done, 26 facts, **0 findings**, and its close-out fact #1359 said every
+tested class came back negative. The single goal was *"For every confirmed
+vulnerability on www.callumgarland.com, deliver reproducible end-to-end PoC
+evidence"* — with zero findings there is nothing to bind evidence to, so
+`prove_goal` cannot be called and the goal stayed open. The planner sat in
+`waiting`, re-checking every heartbeat, saying "revisit when the operator accepts
+closure".
+
+**Closed the documented way:** `PATCH /api/tasks/48/goals/1323
+{"state":"abandoned","reason":…}` (the goal waiver). `WaiveGoal` counts an
+abandoned goal as settled, so the task revived itself from the pause, re-judged
+completion and reached `status=done` with `completed_at` set — one call, with the
+waiver reason and `waived_by` on the goal. So the capability the operator needed
+already existed (backend + `api.ts` + the Overview → Goal management button); what
+was missing was anyone saying so.
+
+**Two real defects behind that:**
+
+1. The planner prompt stated *"completion is driven solely by individual prove_goal
+   calls; there is no other one-click finish"* — **false**, an operator waiver
+   settles a goal too. Corrected, and a rule added: when completion depends on a
+   human decision, name the exact control ("waive goal #N in Overview → Goal
+   management to accept closure", "enable the platform DNSLog, then resume"). A
+   blocked task that only says "waiting for the operator" leaves them guessing.
+2. The decomposer produced a goal that quantifies over findings with no negative
+   branch, so a clean target can never satisfy it. The goals prompt now requires
+   the branch: *"…or establish with the recorded test results that none exist"* —
+   which a properly-provenanced negative fact can prove, so the task can finish
+   without an operator waiver.
+
+Both reseeds are **guarded by the previous body's SHA-256**
+(`promptUnchangedByHash`): only a prompt nobody edited is replaced, so a customised
+goals/planner prompt is left alone (the planner body is ~10 KB, so the guard stores
+a hash rather than a duplicate const).
+
 ### Wizard brief + one-host-one-scope (#107, deployed `7717045d`)
 
 **Re-ran the task #46 brief on the deployed build** (`deepseek-flash`, 1 attempt,
