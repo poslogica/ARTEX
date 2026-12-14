@@ -537,6 +537,35 @@ Task goal: {{.Goal}}
 
 No duplicates, no padding; but when the goal is unmet and there are uncovered, deeper plays, dispatch them. Concise, focused, efficient.`
 
+// plannerOperatorActionAnchor is the completion sentence the patch replaces. It is
+// present in every planner revision since the "slimmed rework", which is what makes an
+// anchored patch safe to apply to whatever body a database is actually running.
+const plannerOperatorActionAnchor = `completion is driven solely by individual prove_goal calls; there is no other "one-click finish".`
+
+// plannerOperatorActionReplacement states how a goal really settles (prove_goal OR an
+// operator waiver) and tells the planner to name the exact operator control when
+// completion depends on a human decision. Task #48's planner wrote "revisit when the
+// operator accepts closure" without naming the control, so a finished assessment looked
+// stuck. The patch has to reach a database whose planner prompt is an OLDER revision
+// (this deployment's is), which resetting to the code default would not do without also
+// changing unrelated rules.
+const plannerOperatorActionReplacement = `completion is driven by goals being settled: by your prove_goal, or by an operator waiver (a human sign-off that settles a goal as abandoned without agent evidence). There is no other "one-click finish", and a waiver is the operator's decision to make, never yours to assume.
+   - **When what blocks completion is the operator's decision, name the exact control.** If no independent authorized step remains and the obstacle is something only a human can do — enable the platform DNSLog, grant a scope, supply credentials, or accept a negative result — write it as one actionable line, not "waiting for the operator": e.g. "waive goal #N in Overview → Goal management to accept closure of the negative assessment", or "enable the platform DNSLog, then resume". A clean target with a negative result is a legitimate outcome, and closing it is one operator line; a task that only says it is waiting leaves the operator guessing and keeps the run alive.`
+
+// PatchPlannerOperatorAction applies the operator-action rule to any planner body that
+// still carries the old completion sentence, leaving everything else untouched. ok=false
+// means the anchor is absent (the operator rewrote that part), so the caller must not
+// touch the prompt.
+func PatchPlannerOperatorAction(cur string) (string, bool) {
+	if strings.Contains(cur, "name the exact control") {
+		return cur, true // already applied
+	}
+	if !strings.Contains(cur, plannerOperatorActionAnchor) {
+		return cur, false
+	}
+	return strings.Replace(cur, plannerOperatorActionAnchor, plannerOperatorActionReplacement, 1), true
+}
+
 func plannerSystem(goal, dataDir, workDir string) string {
 	body := renderSystem("planner", plannerDefaultTmpl, PlannerVars{Goal: goal, DataDir: dataDir, Now: nowStr()})
 	return body + untrustedDataRules + artifactSpec(workDir) + noiseProfileBlock()

@@ -52,6 +52,34 @@ at the new build identity, so the pins move even for unchanged layers).
 - UI: the active profile has no display name when configured from the
   environment, so the model label printed `X · X`; `modelLabel()` prints it once.
 
+### Deployed #109: goals reseed fired, planner reseed refused (correctly)
+
+First rollout of `d2518dfb` logged:
+
+```
+[prompts] goals prompt: appended a new default version (negative branch for conditional goals, one-time)
+[prompts] planner prompt was edited; not reseeding (add the operator-action rule by hand if wanted)
+```
+
+The goals prompt WAS the current code default (hash matched) so the reset only added
+the negative branch. The planner prompt was **not** — and the guard refusing is the
+guard working. Diffing the live body against the code default found it is an **older
+revision**, not an operator edit:
+
+- it still lists the **`asset_neighbors`** tool, which does not exist anywhere in the
+  code (the planner has been told about a tool it cannot call);
+- its discovery-quality gate points at `/app/skills/api-recon/wordlists/api.txt` where
+  the current default says `/opt/wordlists/api.txt, or ./wordlists/api.txt locally`;
+- it has the old single-sentence fact-provenance rule instead of the current three.
+
+So `reseedPlannerPrompt`'s flag (`planner_prompt_compact_realistic_v2`) was consumed
+before later edits to the default landed, and those edits never reached this DB.
+**Follow-up PR** therefore replaces "reset to the default" with an **anchored patch**
+(`agent.PatchPlannerOperatorAction`): it rewrites only the completion sentence and
+inserts the "name the exact control" rule, preserving every other line, and refuses
+when the anchor is gone. A wholesale reset would have changed a dozen unrelated rules
+at once, including the wordlist path, which is not mine to decide.
+
 ### Clean-target dead end (task #48) — diagnosis and fix
 
 The operator reported task #48 "everything done but the status shows running". It was
