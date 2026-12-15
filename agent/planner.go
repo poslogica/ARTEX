@@ -552,6 +552,16 @@ const plannerOperatorActionAnchor = `completion is driven solely by individual p
 const plannerOperatorActionReplacement = `completion is driven by goals being settled: by your prove_goal, or by an operator waiver (a human sign-off that settles a goal as abandoned without agent evidence). There is no other "one-click finish", and a waiver is the operator's decision to make, never yours to assume.
    - **When what blocks completion is the operator's decision, name the exact control.** If no independent authorized step remains and the obstacle is something only a human can do — enable the platform DNSLog, grant a scope, supply credentials, or accept a negative result — write it as one actionable line, not "waiting for the operator": e.g. "waive goal #N in Overview → Goal management to accept closure of the negative assessment", or "enable the platform DNSLog, then resume". A clean target with a negative result is a legitimate outcome, and closing it is one operator line; a task that only says it is waiting leaves the operator guessing and keeps the run alive.`
 
+// PlannerPromptIsStaleRevision reports whether a stored planner body is the older
+// revision that lists the removed asset_neighbors tool. That marker is definitive: the
+// tool exists nowhere in the code, so a body naming it is stale rather than customised.
+// Such a body also predates two rules it is missing entirely — the scoped-negative-facts
+// rule and the tool_output/operator_input provenance wording the prove_goal gate
+// actually enforces — so it is reset to the current default rather than patched.
+func PlannerPromptIsStaleRevision(cur string) bool {
+	return strings.Contains(cur, "asset_neighbors")
+}
+
 // PatchPlannerOperatorAction applies the operator-action rule to any planner body that
 // still carries the old completion sentence, leaving everything else untouched. ok=false
 // means the anchor is absent (the operator rewrote that part), so the caller must not

@@ -117,3 +117,23 @@ func TestPatchPlannerOperatorAction(t *testing.T) {
 		t.Error("a rewritten prompt was patched")
 	}
 }
+
+// TestPlannerPromptStaleRevision pins the marker that decides a reset rather than a
+// patch: naming the removed asset_neighbors tool means the body predates rules the
+// current default carries (scoped negative facts, the prove_goal provenance wording),
+// so it is stale, not customised.
+func TestPlannerPromptStaleRevision(t *testing.T) {
+	if PlannerPromptIsStaleRevision(plannerDefaultTmpl) {
+		t.Error("the current default was classified as stale")
+	}
+	stale := strings.Replace(plannerDefaultTmpl, "list_assets (pull:", "asset_neighbors, list_assets (pull:", 1)
+	if !PlannerPromptIsStaleRevision(stale) {
+		t.Error("a body naming asset_neighbors was not classified as stale")
+	}
+	if !PlannerPromptIsStaleRevision("custom prompt that still mentions asset_neighbors") {
+		t.Error("the marker should match anywhere in the body")
+	}
+	if PlannerPromptIsStaleRevision("a completely rewritten planner prompt") {
+		t.Error("an unrelated body was classified as stale")
+	}
+}

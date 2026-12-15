@@ -680,6 +680,7 @@ func (s *Server) seedOrchestrationTools() {
 	s.reseedPlannerPrompt()               // planner prompt: rewrites the "zero intents" justification rules + adds quantitative acceptance checks (one-time)
 	s.reseedGoalsPromptNegativeBranch()   // goals prompt: conditional/universal goals carry their negative branch (one-time)
 	s.reseedPlannerPromptOperatorAction() // planner prompt: name the operator control when completion needs a human decision (one-time)
+	s.reseedPlannerPromptStaleRevision()  // planner prompt: the pre-asset_neighbors-removal revision is reset (one-time)
 	s.reseedWorkerPrompt()                // worker prompt: evidence quotes output lines only, the command goes in detail (one-time)
 	s.seedReporterAgent()                 // seeds the "report writer" agent + tool bindings + finding trigger (one-time)
 	s.upgradeReporterTriggerMessage()     // backfill migration for old DBs: makes the reporter send evidence_version back (one-time)
@@ -1015,7 +1016,52 @@ func (s *Server) reseedPlannerPromptOperatorAction() {
 	log.Printf("[prompts] planner prompt: patched in place (name the operator control, one-time)")
 }
 
-// reseedPlannerPrompt refreshes the planner prompt to [the current code default] — the default body was slimmed down and "restraint" demoted to
+// reseedPlannerPromptStaleRevision resets a planner prompt that is the OLD revision
+// listing the removed asset_neighbors tool. Resetting (rather than patching) is right
+// here because that revision is missing rules outright, not just wording:
+//
+//   - "Scoped negative facts (observation_scope / scope_warning)" — that a negative
+//     result only rules out the exact (host, path, method, actor) tuple, so unscoped
+//     negatives leave the surface open. Without it a planner can over-trust a negative
+//     and stop dispatching (the failure class behind task #48's dead end).
+//   - the fact-provenance wording prove_goal actually enforces (a tool_output fact tied
+//     to a recorded tool_result, or an operator_input fact backed by a recorded message).
+//
+// The wordlist path changes with it: the old body names the api-recon skill's own
+// 1.7 KB list, the current default the 10 KB staged list at /opt/wordlists/api.txt —
+// both exist in the worker image, and the default also names ./wordlists/api.txt for
+// local runs, so it is the safer instruction. The asset_neighbors marker is definitive
+// (the tool exists nowhere in the code), so a body naming it is stale, never customised.
+func (s *Server) reseedPlannerPromptStaleRevision() {
+	const flag = "planner_prompt_reset_stale_v1"
+	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
+		return
+	}
+	defer func() { _ = s.m.pg.SetSetting(flag, "true") }()
+	a, err := s.m.pg.GetAgentByKey("planner")
+	if err != nil || a == nil {
+		return
+	}
+	tmpl := agent.BuiltinPromptSeeds()["planner"]
+	if tmpl == "" {
+		return
+	}
+	cur, err := s.m.pg.CurrentPrompt(a.ID)
+	if err != nil || cur == tmpl {
+		return
+	}
+	if !agent.PlannerPromptIsStaleRevision(cur) {
+		log.Printf("[prompts] planner prompt is not the known-stale revision; leaving it alone")
+		return
+	}
+	if _, err := s.m.pg.ResetPromptToDefault(a.ID, tmpl); err != nil {
+		log.Printf("[prompts] failed to reset the stale planner prompt: %v", err)
+		return
+	}
+	log.Printf("[prompts] planner prompt: reset the stale revision to the current default (asset_neighbors removed, scoped-negative + provenance rules restored, wordlist path updated)")
+}
+
+// reseedPlannerPrompt refreshes the planner prompt to [the current code default]// reseedPlannerPrompt refreshes the planner prompt to [the current code default] — the default body was slimmed down and "restraint" demoted to
 // dedup-only, adding "depth over coverage" and the "hard floor: with unmet goals and no running intents, output is mandatory", and bounding the re-check of negative conclusions.
 // Bump the flag below (currently v2) whenever the default changes materially so existing old DBs refresh once more. SeedPromptIfEmpty is first-insert-only; versions already in old DBs never got it, so version management
 // [appends a new version] and switches to it (ResetPromptToDefault); old versions stay in history, and users who customized can recover from the version record.

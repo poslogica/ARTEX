@@ -93,6 +93,26 @@ inserts the "name the exact control" rule, preserving every other line, and refu
 when the anchor is gone. A wholesale reset would have changed a dozen unrelated rules
 at once, including the wordlist path, which is not mine to decide.
 
+### Stale planner prompt reset (#112)
+
+The remaining staleness is now reset rather than patched, because a full diff of the
+live body against the default showed it is **missing rules outright**, not just wording:
+
+- it names **`asset_neighbors`**, a tool that exists nowhere in the code;
+- it is **missing** the "Scoped negative facts (observation_scope / scope_warning)"
+  rule — that a negative only rules out the exact (host, path, method, actor) tuple, so
+  an unscoped negative leaves the surface open. That is the over-closing failure class
+  behind a task that stops early;
+- it is **missing** the `tool_output` / `operator_input` provenance wording the
+  `prove_goal` gate actually enforces;
+- its wordlist path is the api-recon skill's own 1.7 KB list where the default names the
+  10 KB staged `/opt/wordlists/api.txt` (both verified present in `artex-worker`).
+
+Classification is the `asset_neighbors` marker: definitive, since the tool does not
+exist anywhere, so a body naming it is stale and never customised. Anything else is
+left alone, and the reset keeps the operator-action rule (#110) because the current
+default carries it.
+
 ### Clean-target dead end (task #48) — diagnosis and fix
 
 The operator reported task #48 "everything done but the status shows running". It was
