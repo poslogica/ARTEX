@@ -76,7 +76,7 @@ func (d *DB) SetDreamerEnabled(ctx context.Context, taskID int64, enabled bool) 
 	return err
 }
 
-var ErrDreamerSettingsConflict = errors.New("Dreamer settings changed")
+var ErrDreamerSettingsConflict = errors.New("dreamer settings changed")
 
 // Read the response before commit. An identical PUT must leave the lease,
 // budget and last error untouched, including when retrying a lost response.
@@ -145,7 +145,7 @@ func validateDreamerWritebacks(payload json.RawMessage, writebacks []DreamerWrit
 		} `json:"proposals"`
 	}
 	if json.Unmarshal(payload, &batch) != nil || len(batch.Proposals) != len(writebacks) {
-		return errors.New("Dreamer records do not match the candidate batch")
+		return errors.New("dreamer records do not match the candidate batch")
 	}
 	for i, wb := range writebacks {
 		text, ok := wb.Payload["summary"].(string)

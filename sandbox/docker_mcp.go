@@ -166,6 +166,10 @@ func (b *DockerBackend) ensureMCP(ctx context.Context, tc *taskContainers, name 
 	} else {
 		env = append(env, "ALL_PROXY=socks5h://"+proxyHost+":1080", "all_proxy=socks5h://"+proxyHost+":1080")
 	}
+	if len(b.cfg.ADBAllowEndpoints) > 0 {
+		socksURL := fmt.Sprintf("socks5h://%s:%d", ProxyName(tc.taskID), DefaultSocksPort)
+		env = append(env, adbClientEnv(b.cfg.ADBAllowEndpoints[0], socksURL, b.cfg.ADBSerial)...)
+	}
 	// The bridge applies only the administrator's explicit process environment.
 	binds := []string{b.hostTaskDir(ctx, tc.taskID) + ":/workspace:rw"}
 	if caHost != "" {
