@@ -6,6 +6,7 @@ FROM ${GOLANG_BASE} AS bridge
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
+COPY landlock/ ./landlock/
 COPY sandbox/ ./sandbox/
 COPY internal/managementnet/ ./internal/managementnet/
 COPY cmd/artex-mcp-bridge/ ./cmd/artex-mcp-bridge/
