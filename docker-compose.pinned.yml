@@ -3,14 +3,14 @@
 # Regenerate with: python3 scripts/pin-compose.py <project>
 services:
   artex:
-    image: artex:basewarden-hardened-v0.7.2-352-g5687ff3d-bw.2026-12-16T112210.5687ff3dc916
+    image: artex:basewarden-hardened-v0.7.2-358-g3b4a2350-bw.2026-12-16T112210.3b4a23507936
   artex-egress-proxy:
-    image: artex-egress-proxy:basewarden-v0.7.2-352-g5687ff3d-bw.2026-12-16T112210.5687ff3dc916
+    image: artex-egress-proxy:basewarden-v0.7.2-358-g3b4a2350-bw.2026-12-16T112210.3b4a23507936
   artex-runner:
-    image: artex-runner:basewarden-v0.7.2-352-g5687ff3d-bw.2026-12-16T112210.5687ff3dc916
+    image: artex-runner:basewarden-v0.7.2-358-g3b4a2350-bw.2026-12-16T112210.3b4a23507936
   artex-worker:
-    image: artex-worker:basewarden-v0.7.2-352-g5687ff3d-bw.2026-12-16T112210.5687ff3dc916
+    image: artex-worker:basewarden-v0.7.2-358-g3b4a2350-bw.2026-12-16T112210.3b4a23507936
   egress-guard:
-    image: artex-egress-guard:basewarden-v0.7.2-352-g5687ff3d-bw.2026-12-16T112210.5687ff3dc916
+    image: artex-egress-guard:basewarden-v0.7.2-358-g3b4a2350-bw.2026-12-16T112210.3b4a23507936
   postgres:
     image: basewarden-postgres-16:basewarden-16.15-bw.2026-12-16T112210.6707007ab4b8
