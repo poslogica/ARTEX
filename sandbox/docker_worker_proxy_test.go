@@ -57,6 +57,8 @@ func TestWorkerProxyFollowsRecorder(t *testing.T) {
 		case r.Method == http.MethodGet && r.URL.Path == "/networks/artex-task-6":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"Internal": true,
+				"Driver":   "bridge",
+				"Options":  map[string]string{bridgeIPv4Mode: "isolated", bridgeIPv6Mode: "isolated", bridgeInhibitIPv4: "true"},
 				"Labels":   map[string]string{LabelManagedBy: ManagedByRunner, LabelTask: "6"},
 			})
 		case r.Method == http.MethodGet && r.URL.Path == "/networks/egress-net":

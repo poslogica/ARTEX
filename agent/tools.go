@@ -499,7 +499,7 @@ func jsonResult(v any) (actool.Result, error) {
 
 func (t *ToolSet) graphOverview() actool.CoreTool {
 	return t.readExpTool("graph_overview",
-		"(Exploration graph) distilled situational summary: asset counts, sites without endpoints, frontier, findings, hints (strategic hints from the human/main agent - must be incorporated when generating intents). Planner rounds already receive this snapshot in the user message; call it on demand when you need a fresh mid-round view or from mainagent/chat.",
+		"(Exploration graph) full situational snapshot: asset counts, sites without endpoints, frontier, findings, hints (strategic hints from the human/main agent - must be incorporated when generating intents), recent_facts, recent_done_intents, cold_digests, related_tasks, and planning_continuations. Call on demand when the round prompt uses a compact control-state view, when you need a fresh mid-round snapshot, or from mainagent/chat.",
 		obj(map[string]any{}),
 		func(ctx context.Context, _ json.RawMessage) (actool.Result, error) {
 			return jsonResult(t.graphOverviewDataFor(ctx, true))
@@ -1447,6 +1447,12 @@ func (t *ToolSet) addOneIntent(it intentItem) (int64, error) {
 			return 0, fmt.Errorf("%s", b.String())
 		}
 	}
+	// Duplicate dispatch: refuse a direction an in-flight intent already
+	// covers (#1193). Prompt-only dedup let the planner run two workers
+	// on the same PoC; the server now enforces it.
+	if err := t.checkDuplicateIntent(it); err != nil {
+		return 0, err
+	}
 	payload := map[string]any{"summary": it.Summary}
 	if it.NotBefore != "" {
 		payload["not_before"] = it.NotBefore
@@ -1829,8 +1835,8 @@ func (t *ToolSet) goalMet() actool.CoreTool {
 // --- worker write tools ---
 
 func (t *ToolSet) addFinding() actool.CoreTool {
-	return writeTool("report_finding", "Record a confirmed finding, with evidence providing verifiable proof such as command output and logs. In a task context, pass the current intent_id. The returned finding_id is the standalone finding record ID; finding_node_id is the exploration node ID (the first line keeps that node number). A finding without bound traffic stays recorded and visible, but cannot close a goal via prove_goal until verified traffic matching its asset host is bound (for non-HTTP goals, prove with an observed tool_output fact tied to a recorded tool_result or an operator_input fact backed by a recorded operator message).", obj(map[string]any{
-		"vulnclass": str("vulnerability class"), "name": str("vulnerability name"), "severity": str("critical|high|medium|low"), "summary": str("finding summary"),
+	return writeRawTool("report_finding", "Record a confirmed finding, with evidence providing verifiable proof such as command output and logs. In a task context, pass the current intent_id. The returned finding_id is the standalone finding record ID; finding_node_id is the exploration node ID (the first line keeps that node number). A finding without bound traffic stays recorded and visible, but cannot close a goal via prove_goal until verified traffic matching its asset host is bound (for non-HTTP goals, prove with an observed tool_output fact tied to a recorded tool_result or an operator_input fact backed by a recorded operator message).", obj(map[string]any{
+		"vulnclass": str("vulnerability class"), "name": str("concise vulnerability name/title"), "severity": str("critical|high|medium|low"), "summary": str("finding summary"),
 		"intent_id": idp("the current task's intent id"), "asset_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "affected asset ids"},
 		"scan_id":          str("optional: scanner run id, e.g. the nuclei run_id. For an INFO-only scan, report one finding with the full run output/all matched templates and set this; do not register one finding per template."),
 		"evidence":         str("evidence/PoC text"),
@@ -1840,21 +1846,25 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 		"counterevidence":      str("optional: what you tested that did not work (variants, paths, or bypasses that were blocked or came back negative). Fill it when your confidence is not high; omitting it never blocks reporting."),
 		"confidence_rationale": str("optional: why the conclusion holds (which observation rules out the benign explanation). Fill it when your confidence is not high; omitting it never blocks reporting."),
 		"force_register":       map[string]any{"type": "boolean", "description": "optional: register even though the advisory duplicate check would suppress this finding. Use it only after a suppression when the new evidence is in fact a distinct defect (different endpoint, parameter or root cause); the suppression answer says so and names the finding it matched."},
-	}, "vulnclass", "severity", "summary"), func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
+	}, "vulnclass", "name", "severity", "summary"), func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 		var a struct {
-			VulnClass, Name, Severity, Summary, Evidence string
-			ScanID                                       string            `json:"scan_id"`
-			Counterevidence                              string            `json:"counterevidence"`
-			ConfidenceRationale                          string            `json:"confidence_rationale"`
-			ForceRegister                                bool              `json:"force_register"`
-			IntentID                                     json.RawMessage   `json:"intent_id"`
-			AssetIDs                                     []json.RawMessage `json:"asset_ids"`
-			TrafficRefs                                  []db.TrafficRef   `json:"traffic_refs"`
-			EvidenceHintID                               json.RawMessage   `json:"evidence_hint_id"`
+			VulnClass, Name, Title, Severity, Summary, Evidence string
+			ScanID                                              string            `json:"scan_id"`
+			Counterevidence                                     string            `json:"counterevidence"`
+			ConfidenceRationale                                 string            `json:"confidence_rationale"`
+			ForceRegister                                       bool              `json:"force_register"`
+			IntentID                                            json.RawMessage   `json:"intent_id"`
+			AssetIDs                                            []json.RawMessage `json:"asset_ids"`
+			TrafficRefs                                         []db.TrafficRef   `json:"traffic_refs"`
+			EvidenceHintID                                      json.RawMessage   `json:"evidence_hint_id"`
 		}
 		if err := json.Unmarshal(in, &a); err != nil {
 			return actool.Errorf(err.Error()), nil
 		}
+		if strings.TrimSpace(a.Name) == "" {
+			a.Name = a.Title
+		}
+		a.Name = db.ResolveFindingName(a.Name, a.Summary, a.VulnClass)
 		if t.ts == nil {
 			return actool.Errorf("report_finding requires a task context; from a platform conversation, hand the finding to the corresponding task via add_task_hint with the existing traffic_refs in the hint, and let the task agent register it. Already-registered findings can be bound later via bind_finding_traffic."), nil
 		}

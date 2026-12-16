@@ -31,6 +31,12 @@ const (
 	// cannot (ARTEX_* is filtered), so an agent cannot pick another task's id.
 	EnvTaskID = "ARTEX_EXEC_TASK"
 
+	// Docker worker memory limits, in MiB.
+	EnvWorkerMemoryMiB     = "ARTEX_WORKER_MEMORY_MIB"
+	DefaultWorkerMemoryMiB = 2048
+	MinWorkerMemoryMiB     = 512
+	MaxWorkerMemoryMiB     = 32768
+
 	BackendDocker     = "docker"
 	BackendKubernetes = "kubernetes"
 
@@ -144,6 +150,12 @@ var (
 	ErrBadRequest        = errors.New("sandbox runner invalid request")
 	ErrNotFound          = errors.New("sandbox task not found")
 	ErrDockerUnavailable = errors.New("sandbox runner cannot reach docker")
+	// ErrRunnerCanceled marks a runner call that ended because its own context
+	// ended: the run deadline expired or the task was canceled. The runner may
+	// be healthy, so IsUnavailable is false for it (#1295); the caller sees the
+	// context error too, through errors.Is(err, context.DeadlineExceeded) or
+	// context.Canceled.
+	ErrRunnerCanceled = errors.New("sandbox runner request canceled")
 	// ErrMissingSandboxContext marks a call that never reached the runner: the
 	// context carries no task sandbox run info (e.g. a standalone chat agent,
 	// #805). It is deliberately not runner-unavailable: the runner may be
@@ -207,11 +219,27 @@ type DeleteResponse struct {
 
 // HealthResponse is the response body for GET /v1/health.
 type HealthResponse struct {
+	// Configured mode only. An empty value means the backend did not report it.
+	LandlockMode string `json:"landlock_mode"`
+
 	OK      bool     `json:"ok"`
 	Docker  bool     `json:"docker"`
 	Workers int      `json:"workers"`
 	TaskIDs []string `json:"task_ids,omitempty"`
 	Version string   `json:"version"`
+	// LandlockABI is the ABI visible to this runner. A worker may run on
+	// a different node or under a different runtime.
+	LandlockABI int `json:"landlock_abi"`
+	// LandlockPaths lists base grants including inherited policy rights.
+	// Neither this table nor the ABI probe confirms per-worker enforcement.
+	LandlockPaths []PolicyPath `json:"landlock_paths,omitempty"`
+}
+
+// PolicyPath is one row of the admin-visible filesystem manifest.
+type PolicyPath struct {
+	Path      string `json:"path"`
+	Explicit  string `json:"explicit"`
+	Effective string `json:"effective"`
 }
 
 // PanelConfig holds panel-side sandbox configuration parsed from env.

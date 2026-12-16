@@ -1,12 +1,13 @@
 # ARTEX per-task egress allowlist proxy (HTTP/CONNECT :3128 + SOCKS5 :1080, CONTRACT.md §5).
 # Bases are ARGs so basewarden can build them locally (basewarden-*:local); the defaults are the public images,
 # so a plain `docker build` still works.
-ARG GOLANG_BASE=golang:1.26.11-bookworm@sha256:ea47ee45f1284d60f9cc09cb2c3bb4f508c256b640bd8bb30342ff13d1adcb52
+ARG GOLANG_BASE=golang:1.26.12-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff
 ARG DEBIAN_BASE=debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
 FROM --platform=$BUILDPLATFORM ${GOLANG_BASE} AS build
 WORKDIR /src
 COPY go.mod go.sum ./
+COPY landlock/ ./landlock/
 COPY sandbox/ ./sandbox/
 COPY internal/managementnet/ ./internal/managementnet/
 COPY cmd/artex-egress-proxy/ ./cmd/artex-egress-proxy/

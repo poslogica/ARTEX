@@ -118,6 +118,7 @@ type Engine struct {
 	deleting     sync.Map // taskID -> bool, delete barrier (no new task-owned writes)
 	killDataDir  string
 	killExecPriv ExecPrivilege
+	localCleanup func(string, ExecPrivilege) error
 	dropCnt      sync.Map // taskID -> *int64, running count of dropped (unpersistable) activity records
 
 	// deleteMu makes installing the delete barrier atomic with registering a new
@@ -155,6 +156,7 @@ type Engine struct {
 	plannerRound sync.Map // taskID -> int, planner round counter (for UI round separators)
 
 	// Task-level timeout (see docs/task-timeout-and-settle-design.md):
+	timeoutMu    sync.Map // taskID -> *sync.Mutex, serializes settle entry with timeout mutations and deadline cache updates
 	settling     sync.Map // taskID -> bool, the task has entered the settlement sequence (stop dispatching/claiming intents)
 	deadline     sync.Map // taskID -> int64 unix, absolute deadline (stamped on first run; 0/missing = no limit)
 	stamped      sync.Map // taskID -> bool, whether first_run_at has been stamped (once per process)
@@ -237,22 +239,34 @@ func (e *Engine) SetKillSwitchConfig(dataDir string, priv ExecPrivilege) {
 	e.killExecPriv = priv
 }
 
-func (e *Engine) killLocalTask(taskID string) {
+func (e *Engine) killLocalTask(taskID string) error {
 	taskDir := ""
 	if e.killDataDir != "" && taskID != "" {
 		taskDir = filepath.Join(e.killDataDir, "tasks", taskID)
 	}
-	_ = KillLocalTaskProcesses(taskDir, e.killExecPriv)
+	cleanup := e.localCleanup
+	if cleanup == nil {
+		cleanup = KillLocalTaskProcesses
+	}
+	err := cleanup(taskDir, e.killExecPriv)
+	if err != nil {
+		log.Printf("[pause] task %s: local process cleanup incomplete: %v", taskID, err)
+	}
+	return err
 }
 
 func (e *Engine) Pause(taskID string, cause error) {
+	_ = e.pause(taskID, cause)
+}
+
+func (e *Engine) pause(taskID string, cause error) error {
 	e.paused.Store(taskID, true)
 	e.cancelExec(taskID, cause)
 	if e.sandboxMode == sandbox.ModeRequired {
 		e.killSandboxTask(taskID)
-	} else {
-		e.killLocalTask(taskID)
+		return nil
 	}
+	return e.killLocalTask(taskID)
 }
 
 // BeginDelete installs an execution barrier before task data/files are removed.
@@ -271,7 +285,7 @@ func (e *Engine) BeginDelete(taskID string) bool {
 	if e.sandboxMode == sandbox.ModeRequired {
 		e.killSandboxTask(taskID)
 	} else {
-		e.killLocalTask(taskID)
+		_ = e.killLocalTask(taskID)
 	}
 	return true
 }
@@ -425,6 +439,7 @@ func (e *Engine) StopTask(taskID string) {
 	e.inflight.Delete(taskID)
 	e.coordStarted.Delete(taskID)
 	e.budgets.Delete(taskID)
+	e.timeoutMu.Delete(taskID)
 	e.deleteMu.Lock()
 	e.deleting.Delete(taskID)
 	e.deleteMu.Unlock()
@@ -1171,7 +1186,8 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 		}
 		// Run budget (off by default): no worker affordable any more → the forced
 		// wrap-up (once) instead of a normal round.
-		if e.budgetStop(ctx, t) {
+		ledger, stop := e.budgetStop(ctx, t)
+		if stop {
 			return
 		}
 		allowed, progressErr := t.Store.PlanningAllowed(ctx, time.Now())
@@ -1218,7 +1234,7 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 			}
 		}
 		taskIDInt, _ := strconv.ParseInt(t.ID, 10, 64)
-		pctx := e.withTaskSandbox(e.budgetRoundCtx(e.plannerGateContext(ectx, t, intercept.DefaultTargetWaitBound), t, false), t.ID)
+		pctx := e.withTaskSandbox(budgetRoundCtx(e.plannerGateContext(ectx, t, intercept.DefaultTargetWaitBound), ledger, false), t.ID)
 		resets := t.planResets.Load()
 		e.BeginLLMCall(t.ID)
 		met, reason, err := planner.Plan(pctx, taskIDInt, e.m.assets, t.Store, t.Goal, triggers, t.TargetGuard.Hooks(), emit)
@@ -1255,7 +1271,7 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 		if fp, err := t.Store.OpenGoalFingerprint(); err == nil {
 			e.goalFP.Store(t.ID, fp)
 		}
-		if e.budgetBlocksPlan(t.ID) {
+		if ledger != nil && !ledger.State().Plan {
 			t.Notify() // this round crossed the budget: settle on the next round, not at the next heartbeat
 		}
 		e.touch(t.ID)
@@ -1506,6 +1522,14 @@ func (e *Engine) intentFrontierTargets(intent *db.Node) ([]int64, []string) {
 // so a worker whose claim was taken over cannot overwrite the new claimer.
 func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *agent.Worker, intent *db.Node, token, requestID, message string) bool {
 	hasChatMessage := message != ""
+	ledger, budgetErr := e.budgetFor(t.ID)
+	if budgetErr != nil {
+		// This intent was already claimed. Park it without starting a billable run.
+		if settleErr := t.Store.SettleIntentClaim(intent.ID, token, "paused"); settleErr != nil {
+			log.Printf("[budget] task %s intent #%d: cannot persist pause: %v", t.ID, intent.ID, settleErr)
+		}
+		return true
+	}
 	e.stampFirstRun(t) // first real execution → stamp first_run_at + compute the deadline (only for tasks with a timeout)
 	e.touch(t.ID)
 	emit := func(r db.Activity) { e.emitActivity(t, r) }
@@ -1537,7 +1561,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	}
 	// Run budget (off by default): meter this run's calls; its effective budget is
 	// min(intent budget, task remaining above the wrap-up reserve).
-	workCtx, meter := e.budgetIntent(workCtx, t.ID)
+	workCtx, meter := budgetIntent(workCtx, ledger)
 	if intent.Origin == "seed" {
 		var seedOnce sync.Once
 		workCtx = agent.WithSeedWriteNotify(workCtx, func() {
@@ -1545,7 +1569,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 				t.Notify()
 			})
 		})
-		if capDur := agent.SeedIntentBudget(t.TimeoutSeconds, worker.RunTimeout()); capDur > 0 {
+		if capDur := agent.SeedIntentBudget(t.lifecycleSnapshot().TimeoutSeconds, worker.RunTimeout()); capDur > 0 {
 			workCtx = agent.WithSeedBudgetCap(workCtx, capDur)
 		}
 	}
@@ -1852,6 +1876,9 @@ func (e *Engine) runDetachedIntent(ctx context.Context, t *Task, intentID int64,
 	_, worker := e.snapshotFor(t)
 	if worker == nil {
 		return fmt.Errorf("worker not ready yet")
+	}
+	if _, err := e.budgetFor(t.ID); err != nil {
+		return err
 	}
 	node, err := t.Store.GetNode(intentID)
 	if err != nil {

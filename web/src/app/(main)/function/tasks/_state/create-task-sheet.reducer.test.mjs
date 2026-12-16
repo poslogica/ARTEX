@@ -97,3 +97,15 @@ test("editing the goal or description clears the wizard report; renaming does no
   const redesc = reduce([{ type: "formFieldChanged", patch: { description: "new background" } }], base);
   assert.equal(redesc.wizard, null);
 });
+
+test("android_apk coverage profile can be selected and resets on taskCreated", () => {
+  const selected = reduce([
+    { type: "formFieldChanged", patch: { taskMode: "coverage", coverageProfile: "android_apk" } },
+  ]);
+  assert.equal(selected.form.taskMode, "coverage");
+  assert.equal(selected.form.coverageProfile, "android_apk");
+  assert.equal(selected.form.coverageEnabled, true);
+
+  const reset = reduce([{ type: "taskCreated" }], selected);
+  assert.equal(reset.form.coverageProfile, "web_api");
+});
