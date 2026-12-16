@@ -1160,5 +1160,19 @@
     "package": "github.com/klauspost/compress",
     "reason": "Bundled in the projectdiscovery tools fetched as release assets (nuclei v3.11.1, httpx v1.13.0, katana v1.9.0, subfinder v2.17.0), all at their latest upstream releases as of 2026-12-13; not ARTEX code. Needs compress >= 1.20.2 in those tools' go.mod, so only an upstream release can clear it. Re-review at expiry or when the tools publish a release with the newer module.",
     "expires": "2027-03-13"
+  },
+  {
+    "cve": "CVE-2026-56851",
+    "image": "artex-worker:basewarden",
+    "package": "golang.org/x/text",
+    "reason": "Bundled inside frida's upstream-built Python extension (_frida.abi3.so, frida 17.32.0, its latest PyPI release): the Go binary it embeds carries golang.org/x/text v0.38.0. Not ARTEX code and not rebuildable from our source - the wheel is the only distribution. Frida 17.32.0 already fixes its embedded Go stdlib CVEs (go1.26.11) but still ships x/text 0.38.0. Re-review at expiry or when frida publishes a wheel with golang.org/x/text >= 0.41.0.",
+    "expires": "2027-03-06"
+  },
+  {
+    "cve": "CVE-2026-56852",
+    "image": "artex-worker:basewarden",
+    "package": "golang.org/x/text",
+    "reason": "Bundled inside frida's upstream-built Python extension (_frida.abi3.so, frida 17.32.0, its latest PyPI release): the Go binary it embeds carries golang.org/x/text v0.38.0. Not ARTEX code and not rebuildable from our source - the wheel is the only distribution. Frida 17.32.0 already fixes its embedded Go stdlib CVEs (go1.26.11) but still ships x/text 0.38.0. Re-review at expiry or when frida publishes a wheel with golang.org/x/text >= 0.41.0.",
+    "expires": "2027-03-06"
   }
 ]

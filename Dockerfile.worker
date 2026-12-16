@@ -63,7 +63,7 @@ ARG ANDROID_PLATFORM_TOOLS_VERSION=37.0.3
 ARG ANDROID_PLATFORM_TOOLS_SHA256=214548146cadb2ca3508143d8a1d4be4c59de5bb837253e3ede89ed74cf450d1
 # Keep FRIDA_VERSION in sync with Dockerfile.mcp-rea and sandbox/rea/package-lock.json
 # so the worker Python client and REA MCP Node binding speak the same Frida protocol.
-ARG FRIDA_VERSION=17.23.2
+ARG FRIDA_VERSION=17.32.0
 ARG FRIDA_TOOLS_VERSION=14.11.0
 RUN set -eux; \
     apt-get update; \
@@ -86,7 +86,7 @@ RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends python3-pip python3-setuptools python3-wheel; \
     printf '%s\n' \
-      "frida==${FRIDA_VERSION} --hash=sha256:ea8acf6013d2cba0d6db73d4759fd37998790f92af86d34a3e49965d390960e9 --hash=sha256:c5b6c28f7c8139c88b4139187b5698e22daf2e551435fbad42904a366a36d326 --hash=sha256:d162e70cff5cf753ff7496e2403ba7608273ae7b7b1a34626b6aa1c2bee72444 --hash=sha256:6754641238c0179b3945069fc00dee26ca0e7a8139e5b3eee69c89eb4c7ecedc" \
+      "frida==${FRIDA_VERSION} --hash=sha256:8361ff130ebee9bb5b1bcaa8cd74501b42693885a1d3967cf115f0f37dee0fed --hash=sha256:0471784c57d39fd315703dbe3615b72d76d9b1ca02e951b57c8afe7118c13513 --hash=sha256:f327be3607f4d21c728f0235fb070ad87ac30d125d01d8a79952aa6df920a8b2 --hash=sha256:2a005ae63d36d8155f24b38580196d3bb41081bfd9774db76435198bba03c702" \
       "frida-tools==${FRIDA_TOOLS_VERSION} --hash=sha256:b8c772e59502be43b76df9feccadd5d342b5ca325066dd0c2384e63fa88da921" \
       "colorama==0.4.6 --hash=sha256:4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6" \
       "prompt-toolkit==3.0.50 --hash=sha256:9b6427eb19e479d98acff65196a307c555eb567989e6d88ebbb1b509d9779198" \
