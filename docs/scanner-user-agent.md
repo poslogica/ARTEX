@@ -36,7 +36,7 @@ The origin list also applies with the target gate or noise profile off. Check th
 
 The HTTP custom tool's existing explicit User-Agent setting takes precedence over the assessment label, including an explicitly empty value. With a noise profile active, a configured `ARTEX_TARGET_USER_AGENT` can still fill an empty value. See [configuration precedence](OPS.md#2-configuration-precedence).
 
-WebFetch uses the Norma client's own User-Agent. Shell and external tools, browser traffic, model and search providers, MCP, and management calls sit outside this phase.
+WebFetch uses the Norma client's own User-Agent. Shell and external tools, browser traffic, model and search providers, MCP, and management calls sit outside this phase. The separate [target browser User-Agent pool](target-browser-user-agent.md) covers different clients and takes lower precedence than an assessment label on its listed origins.
 
 ### Manual replay
 

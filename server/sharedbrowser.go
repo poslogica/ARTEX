@@ -21,6 +21,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Autumn-27/artex/egress"
 )
 
 // The shared browser.
@@ -50,8 +52,9 @@ import (
 //     --ignore-certificate-errors.
 //   - Policy: ARTEX does not apply anti-bot stealth flags
 //     (--disable-blink-features=AutomationControlled or HeadlessChrome UA
-//     rewriting). Human verification challenges are detected and handed off to
-//     the operator via ask_operator.
+//     rewriting). A task-scoped browser User-Agent pool, when configured,
+//     is the only User-Agent override. Human verification challenges are
+//     detected and handed off to the operator via ask_operator.
 
 const (
 	sharedBrowserWidth  = 1280
@@ -300,9 +303,10 @@ func findChromium() (string, error) {
 //     TCP port so agent Bash cannot connect directly to Chromium).
 //   - Never passes --ignore-certificate-errors; trusts only ARTEX's capture CA
 //     SPKI pin (--ignore-certificate-errors-spki-list) when caSPKI is non-empty.
-//   - Never passes anti-bot stealth flags (--disable-blink-features=AutomationControlled
-//     or --user-agent HeadlessChrome rewriting).
-func sharedBrowserArgs(profileDir, proxy, caSPKI, goos string) []string {
+//   - Never passes anti-bot stealth flags (--disable-blink-features=AutomationControlled).
+//     The only --user-agent is the task's configured browser User-Agent pool
+//     variant (empty when the pool is off or the scope is not a task).
+func sharedBrowserArgs(profileDir, proxy, caSPKI, goos, userAgent string) []string {
 	args := []string{
 		"--headless=new", // a container has no display; the live view uses screencasts
 	}
@@ -334,7 +338,21 @@ func sharedBrowserArgs(profileDir, proxy, caSPKI, goos string) []string {
 		// Pin only ARTEX's recording-proxy CA public key; never disable TLS verification globally.
 		args = append(args, "--ignore-certificate-errors-spki-list="+caSPKI)
 	}
+	if userAgent != "" {
+		args = append(args, "--user-agent="+userAgent)
+	}
 	return append(args, "about:blank")
+}
+
+// sharedBrowserUserAgent returns the task's stable browser User-Agent pool
+// variant for a task profile scope. Operator and chat-session scopes keep the
+// browser's default User-Agent; the pool is per task.
+func sharedBrowserUserAgent(scope string) string {
+	taskID, ok := strings.CutPrefix(scope, "task-")
+	if !ok {
+		return ""
+	}
+	return egress.TargetBrowserUserAgentForTask(taskID)
 }
 
 // Ensure starts the browser for the given isolated profile scope (task or
@@ -418,7 +436,8 @@ func (b *sharedBrowser) launch(ctx context.Context, scope, proxy, caSPKI string)
 		return fmt.Errorf("browser profile: %w", err)
 	}
 
-	args := sharedBrowserArgs(profileDir, proxy, caSPKI, runtime.GOOS)
+	userAgent := sharedBrowserUserAgent(scope)
+	args := sharedBrowserArgs(profileDir, proxy, caSPKI, runtime.GOOS, userAgent)
 	cmd := exec.Command(exe, args...)
 	cmd.Env = agentProcessEnv(b.cfg.Priv)
 	applyExecCredential(cmd, b.cfg.Priv) // after Env: runs as the executor, HOME in its home
@@ -447,7 +466,7 @@ func (b *sharedBrowser) launch(ctx context.Context, scope, proxy, caSPKI string)
 	}
 	go b.watch(cmd, conn, exited)
 	go b.captchaLoop(conn)
-	log.Printf("[browser] shared browser up (scope %s, profile %s, pipe=%v)", scope, profileDir, sharedBrowserUsesPipe)
+	log.Printf("[browser] shared browser up (scope %s, profile %s, pipe=%v, user-agent=%q)", scope, profileDir, sharedBrowserUsesPipe, userAgent)
 	return nil
 }
 

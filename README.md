@@ -802,6 +802,13 @@ instead of falling back to a public resolver.
 target requests so defenders can correlate them with an approved assessment. See the
 [configuration and WAF triage guide](docs/scanner-user-agent.md).
 
+**Target browser User-Agent pool (opt-in):** `ARTEX_TARGET_BROWSER_USER_AGENTS=default`
+(or a custom `|`-separated list) assigns each task a stable browser-style User-Agent
+from a pool, rotating the value across tasks. The shared Chromium browser uses the same
+variant for that task. It works with the noise profile off; explicit request headers and
+the opt-in assessment label still take precedence. See the
+[browser User-Agent guide](docs/target-browser-user-agent.md).
+
 **Low-and-slow agent guidance (off by default)**: when a noise profile is set, the planner, worker,
 main agent and chat agents receive a code-owned prompt block with the profile's per-host limits and
 exact rate/delay flags for the installed scanners. It tells them to test one host at a time, back
