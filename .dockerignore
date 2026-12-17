@@ -28,6 +28,3 @@ bench/seed_v2.sh
 wordlists/.cache
 wordlists/upstream
 wordlists/seclists
-
-# generated TLS key/cert material is a host-only secret
-certs
