@@ -909,10 +909,6 @@ The frontend, API and SSE stream share port 8787 (the binary listens on `127.0.0
 default; the Docker container publishes on `127.0.0.1`), and the activity stream is same-origin by
 default, so **no `NEXT_PUBLIC_SSE_BASE` is needed**: expose 443 and keep 8787 internal.
 
-For an internal-only setup you can terminate TLS at nginx with a self-signed certificate and skip
-the browser trust ceremony; see the [self-signed HTTPS guide](docs/https-self-signed.md) for the
-checked-in certificate generator and the exact certificate settings.
-
 SSE keeps a long-lived connection with continuous pushes, so the proxy **must disable buffering**;
 otherwise the browser connects but never receives events.
 
