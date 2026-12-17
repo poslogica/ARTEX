@@ -16,12 +16,14 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/egress"
 	"github.com/gorilla/websocket"
 )
 
@@ -200,7 +202,7 @@ func TestSharedBrowserArgsHardening(t *testing.T) {
 		t.Fatal("missing CA file must return an error")
 	}
 
-	args := sharedBrowserArgs("/data/browser-profiles/task-7", "http://127.0.0.1:8788", spki, "linux")
+	args := sharedBrowserArgs("/data/browser-profiles/task-7", "http://127.0.0.1:8788", spki, "linux", "")
 	hasPipe := false
 	hasSPKI := false
 	for _, a := range args {
@@ -225,6 +227,41 @@ func TestSharedBrowserArgsHardening(t *testing.T) {
 	}
 	if !hasSPKI {
 		t.Fatalf("expected --ignore-certificate-errors-spki-list=%s, got %v", spki, args)
+	}
+}
+
+// TestSharedBrowserUserAgentPool checks that a task scope gets the same stable
+// pool variant as its target requests, while operator/chat scopes do not, and
+// that only the configured UA reaches Chromium's command line.
+func TestSharedBrowserUserAgentPool(t *testing.T) {
+	t.Setenv(egress.TargetBrowserUserAgentsEnv, "UA-one/1|UA-two/2|UA-three/3")
+	want := egress.TargetBrowserUserAgentForTask("7")
+	if want == "" {
+		t.Fatal("task 7: pool gave no User-Agent")
+	}
+	if got := sharedBrowserUserAgent("task-7"); got != want {
+		t.Fatalf("sharedBrowserUserAgent(task-7) = %q, want %q", got, want)
+	}
+	for _, scope := range []string{"operator", "session-abc", "run-abc"} {
+		if got := sharedBrowserUserAgent(scope); got != "" {
+			t.Fatalf("sharedBrowserUserAgent(%q) = %q, want empty", scope, got)
+		}
+	}
+	args := sharedBrowserArgs("/data/browser-profiles/task-7", "", "", "linux", want)
+	found := 0
+	for _, a := range args {
+		if a == "--user-agent="+want {
+			found++
+		}
+		if strings.Contains(a, "AutomationControlled") {
+			t.Fatalf("anti-bot stealth flag emitted: %v", args)
+		}
+	}
+	if found != 1 {
+		t.Fatalf("task User-Agent argument found %d times, want once: %v", found, args)
+	}
+	if got := sharedBrowserArgs("/data/browser-profiles/operator", "", "", "linux", sharedBrowserUserAgent("operator")); slices.Contains(got, "--user-agent=") {
+		t.Fatalf("no-pool scope got a User-Agent argument: %v", got)
 	}
 }
 

@@ -427,17 +427,21 @@ func Do[T any](g *Governor, ctx context.Context, u *url.URL, fn func() (T, error
 }
 
 // Transport returns base (nil: http.DefaultTransport) governed by g; off, base
-// itself. namespace names the client (a custom tool's key, "enrich"): it is
-// part of the cache key, so clients with other proxies, gates or pins never
-// share a response.
+// itself unless the per-task browser User-Agent pool is enabled, in which case
+// a thin User-Agent wrapper is still returned. namespace names the client (a
+// custom tool's key, "enrich"): it is part of the cache key, so clients with
+// other proxies, gates or pins never share a response.
 func (g *Governor) Transport(namespace string, base http.RoundTripper) http.RoundTripper {
 	if base == nil {
 		base = http.DefaultTransport
 	}
 	if g.off() {
-		return base
+		if len(TargetBrowserUserAgents()) == 0 {
+			return base
+		}
+		return &targetUserAgentTransport{base: base}
 	}
-	return &transport{g, namespace, base}
+	return &targetUserAgentTransport{base: &transport{g, namespace, base}, fallback: g.p.UserAgent}
 }
 
 type transport struct {
@@ -446,9 +450,40 @@ type transport struct {
 	base      http.RoundTripper
 }
 
+// targetUserAgentTransport fills the User-Agent of a request that carries none.
+// A task with a browser User-Agent pool enabled gets the stable variant chosen
+// for its task id (and, for the shared browser, the same variant at launch).
+// Other requests keep the single ARTEX_TARGET_USER_AGENT fallback, as before.
+// The per-task pool deliberately applies when the noise profile is off too:
+// it changes identification, not pacing.
+type targetUserAgentTransport struct {
+	base     http.RoundTripper
+	fallback string
+}
+
+func (t *targetUserAgentTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.Header.Get("User-Agent") != "" {
+		return t.base.RoundTrip(req)
+	}
+	ua := ""
+	if s, ok := intercept.TargetScopeFromContext(req.Context()); ok && s.TaskID != "" {
+		ua = TargetBrowserUserAgentForTask(s.TaskID)
+	}
+	if ua == "" {
+		ua = t.fallback
+	}
+	if ua == "" {
+		return t.base.RoundTrip(req)
+	}
+	req = req.Clone(req.Context())
+	req.Header.Set("User-Agent", ua)
+	return t.base.RoundTrip(req)
+}
+
 // Dynamic returns base (nil: http.DefaultTransport) governed by the governor
 // current at each request, for a client built once and kept: a later
-// SetProfile applies to its next request. Off, the request goes to base as is.
+// SetProfile applies to its next request. Off, the request skips pacing; the
+// per-task browser User-Agent wrapper can still apply.
 func Dynamic(namespace string, base http.RoundTripper) http.RoundTripper {
 	if base == nil {
 		base = http.DefaultTransport
@@ -468,10 +503,6 @@ func (d dynamicTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 const maxSharedBody = 2 << 20 // a larger response is neither coalesced nor cached
 
 func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if ua := t.g.p.UserAgent; ua != "" && req.Header.Get("User-Agent") == "" {
-		req = req.Clone(req.Context())
-		req.Header.Set("User-Agent", ua)
-	}
 	task := taskKey(req.Context())
 	if task == "" || req.Method != http.MethodGet || (req.Body != nil && req.Body != http.NoBody) {
 		return t.send(req)
