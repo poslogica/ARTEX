@@ -137,13 +137,20 @@ func readBoundResponse(store *evidence.Store, snap db.TrafficEvidenceSnapshot) (
 // assessFindingVerification computes the verification state of a finding from
 // its bound traffic and the quotes the agent supplied. poe is the declared POE
 // level (0 when absent). It never returns "verified" unless every rule passes.
-func (s *Server) assessFindingVerification(ctx context.Context, findingID int64, poe int, quotes []string) (status, note string) {
+//
+// Client-side (XSS) findings take a class-specific path (assessXSSVerification):
+// a quote from a response body only proves reflection, so those findings are
+// verified against a recorded browser-execution receipt instead.
+func (s *Server) assessFindingVerification(ctx context.Context, findingID int64, poe int, quotes []string, execution *findingExecutionEvidence) (status, note string) {
 	finding, err := s.m.pg.GetFinding(findingID)
 	if err != nil {
 		return db.VerificationNotAssessed, "finding read error: " + err.Error()
 	}
 	if finding == nil {
 		return db.VerificationNotAssessed, "finding not found"
+	}
+	if db.IsXSSFinding(finding.VulnClass, finding.Name) {
+		return s.assessXSSVerification(finding, poe, execution)
 	}
 	tr, err := s.m.pg.GetFindingTraffic(ctx, findingID)
 	if err != nil {
@@ -246,7 +253,7 @@ func (s *Server) seedFindingVerificationSchema() {
 	if err := json.Unmarshal(obj["properties"], &properties); err != nil {
 		return
 	}
-	for _, name := range []string{"poe_level", "evidence_quotes"} {
+	for _, name := range []string{"poe_level", "evidence_quotes", "execution_evidence"} {
 		if len(properties[name]) == 0 {
 			continue
 		}

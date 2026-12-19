@@ -532,7 +532,8 @@ type FindingProofCheck struct {
 // VerifyFindingProofForNode recomputes from current finding_traffic_bindings
 // whether the finding for nodeID has at least one real bound traffic_ref whose
 // host matches the finding's linked assets. A finding without linked assets (or
-// whose assets carry no host) is never proven.
+// whose assets carry no host) is never proven. A binding whose role is
+// "baseline" is the normal-control request and never proves a finding.
 // Each bound traffic_ref's source_traffic_id must also exist in the live
 // capture store according to exchangeExists. A nil exchangeExists or any
 // lookup error fails closed by returning an error.
@@ -562,7 +563,7 @@ func (s *ExplorationStore) VerifyFindingProofForNode(
 	_ = json.Unmarshal(assetRaw, &assetIDs)
 
 	rows, err := s.db.QueryContext(ctx, `
-SELECT COALESCE(s.source_traffic_id,''), COALESCE(s.url,'')
+SELECT COALESCE(s.source_traffic_id,''), COALESCE(s.url,''), COALESCE(b.role,'')
 FROM finding_traffic_bindings b
 JOIN traffic_evidence_snapshots s ON s.id = b.snapshot_id
 WHERE b.finding_id = $1
@@ -574,11 +575,12 @@ ORDER BY b.position, b.id`, findingID)
 	type boundSnap struct {
 		trafficID string
 		rawURL    string
+		role      string
 	}
 	var snaps []boundSnap
 	for rows.Next() {
 		var bs boundSnap
-		if err := rows.Scan(&bs.trafficID, &bs.rawURL); err != nil {
+		if err := rows.Scan(&bs.trafficID, &bs.rawURL, &bs.role); err != nil {
 			return nil, err
 		}
 		snaps = append(snaps, bs)
@@ -656,7 +658,15 @@ ORDER BY b.position, b.id`, findingID)
 	var matched []string
 	missingInCapture := false
 	hostMismatch := false
+	sawBaseline := false
 	for _, sn := range snaps {
+		// A baseline binding is the normal-control request: it shows what a
+		// benign call looks like, never that the vulnerability is real. It must
+		// not close a goal, whatever other checks the snapshot would pass.
+		if strings.EqualFold(strings.TrimSpace(sn.role), "baseline") {
+			sawBaseline = true
+			continue
+		}
 		tid := strings.TrimSpace(sn.trafficID)
 		if tid == "" {
 			missingInCapture = true
@@ -698,6 +708,8 @@ ORDER BY b.position, b.id`, findingID)
 		reason = "bound traffic host does not match any asset of the finding"
 	} else if missingInCapture {
 		reason = "bound traffic_ref does not exist in this task's capture"
+	} else if sawBaseline {
+		reason = "only baseline (normal-control) traffic is bound; a baseline cannot prove a finding"
 	}
 	return &FindingProofCheck{
 		Proven:    false,

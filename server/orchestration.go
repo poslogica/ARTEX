@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -552,14 +553,24 @@ func (s *Server) toolUpdateFindingReport() actool.CoreTool {
 			"evidence_version": map[string]any{"type": "integer", "description": "evidence version returned by get_finding_traffic; prevents the report from overwriting newer evidence changes"},
 			"poe_level":        map[string]any{"type": "integer", "description": "proof-of-exploitation level 0-4: 1 error/timing/response variation, 2 structural manipulation, 3 actual data extracted, 4 critical impact. L3 is the minimum for verified. Omit or 0 when not proven."},
 			"evidence_quotes":  map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "exact lines copied from a bound proof/verification response body (get_finding_traffic). Never from memory; the server checks each one verbatim after whitespace normalization."},
+			"execution_evidence": map[string]any{
+				"type":        "object",
+				"description": "Required for client-side (XSS) findings: a recorded browser/JS execution step in THIS task that ran the payload, plus the exact output text that shows it executed. A reflected quote from a response body proves reflection, not execution. Find the step with get_task_worker_trace / get_worker_trace. activity_id is the step_id of a browser execution/observation tool_result (browser_evaluate, browser_console_messages, browser_run_code, network/cookie/storage readback — not page-text browser_navigate/browser_snapshot) or of a playwright-cli execution subcommand (eval, console, run-code, requests, cookie-get … — not open/snapshot alone) run through Bash. If the workspace has no browser, an operator ask_operator reply (a user activity) that pasted the playwright-cli run and its output is accepted too. Quote the output line that shows execution (dialog/console text, DOM marker, evaluated result, cookie readback).",
+				"properties": map[string]any{
+					"activity_id": map[string]any{"type": "integer", "description": "step_id (activity id) of the browser/JS execution tool_result in this task's recorded trace, or of the operator ask_operator reply (user activity) that pasted the browser run"},
+					"quote":       map[string]any{"type": "string", "description": "exact text from that tool result showing the script executed; the server checks it verbatim after whitespace normalization"},
+				},
+				"required": []string{"activity_id", "quote"},
+			},
 		}, "finding_id", "report"),
 		func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
-				EvidenceVersion *int64          `json:"evidence_version"`
-				FindingID       json.RawMessage `json:"finding_id"`
-				Report          string          `json:"report"`
-				PoELevel        *int            `json:"poe_level"`
-				EvidenceQuotes  []string        `json:"evidence_quotes"`
+				EvidenceVersion   *int64          `json:"evidence_version"`
+				FindingID         json.RawMessage `json:"finding_id"`
+				Report            string          `json:"report"`
+				PoELevel          *int            `json:"poe_level"`
+				EvidenceQuotes    []string        `json:"evidence_quotes"`
+				ExecutionEvidence json.RawMessage `json:"execution_evidence"`
 			}
 			_ = json.Unmarshal(in, &a)
 			nodeID := parseProfileID(a.FindingID) // reuses the "number or numeric string" parser
@@ -595,6 +606,7 @@ func (s *Server) toolUpdateFindingReport() actool.CoreTool {
 			if err := s.findingReportWritableByCaller(ctx, finding); err != nil {
 				return actool.Errorf(err.Error()), nil
 			}
+			execEvidence := decodeFindingExecutionEvidence(a.ExecutionEvidence)
 			n, err := s.m.pg.SetFindingReportVersionByNodeID(ctx, nodeID, a.Report, a.EvidenceVersion)
 			if err != nil {
 				return actool.Errorf(err.Error()), nil
@@ -604,7 +616,7 @@ func (s *Server) toolUpdateFindingReport() actool.CoreTool {
 			}
 			// The report is saved above; verification only decides the status. A
 			// downgrade is recorded and reported, never used to drop the report.
-			status, note := s.assessFindingVerification(ctx, findingID, poe, a.EvidenceQuotes)
+			status, note := s.assessFindingVerification(ctx, findingID, poe, a.EvidenceQuotes, execEvidence)
 			if err := s.m.pg.SetFindingVerification(findingID, status, poe, note); err != nil {
 				return actool.Errorf("report saved, but verification not recorded: " + err.Error()), nil
 			}
@@ -612,7 +624,11 @@ func (s *Server) toolUpdateFindingReport() actool.CoreTool {
 			if status == db.VerificationVerified {
 				msg += fmt.Sprintf(" (POE L%d)", poe)
 			} else {
-				msg += " - " + note + "\nwarning: the report is saved but the finding is not verified. To reach verified, declare poe_level 3 or 4 and pass exact quotes copied from a bound proof/verification response body."
+				hint := "To reach verified, declare poe_level 3 or 4 and pass exact quotes copied from a bound proof/verification response body."
+				if db.IsXSSFinding(finding.VulnClass, finding.Name) {
+					hint = "To reach verified for an XSS finding, declare poe_level 3 or 4 and pass execution_evidence {activity_id, quote} from a recorded browser/JS execution step in this task (a browser execution/observation tool result, a playwright-cli execution subcommand, or an operator ask_operator reply that pasted the run); a reflected response quote alone is not execution proof."
+				}
+				msg += " - " + note + "\nwarning: the report is saved but the finding is not verified. " + hint
 			}
 			return actool.Text(msg), nil
 		})
@@ -666,11 +682,12 @@ func (s *Server) seedOrchestrationTools() {
 	s.seedPlannerDefaultBindings()
 	s.seedPlannerListAssetsBinding()
 	s.seedCompanyScopeRebind()
-	s.seedWorkerReadToolsUnbind()  // list_facts/list_companies/list_worker_traces unbound from worker's defaults (one-time)
-	s.seedGhidraRoles()            // ghidra tools/skill for the analysis roles (one-time)
-	s.seedSkillVisibilityPolicy()  // skill visibility per role (one-time)
-	s.seedWorkerReadbackRebind()   // repairs an old migration's wrong removal: re-binds search_all_worker_traces/get_worker_trace/node_detail back onto worker (one-time)
-	s.seedTaskCredentialBindings() // save/list_task_credential onto worker + pentest (one-time, #3)
+	s.seedWorkerReadToolsUnbind()        // list_facts/list_companies/list_worker_traces unbound from worker's defaults (one-time)
+	s.seedGhidraRoles()                  // ghidra tools/skill for the analysis roles (one-time)
+	s.seedSkillVisibilityPolicy()        // skill visibility per role (one-time)
+	s.seedClassPlaybookSkillVisibility() // add the S1 class playbooks to existing roles' skill sets (one-time)
+	s.seedWorkerReadbackRebind()         // repairs an old migration's wrong removal: re-binds search_all_worker_traces/get_worker_trace/node_detail back onto worker (one-time)
+	s.seedTaskCredentialBindings()       // save/list_task_credential onto worker + pentest (one-time, #3)
 	s.healListTaskCredentialsSchema()
 	s.seedAutoReportFindingBinding()
 	s.unbindGoalMetDefault()
@@ -1264,6 +1281,60 @@ func (s *Server) seedPlannerDefaultBindings() {
 	_ = s.m.pg.SetSetting(flag, "true")
 }
 
+// classPlaybookSkillNames are the vulnerability-class playbooks added to close
+// class coverage gaps (S1). They are visible to the same executing roles that
+// already see api-security / api-recon.
+var classPlaybookSkillNames = []string{
+	"xxe", "ssti", "ssrf", "nosql-injection",
+	"jwt-attacks", "insecure-deserialization", "vulnerable-components", "xss-client-side",
+}
+
+// seedClassPlaybookSkillVisibility adds the new class playbooks to existing
+// databases. seedSkillVisibilityPolicy is one-time and ran with the earlier
+// skill list, so rows for these names do not exist yet; AgentSkillNames being
+// non-empty filters skills down to the listed set, which would hide them.
+//
+// It only adds the new names to the executing roles that already have a skill
+// set: an agent with no visible skills (the normal planner/goals configuration,
+// or a role the operator stripped) is left alone, and a role made visible by a
+// later operator toggle is not second-guessed.
+func (s *Server) seedClassPlaybookSkillVisibility() {
+	const flag = "skill_visibility_class_playbooks_v1"
+	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
+		return
+	}
+	agents, err := s.m.pg.ListAgents()
+	if err != nil {
+		log.Printf("[skills] class playbooks: list agents: %v", err)
+		return
+	}
+	for _, a := range agents {
+		switch a.Key {
+		case "mainagent", "auto", "worker", "pentest":
+		default:
+			continue
+		}
+		names, err := s.m.pg.AgentSkillNames(a.ID)
+		if err != nil {
+			log.Printf("[skills] class playbooks: visibility for %s: %v", a.Key, err)
+			return
+		}
+		// Widen only a role that still carries the default execution-skill core:
+		// an agent with no visible skills, or one the operator trimmed down past
+		// api-security / api-recon, is left as configured.
+		if !slices.Contains(names, "api-security") && !slices.Contains(names, "api-recon") {
+			continue
+		}
+		for _, name := range classPlaybookSkillNames {
+			if err := s.m.pg.ToggleSkillVisibility(a.ID, name, true); err != nil {
+				log.Printf("[skills] class playbooks: enable %s for %s: %v", name, a.Key, err)
+				return
+			}
+		}
+	}
+	_ = s.m.pg.SetSetting(flag, "true")
+}
+
 // seedSkillVisibilityPolicy sets the default skill visibility per role ONCE
 // (flag-guarded): execution skills for the agents that execute, the evidence
 // skill for the report/retest roles, nothing for the planning roles. It runs
@@ -1278,6 +1349,7 @@ func (s *Server) seedSkillVisibilityPolicy() {
 		"api-recon", "api-security", "bbot-recon", "codeaudit", "finding-evidence",
 		"ghidra", "playwright-cli", "rea", "scopesentry", "third-party-code-review",
 	}
+	acting = append(acting, classPlaybookSkillNames...)
 	// The aggressive ones stay on the executor and pentest roles.
 	full := append(append([]string{}, acting...), "edr-bypass-re", "patch-diff")
 	policy := map[string][]string{
