@@ -699,6 +699,7 @@ func (s *Server) seedOrchestrationTools() {
 	s.reseedPlannerPromptOperatorAction() // planner prompt: name the operator control when completion needs a human decision (one-time)
 	s.reseedPlannerPromptStaleRevision()  // planner prompt: the pre-asset_neighbors-removal revision is reset (one-time)
 	s.reseedWorkerPrompt()                // worker prompt: evidence quotes output lines only, the command goes in detail (one-time)
+	s.reseedWorkerPromptBrowserRecovery() // worker prompt: browser-tool timeout guidance (platform retries; record blocker, no ask_operator) (one-time)
 	s.seedReporterAgent()                 // seeds the "report writer" agent + tool bindings + finding trigger (one-time)
 	s.upgradeReporterTriggerMessage()     // backfill migration for old DBs: makes the reporter send evidence_version back (one-time)
 	s.seedFindingTrafficTools()           // adds optional evidence params and read-only evidence tools, preserving user config
@@ -1154,6 +1155,36 @@ func (s *Server) reseedWorkerPrompt() {
 		return
 	}
 	log.Printf("[prompts] worker prompt: appended a new default version (evidence quotes output lines only, the command goes in detail, one-time)")
+}
+
+// reseedWorkerPromptBrowserRecovery appends the current worker default prompt
+// version to existing DBs once, adding the browser-tool timeout guidance: the
+// platform restarts a wedged shared browser and retries once; after that the
+// worker records a blocker/unverified claim and continues instead of pausing
+// the task with ask_operator. Fresh DBs seed the latest default directly and
+// need no migration.
+func (s *Server) reseedWorkerPromptBrowserRecovery() {
+	const flag = "worker_prompt_browser_recovery_v1"
+	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
+		return
+	}
+	defer func() { _ = s.m.pg.SetSetting(flag, "true") }()
+	a, err := s.m.pg.GetAgentByKey("worker")
+	if err != nil || a == nil {
+		return // fresh DB before agents exist: seedPrompts seeds the latest default
+	}
+	tmpl := agent.BuiltinPromptSeeds()["worker"]
+	if tmpl == "" {
+		return
+	}
+	if cur, err := s.m.pg.CurrentPrompt(a.ID); err == nil && cur == tmpl {
+		return
+	}
+	if _, err := s.m.pg.ResetPromptToDefault(a.ID, tmpl); err != nil {
+		log.Printf("[prompts] failed to refresh worker prompt (browser recovery guidance): %v", err)
+		return
+	}
+	log.Printf("[prompts] worker prompt: appended browser-timeout guidance (one-time)")
 }
 
 // reporterToolCallMessage must unconditionally require reading get_finding_traffic once before writing the report.
