@@ -319,8 +319,11 @@ func TestFindingWorkflowReporterBindsBeforeWritingReport(t *testing.T) {
 	}
 	off, offDef, closeOff := agent.AugmentTools(ctx, "reporter", nil)
 	defer closeOff()
-	if offDef.FindingGuidance != "" {
+	if strings.Contains(offDef.FindingGuidance, "Auto-link traffic before reporting") || strings.Contains(offDef.FindingGuidance, "Traffic evidence handoff") {
 		t.Fatal("off reporter still receives auto-binding guidance")
+	}
+	if !strings.Contains(offDef.FindingGuidance, "XSS verification") {
+		t.Fatal("off reporter lost the binding-independent XSS verification guidance")
 	}
 	for _, tool := range off {
 		if tool.Name() == "traffic_search" || tool.Name() == "traffic_get" || tool.Name() == "traffic_blob" || tool.Name() == "bind_finding_traffic" {

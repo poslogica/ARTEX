@@ -71,3 +71,80 @@ func TestBbotSkillIngestionTreatsEventsAsUntrusted(t *testing.T) {
 		}
 	}
 }
+
+// The vulnerability-class playbooks added for class coverage (S1) must
+// stay in the shipped skills tree, carry the evidence bar every class needs,
+// and keep their class-specific safe success criteria. The common markers are
+// deliberately about the evidence rules, not prose: a future edit that drops
+// "candidate is not confirmed" or the false-positive guard fails here.
+func TestShippedClassPlaybooksAreEvidenceGated(t *testing.T) {
+	dir := filepath.Join("..", "skills")
+	common := []string{
+		"## boundaries",
+		"## success criteria",
+		"## false positives",
+		"## evidence to reach verified",
+		"poe",
+		"control",
+		"evidence_quotes",
+	}
+	classMarkers := map[string][]string{
+		"xxe":                      {"doctype", "external dtd", "file://", "xinclude"},
+		"ssti":                     {"{{7*7}}", "jinja2", "twig", "freemarker"},
+		"ssrf":                     {"127.0.0.1", "169.254.169.254", "dnslog", "metadata"},
+		"nosql-injection":          {"$ne", "$gt", "$regex", "$where"},
+		"jwt-attacks":              {"alg:none", "hs256", "rs256", "kid"},
+		"insecure-deserialization": {"pickle", "unserialize", "ysoserial", "java serialization"},
+		"vulnerable-components":    {"cve", "trigger", "patched"},
+		"xss-client-side":          {"execution_evidence", "browser_evaluate", "playwright-cli", "reflected", "browser/dom execution receipt"},
+	}
+	// The list used by the visibility seed and the shipped directories must not
+	// drift: a seed name with no skill is dead weight, a skill missing from the
+	// list stays invisible on upgraded databases.
+	seeded := map[string]bool{}
+	for _, name := range classPlaybookSkillNames {
+		seeded[name] = true
+	}
+	for name, markers := range classMarkers {
+		raw, err := os.ReadFile(filepath.Join(dir, name, "SKILL.md"))
+		if err != nil {
+			t.Errorf("class playbook %s missing: %v", name, err)
+			continue
+		}
+		if !seeded[name] {
+			t.Errorf("class playbook %s is not in classPlaybookSkillNames (upgraded DBs would not see it)", name)
+		}
+		text := strings.ToLower(string(raw))
+		for _, marker := range append(append([]string{}, common...), markers...) {
+			if !strings.Contains(text, marker) {
+				t.Errorf("class playbook %s missing marker %q", name, marker)
+			}
+		}
+	}
+	for name := range seeded {
+		if _, ok := classMarkers[name]; !ok {
+			t.Errorf("classPlaybookSkillNames lists %q but the test has no marker expectation for it", name)
+		}
+	}
+}
+
+// The XSS playbook is the one class whose verified path is a browser-execution
+// receipt, not a response-body quote: it must say so and name the evidence
+// fields, or a report writer will keep relying on evidence_quotes alone.
+func TestShippedXSSPlaybookRequiresExecutionEvidence(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "skills", "xss-client-side", "SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Join(strings.Fields(string(raw)), " ")
+	for _, marker := range []string{
+		"execution_evidence",
+		"reflected payload in an HTML response is only a candidate",
+		"browser/DOM execution receipt",
+		"playwright-cli",
+	} {
+		if !strings.Contains(text, marker) {
+			t.Errorf("xss-client-side skill missing marker %q", marker)
+		}
+	}
+}

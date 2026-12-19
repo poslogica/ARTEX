@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/Autumn-27/artex/db"
@@ -173,15 +174,29 @@ func findingWorkflowTools(agentKey string, tools []actool.CoreTool) ([]actool.Co
 				desc += note
 				decorated = true
 			}
+			if tool.Name() == "report_finding" {
+				// The XSS receipt rule is independent of traffic binding: it must
+				// still reach the worker when binding is off (the default).
+				desc += "\n" + strings.TrimSpace(findingXSSWorkerGuidance)
+				decorated = true
+			}
 			if decorated {
 				tool = DecorateTool(tool, desc, schema)
 			}
 			out = append(out, tool)
 		}
-		// The standing guidance stays empty: the binding-off notes ride on the
-		// tool descriptions, so a disabled deployment keeps the same contract the
-		// PG test asserts (def.FindingGuidance == "").
-		return out, ""
+		// Traffic-binding guidance stays empty when binding is off: its notes ride
+		// on the tool descriptions. The XSS verification guidance is independent
+		// of binding and still applies to the report writer.
+		has := map[string]bool{}
+		for _, tool := range out {
+			has[tool.Name()] = true
+		}
+		guidance := ""
+		if has["update_finding_report"] {
+			guidance += findingXSSVerificationGuidance
+		}
+		return out, guidance
 	}
 	out := make([]actool.CoreTool, 0, len(tools))
 	for _, tool := range tools {
@@ -212,18 +227,19 @@ func findingWorkflowTools(agentKey string, tools []actool.CoreTool) ([]actool.Co
 	guidance := ""
 	if has["report_finding"] || has["add_task_hint"] || has["add_hint"] {
 		guidance = "\n\n**Traffic evidence handoff (optional)**: automatic binding is done by default by the report agent after the vulnerability is stored and before the report is written. Reporters should keep verification commands, key output, known real traffic IDs and their purpose in evidence, with the intent_id in the task, so the report agent can trace them; no extra packet capture is needed for binding. When Auto / Planner reports on someone's behalf, do not drop the executor's existing references. add_hint / add_task_hint can hand off via traffic_refs; explicit immediate binding via report_finding's traffic_refs / evidence_hint_id is still supported. For TCP or no-capture cases, register normally — do not guess IDs, and do not re-probe just to capture packets."
+		guidance += findingXSSWorkerGuidance
 		if has["add_task_hint"] && !has["add_hint"] {
 			guidance += "\nWhen a platform conversation has no task context, do not call report_finding directly; hand off via add_task_hint to the existing corresponding task, let the task agent register it, and verify the result with list_task_findings."
 		}
 		if has["prove_goal"] || has["goal_met"] {
-			guidance += "\nBefore judging a goal complete, finish reporting/handing off the evidence at hand. A finding only closes a goal via prove_goal once it has at least one server-verified bound traffic_ref matching its asset host (an unbound finding stays recorded and visible; non-HTTP goals close via an observed tool_output fact tied to a recorded tool_result or an operator_input fact backed by a recorded operator message). Do not end the task or cancel Workers while evidence binding is still pending."
+			guidance += "\nBefore judging a goal complete, finish reporting/handing off the evidence at hand. A finding only closes a goal via prove_goal once it has at least one server-verified bound traffic_ref matching its asset host (a baseline-role binding is the normal control and never proves; an unbound finding stays recorded and visible; non-HTTP goals close via an observed tool_output fact tied to a recorded tool_result or an operator_input fact backed by a recorded operator message). Do not end the task or cancel Workers while evidence binding is still pending."
 		}
 	}
 	if has["update_finding_report"] && has["bind_finding_traffic"] && has["get_finding_traffic"] {
 		guidance += "\n\n**Auto-link traffic before reporting (enabled)**: you are responsible for verifying and binding traffic for the vulnerability that triggered this run, then writing the report. First obtain the unambiguous finding_id and finding_node_id from the report_finding return JSON or get_task_node_detail / list_task_findings. Read the vulnerability details, the corresponding intent's execution records, and the existing evidence list, preferring the real IDs handed off by the reporter. If this verification is HTTP and the traffic tools are available, use traffic_search to filter candidates, then traffic_get to verify item by item that the request/response truly supports the vulnerability; domains and times are only for filtering and do not prove attribution. Bind the confirmed evidence in reproduction order via bind_finding_traffic(finding_id, traffic_refs), choosing baseline / proof / verification / supporting and stating the purpose. Operate only on this vulnerability — do not recreate vulnerabilities or re-probe the target. After a successful bind, call get_finding_traffic again for the latest version, read the bodies you need, then pass the version you actually read as evidence_version to update_finding_report (whose finding_id parameter still takes finding_node_id). Do not re-append existing bindings. For TCP, no-capture, unavailable tools, or no exact match, skip auto-binding, write the report from textual/command evidence with the reason stated, and never guess to force traffic in. Do not claim success when binding fails; keep the existing evidence and explain in the report why nothing was bound."
 	}
 	if has["update_finding_report"] {
-		guidance += findingVerificationGuidance
+		guidance += findingVerificationGuidance + findingXSSVerificationGuidance
 	}
 	if guidance != "" || has["get_finding_traffic"] || has["update_finding_report"] {
 		guidance += findingIDGuidance
@@ -286,3 +302,6 @@ func (t *ToolSet) findingRefsFromHint(hintID int64, explicit []db.TrafficRef) ([
 // (S1). The server downgrades any finding whose declaration does not hold up,
 // so the agent must never state a level or quote it cannot read in the bound body.
 const findingVerificationGuidance = "\n\n**Verification (S1)**: when you call update_finding_report, also declare poe_level (0-4) and evidence_quotes. poe_level 1 = error, timing or response variation; 2 = structural manipulation (boolean, UNION, parser difference); 3 = actual data extracted; 4 = critical impact (admin credentials, code execution). L3 is the minimum for a verified finding. evidence_quotes must be exact lines copied from a bound proof or verification response body (read it with get_finding_traffic first), never from memory or from the report text; the server checks each quote verbatim after whitespace normalization. If you cannot quote the proof, omit the quotes: the finding then stays unverified, which is acceptable. Do not raise poe_level to get a verified status."
+const findingXSSWorkerGuidance = "\n\n**Client-side (XSS) proof**: a reflected payload in an HTML response is a candidate, not proof that the script ran. Execute the payload in a browser (Playwright MCP or playwright-cli) and keep that browser execution step in the task trace (an evaluate/console/network/cookie readback result, not a navigate or snapshot of the reflected page); if the workspace has no browser, ask_operator for the exact playwright-cli command and keep the operator's reply (it is recorded in the trace and counts too). The report writer verifies XSS only against that recorded browser execution (execution_evidence: activity_id + exact output quote), never a response-body quote alone."
+
+const findingXSSVerificationGuidance = "\n\n**XSS verification (browser-executed)**: for an XSS finding (class or title), a reflected payload in a response body is not proof that the script ran, so evidence_quotes alone cannot verify it. XSS is verified only with execution_evidence {\"activity_id\": <step_id>, \"quote\": \"<exact output text>\"}: a recorded tool_result step in this task from a browser/JS execution tool — a browser execution/observation tool such as browser_evaluate / browser_console_messages (not page-text navigate/snapshot output), or playwright-cli with an execution subcommand (eval/console/run-code/requests, not open/snapshot alone) run through Bash — quoting the line that shows execution (dialog/console text, DOM marker, evaluated value, cookie readback). If the sandbox had no browser and the operator ran the check through ask_operator, the operator's reply (a user activity in the trace) also counts when it shows the playwright-cli/browser run and its output: cite that activity's step_id and quote its output. Find the step with list_task_worker_traces then get_task_worker_trace(task_id, intent_id[, step_ids]); activity_id is the step_id. Without a valid receipt the finding stays unverified — report it as a candidate, do not claim it is verified."

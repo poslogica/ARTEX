@@ -60,6 +60,8 @@ host-dedupe does not keep a stale "0 findings" statement.
   domains+time guesses, or quotes.**
 - **`bind_finding_traffic`** binds snapshots; roles **`baseline|proof|verification|supporting`**,
   order preserved, `note`. `proof`/`verification` for what proves it; `baseline` for before-state.
+  A `baseline` binding is the normal control and **never proves a goal** via `prove_goal`
+  (`proof`/`verification`/`supporting` on the finding's asset host can).
   Can pass `traffic_refs` on `report_finding`, or `evidence_hint_id` (local hint only; inherited
   evidence read-only cannot bind). Binding captures the **exact raw request/response**,
   content-addressed + verified; any failure rolls back the whole finding/binding.
@@ -67,6 +69,8 @@ host-dedupe does not keep a stale "0 findings" statement.
   editing; conflicts = **`ErrEvidenceConflict`**; refetch and retry. Don't edit snapshots.
 - **`update_finding_report`** writes the detailed report; **`evidence_quotes` must be exact lines
   from bound `proof`/`verification` response bodies**, verbatim after whitespace normalization.
+  Client-side (XSS) findings are different: they need a recorded browser/JS execution receipt
+  (`execution_evidence`) instead — see the `xss-client-side` skill.
   Pass current **`evidence_version`**; report version resets on evidence change
   (`report_evidence_version`); `ReportStale` → re-write. Set **PoE level** + **verification**
   honestly. `update_finding_report` is not `report_finding`; it does not create evidence.

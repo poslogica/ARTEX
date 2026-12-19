@@ -278,7 +278,12 @@ worker remains confined to the intent it claimed.
   expose to that, and keep the image current with Chromium security releases.
 - **Verified findings**: findings carry a POE level, a verification status and a note; a finding is
   `verified` only when a bound proof/response and verbatim evidence quotes support it. Gzip/deflate
-  bodies are decoded before the quote check. The findings table supports bulk status updates, and
+  bodies are decoded before the quote check. Client-side (XSS) findings are verified only against a
+  recorded browser-execution step in the task (`execution_evidence`: the `tool_result` step id and an
+  exact output quote from a browser execution/observation tool (evaluate, console, network, cookie
+  readback — not navigation/snapshot page text), a `playwright-cli` execution subcommand, or an
+  operator `ask_operator` reply that pasted the browser run) — a reflected response quote alone is
+  a candidate, not execution proof. The findings table supports bulk status updates, and
   the report and export show each finding's proof strength next to its status.
 - **Traffic replay**: open a captured exchange and replay the recorded request (method, URL,
   headers and stored body) from the traffic detail; replay stays disabled while only the body
