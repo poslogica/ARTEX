@@ -1,7 +1,9 @@
 package db
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"strings"
 )
@@ -182,4 +184,26 @@ func urlHostLower(raw string) string {
 		return ""
 	}
 	return strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+}
+
+// TaskPrimaryAssetIDs returns the task's first linked non-endpoint asset id
+// (the scoped host asset). report_finding uses it to default asset_ids when a
+// report omitted them, so fingerprint/family keys exist for every finding —
+// runs 12/13 showed early reports with asset_ids:[] that could never dedupe.
+func (s *ExplorationStore) TaskPrimaryAssetIDs(taskID int64) ([]int64, error) {
+	if s == nil || s.db == nil || taskID <= 0 {
+		return nil, nil
+	}
+	var id int64
+	err := s.db.QueryRow(`SELECT id FROM assets WHERE $1 = ANY(task_ids) AND type <> 'endpoint' ORDER BY id LIMIT 1`, taskID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = s.db.QueryRow(`SELECT id FROM assets WHERE $1 = ANY(task_ids) ORDER BY id LIMIT 1`, taskID).Scan(&id)
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return []int64{id}, nil
 }

@@ -146,7 +146,7 @@ func TestReportFindingFingerprintDedupWithoutTriageClientAndComplementsTriage(t 
 	}
 
 	// 4. force_register=true overrides deterministic fingerprint suppression.
-	forced := `{"force_register":true,"vulnclass":"sqli","severity":"high","name":"Distinct root cause on login","summary":"POST https://target.lab.local/api/login?user=admin second bug"}`
+	forced := `{"force_register":true,"force_register_reason":"distinct defect for test","vulnclass":"sqli","severity":"high","name":"Distinct root cause on login","summary":"POST https://target.lab.local/api/login?user=admin second bug"}`
 	if res := callGuardTool(t, ts.addFinding(), forced); res.IsError || strings.Contains(res.Flatten(), "duplicate_not_registered") {
 		t.Fatalf("force_register must override fingerprint suppression, got: %s", res.Flatten())
 	}
@@ -198,6 +198,10 @@ func TestFindingClassFamily(t *testing.T) {
 		"broken_access_control":                   "access_control",
 		"CSRF":                                    "csrf",
 		"Business Logic Vulnerability":            "business_logic",
+		"CWE-287: Improper Authentication":        "authentication",
+		"CWE-942: Permissive Cross-domain Policy with Untrusted Domains": "misconfiguration",
+		"CWE-693: Protection Mechanism Failure":                          "misconfiguration",
+		"CWE-841: Improper Enforcement of Behavioral Workflow":           "business_logic",
 		// Unknown labels keep their normalized own-name family (no broad guess).
 		"Custom Weird Class": "custom_weird_class",
 	}
@@ -290,7 +294,7 @@ func TestReportFindingFamilyDedupe(t *testing.T) {
 		t.Fatalf("expected 1 finding after family suppression, got %d", got)
 	}
 	// force_register escapes the loose key too.
-	forced := `{"force_register":true,"vulnclass":"SQL Injection","severity":"high","name":"Distinct search bug","summary":"GET https://target.lab.local/api/search?sort=asc is injectable via the q parameter"}`
+	forced := `{"force_register":true,"force_register_reason":"distinct defect for test","vulnclass":"SQL Injection","severity":"high","name":"Distinct search bug","summary":"GET https://target.lab.local/api/search?sort=asc is injectable via the q parameter"}`
 	if res := callGuardTool(t, ts.addFinding(), forced); res.IsError || strings.Contains(res.Flatten(), "duplicate_not_registered") {
 		t.Fatalf("force_register must escape the family key, got: %s", res.Flatten())
 	}

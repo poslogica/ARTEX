@@ -1896,9 +1896,10 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 		"evidence_hint_id": idp("optional: the hint node ID in this task corresponding to this finding; automatically carries its structured traffic_refs; cannot reference an inherited hint or another finding's hint"),
 		"traffic_refs": map[string]any{"type": "array", "description": "optional; for HTTP/HTTPS findings, first search and verify entry by entry that the requests/responses actually support the finding's conclusion, then fill in real IDs in reproduction order. For TCP and other non-HTTP findings, or when nothing was captured or no exact record is found, omit or pass [] — it does not block reporting; explain why in evidence and provide other verifiable evidence. Don't guess IDs, infer association by domain/time, or re-probe just to pad the packet count. Roles: baseline = normal control / proof = vulnerability proof / verification = supplementary verification / supporting = auxiliary evidence.",
 			"items": obj(map[string]any{"traffic_id": str("a real traffic ID returned by traffic_search"), "role": map[string]any{"type": "string", "enum": []string{"baseline", "proof", "verification", "supporting"}}, "note": str("how this traffic supports the finding's conclusion")}, "traffic_id")},
-		"counterevidence":      str("optional: what you tested that did not work (variants, paths, or bypasses that were blocked or came back negative). Fill it when your confidence is not high; omitting it never blocks reporting."),
-		"confidence_rationale": str("optional: why the conclusion holds (which observation rules out the benign explanation). Fill it when your confidence is not high; omitting it never blocks reporting."),
-		"force_register":       map[string]any{"type": "boolean", "description": "optional: register even though the advisory duplicate check would suppress this finding. Use it only after a suppression when the new evidence is in fact a distinct defect (different endpoint, parameter or root cause); the suppression answer says so and names the finding it matched."},
+		"counterevidence":       str("optional: what you tested that did not work (variants, paths, or bypasses that were blocked or came back negative). Fill it when your confidence is not high; omitting it never blocks reporting."),
+		"confidence_rationale":  str("optional: why the conclusion holds (which observation rules out the benign explanation). Fill it when your confidence is not high; omitting it never blocks reporting."),
+		"force_register":        map[string]any{"type": "boolean", "description": "optional: register even though the duplicate check would suppress this finding. Requires force_register_reason. Use it only after a suppression when the new evidence is in fact a distinct defect (different endpoint, parameter or root cause); for re-verification of the same finding call update_finding_report instead."},
+		"force_register_reason": map[string]any{"type": "string", "description": "required when force_register=true: one sentence stating why this is a distinct defect (different endpoint, parameter or root cause), not a re-verification of the finding the suppression named."},
 	}, "vulnclass", "name", "severity", "summary"), func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 		var a struct {
 			VulnClass, Name, Title, Severity, Summary, Evidence string
@@ -1906,6 +1907,7 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 			Counterevidence                                     string            `json:"counterevidence"`
 			ConfidenceRationale                                 string            `json:"confidence_rationale"`
 			ForceRegister                                       bool              `json:"force_register"`
+			ForceRegisterReason                                 string            `json:"force_register_reason"`
 			IntentID                                            json.RawMessage   `json:"intent_id"`
 			AssetIDs                                            []json.RawMessage `json:"asset_ids"`
 			TrafficRefs                                         []db.TrafficRef   `json:"traffic_refs"`
@@ -1918,6 +1920,10 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 			a.Name = a.Title
 		}
 		a.Name = db.ResolveFindingName(a.Name, a.Summary, a.VulnClass)
+		if a.ForceRegister && strings.TrimSpace(a.ForceRegisterReason) == "" {
+			return actool.Errorf("force_register requires force_register_reason: state why this is a distinct defect (a different endpoint, parameter or root cause). " +
+				"If you are re-verifying the same finding, do not re-register it — call update_finding_report with the existing finding_id (the node id the duplicate answer names) to record the new evidence."), nil
+		}
 		if t.ts == nil {
 			return actool.Errorf("report_finding requires a task context; from a platform conversation, hand the finding to the corresponding task via add_task_hint with the existing traffic_refs in the hint, and let the task agent register it. Already-registered findings can be bound later via bind_finding_traffic."), nil
 		}
@@ -1956,6 +1962,14 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 			}
 		}
 		input := db.RecordFindingInput{TaskID: t.taskID, ExplorationID: t.ts.ID(), IntentID: pid(a.IntentID), VulnClass: a.VulnClass, Name: a.Name, Severity: a.Severity, Summary: a.Summary, Evidence: a.Evidence, ScanID: a.ScanID, Worker: t.worker, AssetIDs: pidList(a.AssetIDs), Counterevidence: a.Counterevidence, ConfidenceRationale: a.ConfidenceRationale}
+		// A report that omitted asset_ids could never dedupe (the fingerprint and
+		// family keys need an asset; runs 12/13 had early reports with asset_ids:[]).
+		// Default them to the task's primary scoped asset when nothing was passed.
+		if len(input.AssetIDs) == 0 && t.ts != nil && t.taskID > 0 {
+			if ids, aerr := t.ts.TaskPrimaryAssetIDs(t.taskID); aerr == nil && len(ids) > 0 {
+				input.AssetIDs = ids
+			}
+		}
 		// Advisory dedup (agent/triage.go): a decision model answers "same defect as
 		// an already registered finding?" in one small request instead of a
 		// main-model turn. A confident duplicate is not registered a second time —
@@ -1967,7 +1981,7 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 		// advice "register it again if it is distinct" is unactionable, because the
 		// retry hits the same check and is suppressed again.
 		if a.ForceRegister {
-			slog.Info("[triage] override: force_register set, registering without duplicate check", "candidate", a.Name)
+			slog.Info("[triage] override: force_register set, registering without duplicate check", "candidate", a.Name, "reason", a.ForceRegisterReason)
 		} else if dup, ok := t.fingerprintDuplicate(input); ok {
 			res := map[string]any{
 				"duplicate_of_finding_id":      dup.FindingID,
@@ -1977,7 +1991,7 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 				"evidence_status":              "duplicate_not_registered",
 				"note": fmt.Sprintf("Deterministic fingerprint (%s) matched already registered finding_id %d (exploration node %d), so no new finding was created. "+
 					"To extend that finding with new evidence, call update_finding_report with finding_id=%d (it addresses the NODE id, not the findings-table id). "+
-					"If the new evidence is in fact a distinct defect (different endpoint, parameter or root cause), call report_finding again with force_register=true.",
+					"If the new evidence is in fact a distinct defect (different endpoint, parameter or root cause), call report_finding again with force_register=true and force_register_reason=\"<why distinct>\".",
 					dup.Fingerprint, dup.FindingID, dup.NodeID, dup.NodeID),
 			}
 			raw, _ := json.Marshal(res)
@@ -1990,7 +2004,7 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 				"evidence_status":              "duplicate_not_registered",
 				"note": fmt.Sprintf("Triage matched this finding to already registered finding_id %d (exploration node %d), so no new finding was created. "+
 					"To extend that finding, call update_finding_report with finding_id=%d (it addresses the NODE id, not the findings-table id). "+
-					"If the new evidence is in fact a distinct defect (different endpoint, parameter or root cause), call report_finding again with force_register=true.",
+					"If the new evidence is in fact a distinct defect (different endpoint, parameter or root cause), call report_finding again with force_register=true and force_register_reason=\"<why distinct>\".",
 					ans.DuplicateOf, ans.DuplicateOfNode, ans.DuplicateOfNode),
 			}
 			raw, _ := json.Marshal(res)

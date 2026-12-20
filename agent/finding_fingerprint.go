@@ -199,9 +199,11 @@ func findingClassFamily(vulnClass string) string {
 		return false
 	}
 	switch {
-	case has("sqli", "sql injection", "blind sql"):
+	// CWE-style labels ("CWE-287: Improper Authentication") seen in runs 12/13
+	// are folded into the same families as their plain-English counterparts.
+	case has("sqli", "sql injection", "blind sql", "cwe 89"):
 		return "sqli"
-	case has("xss", "cross site scripting"):
+	case has("xss", "cross site scripting", "cwe 79"):
 		return "xss"
 	case has("csrf", "cross site request forgery"):
 		return "csrf"
@@ -227,13 +229,16 @@ func findingClassFamily(vulnClass string) string {
 		return "jwt"
 	case has("information disclosure", "information leak", "data exposure", "information exposure", "sensitive data leak"):
 		return "information_disclosure"
-	case has("misconfiguration", "security configuration"):
+	case has("misconfiguration", "security configuration", "cwe 942", "cross domain policy",
+		"permissive cross domain", "cwe 693", "protection mechanism failure",
+		"content security policy", "missing csp", "missing hsts", "hsts header"):
 		return "misconfiguration"
-	case has("broken authentication", "authentication bypass", "auth bypass", "account takeover"):
+	case has("broken authentication", "authentication bypass", "auth bypass", "account takeover",
+		"improper authentication", "cwe 287", "cwe287", "authn bypass"):
 		return "authentication"
 	case has("access control", "authorization bypass", "missing authorization"):
 		return "access_control"
-	case has("business logic"):
+	case has("business logic", "cwe 841", "behavioral workflow"):
 		return "business_logic"
 	case has("weak password", "weak credential", "weak credentials"):
 		return "weak_credentials"
@@ -327,12 +332,14 @@ func normalizedFindingName(s string) string {
 //   - same title + same family (pathless, hostless reports, e.g. a JWT finding
 //     whose text mentions no URL).
 func looseFamilyFingerprint(cand, existing findingLooseIdentity) (string, bool) {
-	if cand.family == "" || cand.family != existing.family {
+	if cand.family == "" || !familyCompatible(cand.family, existing.family) {
 		return "", false
 	}
 	hostEqual := cand.host != "" && cand.host == existing.host
 	pathEqual := cand.path != "" && cand.path == existing.path
 	sameTitle := cand.name != "" && cand.name == existing.name
+	hostsCompat := hostEqual || cand.host == "" || existing.host == ""
+	pathsCompat := pathEqual || cand.path == "" || existing.path == ""
 	short := func(parts ...string) string {
 		h := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
 		return "famh:" + hex.EncodeToString(h[:8])
@@ -350,8 +357,64 @@ func looseFamilyFingerprint(cand, existing findingLooseIdentity) (string, bool) 
 	// no URL): a distinctive identical title is the only available signal.
 	case (cand.host == "" || existing.host == "") && (cand.path == "" || existing.path == "") && sameTitle && distinctiveFindingName(cand.name):
 		return short("n", cand.family, cand.name), true
+	// Title-similarity fallback for wording variants of one bug ("Wildcard CORS
+	// configuration ..." vs "Wildcard CORS misconfiguration", "JWT Authentication
+	// Bypass via alg:none" vs "JWT Algorithm Confusion - alg:none ..."): same
+	// class family, compatible host/path, and distinctive titles with enough
+	// shared tokens. Different concrete paths never reach this (pathsCompat).
+	case hostsCompat && pathsCompat && titlesSimilar(cand.name, existing.name):
+		return short("ts", cand.family, cand.host, cand.path, cand.name), true
 	}
 	return "", false
+}
+
+// familyCompatible says two class families describe the same defect class. JWT
+// and authentication are one family for loose dedupe: JWT alg:none is an
+// authentication bypass and workers label it both ways (runs 12/13).
+func familyCompatible(a, b string) bool {
+	if a == b {
+		return true
+	}
+	auth := func(f string) bool { return f == "authentication" || f == "jwt" }
+	return auth(a) && auth(b)
+}
+
+// titlesSimilar compares normalized finding titles by Dice overlap of their
+// significant tokens (stopwords dropped). Both titles must be long enough
+// (>= 24 chars) to be distinctive so generic fixtures never qualify.
+func titlesSimilar(a, b string) bool {
+	if len(a) < 24 || len(b) < 24 {
+		return false
+	}
+	ta, tb := findingTitleTokens(a), findingTitleTokens(b)
+	if len(ta) == 0 || len(tb) == 0 {
+		return false
+	}
+	common := 0
+	for tok := range ta {
+		if tb[tok] {
+			common++
+		}
+	}
+	// Dice coefficient 2*common/(|A|+|B|) >= 0.5
+	return 4*common >= len(ta)+len(tb)
+}
+
+var findingTitleStopwords = map[string]bool{
+	"a": true, "an": true, "and": true, "all": true, "at": true, "be": true, "by": true,
+	"for": true, "from": true, "in": true, "is": true, "of": true, "on": true, "or": true,
+	"that": true, "the": true, "this": true, "to": true, "via": true, "with": true,
+}
+
+func findingTitleTokens(name string) map[string]bool {
+	out := map[string]bool{}
+	for _, w := range strings.Fields(normalizedFindingName(name)) {
+		if len(w) < 2 || findingTitleStopwords[w] {
+			continue
+		}
+		out[w] = true
+	}
+	return out
 }
 
 // distinctiveFindingName guards the title-only tiers: a title must be long and
@@ -489,7 +552,53 @@ func normalizeEndpointPath(p string) string {
 	if p == "" {
 		return ""
 	}
-	return p
+	// Template concrete ids so "/api/Users/1", "/api/Users/27" and
+	// "/api/Users/{id}" all describe the same endpoint for dedupe (run 13:
+	// the 253 "/api/Users/{id}" summary and the 260 "GET /api/Users/1"
+	// evidence were the same bug but hashed to different paths).
+	segs := strings.Split(p, "/")
+	for i, seg := range segs {
+		if seg == "" {
+			continue
+		}
+		if isNumericPathSegment(seg) || isUUIDPathSegment(seg) {
+			segs[i] = "{id}"
+		}
+	}
+	return strings.Join(segs, "/")
+}
+
+// isNumericPathSegment reports whether a path segment is a bare integer id.
+func isNumericPathSegment(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// isUUIDPathSegment reports whether a path segment looks like a UUID.
+func isUUIDPathSegment(s string) bool {
+	if len(s) != 36 {
+		return false
+	}
+	for i, r := range s {
+		switch i {
+		case 8, 13, 18, 23:
+			if r != '-' {
+				return false
+			}
+		default:
+			if (r < '0' || r > '9') && (r < 'a' || r > 'f') {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func sortedQueryParamNames(rawQuery string) []string {
