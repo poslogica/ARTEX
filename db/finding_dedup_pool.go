@@ -2,6 +2,7 @@ package db
 
 import (
 	"encoding/json"
+	"net/url"
 	"strings"
 )
 
@@ -121,4 +122,64 @@ func (s *ExplorationStore) FindingDedupMetadata(findingIDs []int64) (map[int64]F
 		out[id] = FindingDedupMeta{AssetIDs: aids, Status: status}
 	}
 	return out, rows.Err()
+}
+
+// AssetHostsByIDs resolves asset ids to one lowercase host name each (port
+// stripped): an ip asset (192.168.5.242), a service asset on that host
+// (http://192.168.5.242:3000) and a domain asset all map to the same name.
+// Dedup uses this because workers report the same target under different asset
+// ids (ip vs service vs empty) and the raw id list then never matches.
+// Unresolvable ids are simply absent from the map.
+func (s *ExplorationStore) AssetHostsByIDs(ids []int64) (map[int64]string, error) {
+	out := map[int64]string{}
+	seen := map[int64]bool{}
+	args := make([]any, 0, len(ids))
+	ph := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if id <= 0 || seen[id] {
+			continue
+		}
+		seen[id] = true
+		args = append(args, id)
+		ph = append(ph, "$"+itoa(int64(len(args))))
+	}
+	if len(args) == 0 {
+		return out, nil
+	}
+	rows, err := s.db.Query(`SELECT id, COALESCE(domain,''), COALESCE(ip,''), COALESCE(url,'') FROM assets WHERE id IN (`+strings.Join(ph, ",")+`)`, args...)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var domain, ip, rawURL string
+		if err := rows.Scan(&id, &domain, &ip, &rawURL); err != nil {
+			return out, err
+		}
+		host := ""
+		if rawURL != "" {
+			host = urlHostLower(rawURL)
+		}
+		if host == "" {
+			host = strings.ToLower(strings.TrimSpace(domain))
+		}
+		if host == "" {
+			host = strings.ToLower(strings.TrimSpace(ip))
+		}
+		host = strings.TrimSuffix(host, ".")
+		if host != "" {
+			out[id] = host
+		}
+	}
+	return out, rows.Err()
+}
+
+// urlHostLower returns the lowercase host name of a URL (no port), or "".
+func urlHostLower(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
 }
