@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
@@ -197,7 +199,52 @@ func (t *sharedBrowserTool) Call(ctx context.Context, in json.RawMessage, tc *ac
 			return actool.Errorf(refusal), nil
 		}
 	}
+	res, err := t.CoreTool.Call(ctx, in, tc)
+	if t.b == nil || !browserMCPInitTimeout(res, err) {
+		return res, err
+	}
+	// A wedged shared-browser CDP session: restart the browser once and retry
+	// the call. One retry is deliberate — if this does not cure it the worker
+	// must record the claim as unverified and continue instead of waiting for a
+	// human (worker prompt: browser tool timeouts). The profile on disk is
+	// reused, so cookies/localStorage survive.
+	seq := t.b.recoverySeq()
+	restarted, rerr := t.b.recoverStuckBrowser(ctx, seq, t.Name()+" initializeServer timeout")
+	if rerr != nil {
+		log.Printf("[browser] recovery after %s failed: %v", t.Name(), rerr)
+		return res, err
+	}
+	if restarted {
+		log.Printf("[browser] %s: shared browser restarted after initializeServer timeout; retrying once", t.Name())
+		// Give playwright-mcp a moment to process the disconnect before the
+		// retry re-initializes its CDP connection.
+		select {
+		case <-ctx.Done():
+			return res, err
+		case <-time.After(300 * time.Millisecond):
+		}
+	}
+	// Re-check the gate: a recovery clears the lease/operator state.
+	if refusal := t.b.AgentGate(ctx, t.holder, t.label, t.Name()); refusal != "" {
+		return actool.Errorf(refusal), nil
+	}
 	return t.CoreTool.Call(ctx, in, tc)
+}
+
+// browserMCPInitTimeout reports whether a browser MCP tool result is the
+// playwright-mcp initializeServer timeout a wedged shared-browser CDP
+// connection produces. Only that failure is worth a browser restart; page-level
+// errors (invalid selector, blocked navigation, …) are real answers.
+func browserMCPInitTimeout(res actool.Result, err error) bool {
+	text := res.Flatten()
+	if err != nil {
+		text += "\n" + err.Error()
+	}
+	low := strings.ToLower(text)
+	if !strings.Contains(low, "initializeserver") {
+		return false
+	}
+	return strings.Contains(low, "timeout") || strings.Contains(low, "timed out")
 }
 
 // sandboxCheckBrowserInput extracts every URL argument from a browser MCP tool

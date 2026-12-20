@@ -147,6 +147,8 @@ type sharedBrowser struct {
 	proxy        string
 	caSPKI       string // SHA-256 base64 SPKI pin of ARTEX's recording CA
 	lastErr      string
+	recoverSeq   uint64                                                       // increments on every forced restart (guards concurrent recoveries)
+	relaunch     func(ctx context.Context, scope, proxy, caSPKI string) error // test override for launch during recovery
 
 	pages    map[string]*sbPage
 	sessions map[string]string // target id → flatten session id
@@ -568,6 +570,81 @@ func (b *sharedBrowser) Stop() {
 	b.launchMu.Lock()
 	defer b.launchMu.Unlock()
 	b.stopLocked()
+}
+
+// recoverySeq is the number of forced browser restarts so far. A caller that
+// gets an initializeServer timeout snapshots it before recovering: if the
+// value changed meanwhile another caller already restarted the browser and a
+// second restart is unnecessary.
+func (b *sharedBrowser) recoverySeq() uint64 {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.recoverSeq
+}
+
+// recoverStuckBrowser restarts the shared Chromium process after a browser MCP
+// call reported an initializeServer / CDP timeout (a wedged browser session,
+// for example a JS dialog left open by an interrupted handle_dialog). Unlike
+// Stop it deliberately keeps the cdpProxy alive: the caller's playwright-mcp
+// already holds a per-run endpoint token against that proxy, and the proxy
+// reads b.conn again on every new connection, so the same endpoint works after
+// the browser comes back without re-issuing tokens/clients.
+//
+// seenSeq lets concurrent callers share one restart; the bool reports whether
+// this call performed it. The task profile on disk is reused, so cookies and
+// localStorage survive the restart.
+func (b *sharedBrowser) recoverStuckBrowser(ctx context.Context, seenSeq uint64, reason string) (bool, error) {
+	b.launchMu.Lock()
+	defer b.launchMu.Unlock()
+
+	b.mu.Lock()
+	if b.recoverSeq != seenSeq || b.conn == nil {
+		b.mu.Unlock()
+		return false, nil
+	}
+	scope, proxy, caSPKI := b.profileScope, b.proxy, b.caSPKI
+	conn, cmd := b.conn, b.cmd
+	b.conn, b.cmd = nil, nil
+	b.pages = map[string]*sbPage{}
+	b.sessions = map[string]string{}
+	b.captcha = map[string]sbCaptcha{}
+	b.viewed, b.castSess = "", ""
+	b.operator, b.operatorSince = false, time.Time{}
+	b.recoverSeq++
+	b.lastErr = ""
+	b.mu.Unlock()
+
+	if conn != nil {
+		conn.Close()
+	}
+	if cmd != nil && cmd.Process != nil {
+		_ = cmd.Process.Kill()
+	}
+	// Do NOT close b.cdpProxy here — see the doc comment above.
+	// The caller's context may already be cancelled when a tool call was
+	// interrupted; recover with a bounded context derived from it anyway.
+	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 90*time.Second)
+	if rctx.Err() != nil { // defensive: WithoutCancel never carries a deadline
+		rctx, cancel = context.WithTimeout(context.Background(), 90*time.Second)
+	}
+	var err error
+	if b.relaunch != nil {
+		err = b.relaunch(rctx, scope, proxy, caSPKI)
+	} else {
+		err = b.launch(rctx, scope, proxy, caSPKI)
+	}
+	cancel()
+	b.mu.Lock()
+	if err != nil {
+		b.lastErr = "recover: " + err.Error()
+	}
+	b.mu.Unlock()
+	b.broadcastStatus()
+	if err != nil {
+		return true, fmt.Errorf("restart shared browser: %w", err)
+	}
+	log.Printf("[browser] shared browser restarted after %s", reason)
+	return true, nil
 }
 
 // Running reports whether the browser is up.
