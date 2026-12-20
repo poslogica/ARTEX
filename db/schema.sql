@@ -1264,6 +1264,13 @@ ALTER TABLE findings ADD COLUMN IF NOT EXISTS name   TEXT NOT NULL DEFAULT '';
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS report TEXT NOT NULL DEFAULT '';
 -- The canonical finding a duplicate was merged into (S4 merge_findings).
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS duplicate_of BIGINT;
+-- S5 report materialisation: the deliverable Markdown snapshot, written at task completion.
+CREATE TABLE IF NOT EXISTS task_reports (
+    task_id      BIGINT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+    markdown     TEXT NOT NULL,
+    trigger      TEXT NOT NULL DEFAULT '',
+    generated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 CREATE INDEX IF NOT EXISTS idx_findings_task ON findings(task_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_findings_time ON findings(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_findings_status ON findings(status, created_at DESC);
