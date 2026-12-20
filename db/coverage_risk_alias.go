@@ -64,6 +64,27 @@ var coverageRiskAreaAliases = map[string][]string{
 	"secret leakage":                                     {"secrets_leakage"},
 	"secrets exposure":                                   {"secrets_leakage"},
 	"secret exposure":                                    {"secrets_leakage"},
+
+	// S6: new web_api profile classes and their readable labels.
+	"server side template injection":     {"ssti"},
+	"template injection":                 {"ssti"},
+	"xml external entity":                {"xxe"},
+	"xml external entities":              {"xxe"},
+	"nosql injection":                    {"nosql_injection"},
+	"nosql":                              {"nosql_injection"},
+	"nosqli":                             {"nosql_injection"},
+	"insecure deserialization":           {"insecure_deserialization"},
+	"deserialization":                    {"insecure_deserialization"},
+	"unsafe deserialization":             {"insecure_deserialization"},
+	"file upload":                        {"file_upload"},
+	"unrestricted file upload":           {"file_upload"},
+	"arbitrary file upload":              {"file_upload"},
+	"vulnerable components":              {"vulnerable_components"},
+	"vulnerable and outdated components": {"vulnerable_components"},
+	"outdated components":                {"vulnerable_components"},
+	"jwt session forgery":                {"jwt_session_forgery"},
+	"jwt algorithm confusion":            {"jwt_session_forgery"},
+	"open redirect":                      {"open_redirect"},
 }
 
 func canonicalRiskAliasKey(norm string) string {

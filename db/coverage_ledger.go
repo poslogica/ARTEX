@@ -430,6 +430,13 @@ var riskClassAliases = map[string]string{
 	"ssti": "server side template injection",
 	"dos":  "denial of service",
 	"mitm": "man in the middle",
+	// S6 additions: vocabulary for the expanded web_api profile.
+	"nosqli":          "nosql injection",
+	"nosql":           "nosql injection",
+	"deserialization": "insecure deserialization",
+	"deserialisation": "insecure deserialization",
+	"jwt":             "json web token",
+	"openredirect":    "open redirect",
 }
 
 // riskClassTokens folds a class label to the words it carries: lower case, every
