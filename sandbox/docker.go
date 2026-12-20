@@ -1002,7 +1002,7 @@ func (b *DockerBackend) localRecorderDir(taskID string) string {
 // profiles exist. The recorder chains to the task egress proxy, so the existing
 // scope and never-list policy still decide every target. Only its CA
 // certificate is ever mounted into an MCP container.
-func (b *DockerBackend) ensureRecorder(ctx context.Context, tc *taskContainers) error {
+func (b *DockerBackend) ensureRecorder(ctx context.Context, tc *taskContainers, scopeOrigins []origin.Origin) error {
 	// No profiles, or no recorder image configured: nothing to record with. The
 	// MCP containers then use the task egress proxy directly, as before.
 	if len(b.cfg.MCPProfiles) == 0 || b.cfg.RecorderImage == "" {
@@ -1027,6 +1027,9 @@ func (b *DockerBackend) ensureRecorder(ctx context.Context, tc *taskContainers) 
 			"ARTEX_MCP_RECORDER_DIR=/data/traffic",
 			"ARTEX_MCP_RECORDER_ADDR=:3128",
 			"ARTEX_MCP_RECORDER_UPSTREAM=" + upstream,
+			// Declared target origins: the recorder answers an out-of-origin
+			// port with an explicit 403 instead of an upstream-connect 502.
+			"ARTEX_SCOPE_ORIGINS=" + formatScopeOrigins(scopeOrigins),
 		},
 		"Labels": map[string]string{
 			LabelTask:      tc.taskID,
@@ -1458,7 +1461,7 @@ func (b *DockerBackend) ensureTaskStateCapture(ctx context.Context, tc *taskCont
 			tc.proxyExtraHosts = ""
 		}
 		if proxyOK {
-			if err := b.ensureRecorder(ctx, tc); err != nil {
+			if err := b.ensureRecorder(ctx, tc, scopeOrigins); err != nil {
 				return nil, err
 			}
 			if err := b.ensureWorkerStarted(ctx, tc); err != nil {
@@ -1608,7 +1611,7 @@ func (b *DockerBackend) ensureTaskStateCapture(ctx context.Context, tc *taskCont
 
 	// The task recorder must be up before any MCP container is created: the MCP
 	// container receives only its CA certificate and its proxy address.
-	if err := b.ensureRecorder(ctx, tc); err != nil {
+	if err := b.ensureRecorder(ctx, tc, scopeOrigins); err != nil {
 		return nil, err
 	}
 

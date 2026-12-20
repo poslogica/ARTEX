@@ -33,6 +33,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/origin"
 	"github.com/Autumn-27/artex/traffic/rewrite"
 	"github.com/Autumn-27/norma/permission"
 	actool "github.com/Autumn-27/norma/tool"
@@ -285,6 +286,13 @@ type Traffic struct {
 	// transparent-passthrough paths honor it (go-mitmproxy's getUpstreamConn),
 	// so no host escapes it. Hot-swappable at runtime via SetUpstreamProxy.
 	upstream atomic.Pointer[url.URL]
+	// originGuard is the task's declared target origins (S3). When set, the
+	// recorder answers 403 with the policy reason itself for a CONNECT/fetch to
+	// another port of a declared host: go-mitmproxy turns an upstream egress
+	// proxy's CONNECT refusal into an empty 502, which hid the denial from the
+	// worker. The egress proxy remains the authority; this only surfaces the
+	// same declared-origin rule before an upstream attempt.
+	originGuard atomic.Pointer[[]origin.Origin]
 	// Upstream routes of the client connections (capture.go). conns maps the
 	// peer address of each live client connection to its ClientConn.Id, and
 	// routes maps that id to the connection's *upstreamRoute once its first
@@ -685,6 +693,88 @@ func (t *Traffic) runBeforeRead() {
 // it, restoring direct dialing. The change is atomic and takes effect on the next
 // connection — no restart, no proxy rebuild. go-mitmproxy dials all three schemes
 // itself, so socks5 works uniformly here regardless of the target tool.
+// SetOriginGuard installs the declared-origin guard used to refuse out-of-origin
+// ports with an explicit 403 before the upstream egress proxy is asked. nil or
+// an empty list disables it.
+func (t *Traffic) SetOriginGuard(origins []origin.Origin) {
+	if len(origins) == 0 {
+		t.originGuard.Store(nil)
+		return
+	}
+	cp := append([]origin.Origin(nil), origins...)
+	t.originGuard.Store(&cp)
+}
+
+// originDriftDenied returns the same explainable denial the egress policy uses
+// when host:port is outside the task's declared origins.
+func (t *Traffic) originDriftDenied(host string, port int) error {
+	g := t.originGuard.Load()
+	if g == nil || len(*g) == 0 || port <= 0 {
+		return nil
+	}
+	h := strings.TrimSpace(host)
+	if strings.HasPrefix(h, "[") && strings.HasSuffix(h, "]") {
+		h = h[1 : len(h)-1]
+	}
+	if !origin.Drift(*g, h, port) {
+		return nil
+	}
+	return fmt.Errorf("egress denied: %s:%d is out of the task's declared origin(s) (%s): only the declared origin ports are in scope (port-aware egress); an operator must approve this port explicitly",
+		host, port, origin.List(*g))
+}
+
+// proxyRequestTarget extracts the host:port a proxy request names: the CONNECT
+// authority (default 443) or the absolute URL's host (scheme default port).
+// ok=false for a request that names no target (a plain path request).
+func proxyRequestTarget(req *http.Request) (string, int, bool) {
+	if req == nil {
+		return "", 0, false
+	}
+	if req.Method == http.MethodConnect {
+		return splitAuthority(req.Host, 443)
+	}
+	if req.URL != nil && req.URL.IsAbs() && req.URL.Host != "" {
+		def := 80
+		if strings.EqualFold(req.URL.Scheme, "https") {
+			def = 443
+		}
+		h := req.URL.Hostname()
+		if h == "" {
+			return "", 0, false
+		}
+		if ps := req.URL.Port(); ps != "" {
+			n, err := strconv.Atoi(ps)
+			if err != nil || n <= 0 || n > 65535 {
+				return "", 0, false
+			}
+			return h, n, true
+		}
+		return h, def, true
+	}
+	return "", 0, false
+}
+
+// splitAuthority parses a CONNECT authority ("host:port", "[v6]:port" or a bare
+// host) resolving a missing port to def.
+func splitAuthority(raw string, def int) (string, int, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", 0, false
+	}
+	if h, ps, err := net.SplitHostPort(raw); err == nil {
+		n, err := strconv.Atoi(ps)
+		if err != nil || n <= 0 || n > 65535 {
+			return "", 0, false
+		}
+		return strings.Trim(h, "[]"), n, true
+	}
+	h := strings.Trim(raw, "[]")
+	if h == "" {
+		return "", 0, false
+	}
+	return h, def, true
+}
+
 func (t *Traffic) SetUpstreamProxy(raw string) error {
 	if strings.TrimSpace(raw) == "" {
 		t.upstream.Store(nil)
