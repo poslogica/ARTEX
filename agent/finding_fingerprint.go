@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/Autumn-27/artex/db"
 )
@@ -266,6 +267,100 @@ func FindingFamilyKey(in db.RecordFindingInput) string {
 	return "fam:" + hex.EncodeToString(h[:16])
 }
 
+// findingLooseIdentity is the host- and name-normalized view used by the S4
+// follow-up dedupe tiers: workers report the same target under different asset
+// id lists ([] vs ip id vs service id) and some classes carry no endpoint path.
+type findingLooseIdentity struct {
+	family string
+	host   string
+	path   string
+	name   string
+}
+
+// findingLooseIdentityOf derives family/host/path/name from a finding report.
+// The host comes from the first URL in the corpus, else from asset ids resolved
+// through assetHosts (ip and service assets on the same host share a name).
+func findingLooseIdentityOf(in db.RecordFindingInput, assetHosts map[int64]string) findingLooseIdentity {
+	corpus := strings.Join([]string{in.Name, in.Summary, in.Evidence}, "\n")
+	id := findingLooseIdentity{
+		family: findingClassFamily(in.VulnClass),
+		path:   canonicalFindingPathKey(corpus),
+		name:   normalizedFindingName(in.Name),
+	}
+	for _, raw := range fpURLRe.FindAllString(corpus, 4) {
+		raw = strings.TrimRight(raw, ".,;:!?)")
+		u, err := url.Parse(raw)
+		if err == nil && u.Hostname() != "" {
+			id.host = strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+			break
+		}
+	}
+	if id.host == "" {
+		for _, aid := range in.AssetIDs {
+			if h := strings.TrimSpace(assetHosts[aid]); h != "" {
+				id.host = strings.ToLower(strings.TrimSuffix(h, "."))
+				break
+			}
+		}
+	}
+	return id
+}
+
+// normalizedFindingName folds a title to lowercase alphanumeric words.
+func normalizedFindingName(s string) string {
+	return strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+			return unicode.ToLower(r)
+		}
+		return ' '
+	}, s)), " ")
+}
+
+// looseFamilyFingerprint matches two findings by class family plus normalized
+// host/path/name when the strict family key could not (asset-id lists differ,
+// or a class has no endpoint path). It returns a short "famh:" key on a match.
+//
+// Tiers, strongest first:
+//   - same host + same path (host-normalized family endpoint key);
+//   - same host + same title when either side has no path (e.g. CORS);
+//   - same path + same family when either side has no host (asset_ids empty);
+//   - same title + same family (pathless, hostless reports, e.g. a JWT finding
+//     whose text mentions no URL).
+func looseFamilyFingerprint(cand, existing findingLooseIdentity) (string, bool) {
+	if cand.family == "" || cand.family != existing.family {
+		return "", false
+	}
+	hostEqual := cand.host != "" && cand.host == existing.host
+	pathEqual := cand.path != "" && cand.path == existing.path
+	sameTitle := cand.name != "" && cand.name == existing.name
+	short := func(parts ...string) string {
+		h := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
+		return "famh:" + hex.EncodeToString(h[:8])
+	}
+	switch {
+	case hostEqual && pathEqual:
+		return short("hp", cand.family, cand.host, cand.path), true
+	// Pathless class on one host (CORS): only a distinctive identical title is
+	// enough signal; short fixture-like titles ("reasoning fixture") never are.
+	case hostEqual && (cand.path == "" || existing.path == "") && sameTitle && distinctiveFindingName(cand.name):
+		return short("hn", cand.family, cand.host, cand.name), true
+	case pathEqual && (cand.host == "" || existing.host == ""):
+		return short("p", cand.family, cand.path), true
+	// Both host and path missing on one side (e.g. a JWT report whose text has
+	// no URL): a distinctive identical title is the only available signal.
+	case (cand.host == "" || existing.host == "") && (cand.path == "" || existing.path == "") && sameTitle && distinctiveFindingName(cand.name):
+		return short("n", cand.family, cand.name), true
+	}
+	return "", false
+}
+
+// distinctiveFindingName guards the title-only tiers: a title must be long and
+// specific enough (>= 24 chars, >= 4 words) that two reports sharing it are
+// almost certainly the same bug rather than a generic test fixture.
+func distinctiveFindingName(n string) bool {
+	return len(n) >= 24 && len(strings.Fields(n)) >= 4
+}
+
 // canonicalFindingPathKey is the endpoint path alone (no parameter names) from
 // canonicalFindingEndpointKey's "path:...|params:..." form.
 func canonicalFindingPathKey(corpus string) string {
@@ -451,7 +546,11 @@ func (t *ToolSet) fingerprintDuplicate(in db.RecordFindingInput) (findingFingerp
 	candScan := FindingScanKey(in)
 	candGroup := FindingScanGroupKey(in)
 	candRun := FindingScanRunKey(in)
-	if candFP == "" && candFam == "" && candScan == "" && candGroup == "" && candRun == "" {
+	// The loose identity may be all we have: a pathless class (CORS) gives an
+	// empty fingerprint/family key, yet its normalized title + host can still
+	// match. Host is re-derived after asset hosts are resolved below.
+	candIdent := findingLooseIdentityOf(in, nil)
+	if candFP == "" && candFam == "" && candScan == "" && candGroup == "" && candRun == "" && candIdent.family == "" {
 		return findingFingerprintMatch{}, false
 	}
 	nodes, err := t.ts.ListByKindWithSources(db.KindFinding, 500)
@@ -495,6 +594,22 @@ func (t *ToolSet) fingerprintDuplicate(in db.RecordFindingInput) (findingFingerp
 		slog.Warn("[dedup] fingerprint lookup skipped: load finding metadata failed", "err", err)
 		return findingFingerprintMatch{}, false
 	}
+	// S4 follow-up: workers pick different asset ids for the same target
+	// (ip id, service id, both, or none). Resolve ids to host names so the
+	// host-normalized family tiers below can compare like with like.
+	var assetHosts map[int64]string
+	{
+		ids := append([]int64(nil), in.AssetIDs...)
+		for _, m := range meta {
+			ids = append(ids, m.AssetIDs...)
+		}
+		if len(ids) > 0 {
+			if hosts, herr := t.ts.AssetHostsByIDs(ids); herr == nil {
+				assetHosts = hosts
+			}
+		}
+	}
+	candIdent = findingLooseIdentityOf(in, assetHosts)
 	// Check newest first for deterministic match selection.
 	sort.SliceStable(nodes, func(i, j int) bool { return nodes[i].ID > nodes[j].ID })
 	for _, n := range nodes {
@@ -579,6 +694,18 @@ func (t *ToolSet) fingerprintDuplicate(in db.RecordFindingInput) (findingFingerp
 					Fingerprint: candFam,
 				}, true
 			}
+		}
+		// S4 follow-up: host-normalized family tiers — same class family and host,
+		// tolerant of asset-id lists that differ (ip vs service vs empty) or of a
+		// pathless class (CORS), using the normalized title as the extra signal.
+		if fp, ok := looseFamilyFingerprint(candIdent, findingLooseIdentityOf(existingIn, assetHosts)); ok {
+			slog.Info("[dedup] host-normalized family matched existing finding",
+				"finding_id", n.FindingID, "node_id", n.ID, "family_key", fp)
+			return findingFingerprintMatch{
+				FindingID:   n.FindingID,
+				NodeID:      n.ID,
+				Fingerprint: fp,
+			}, true
 		}
 	}
 	return findingFingerprintMatch{}, false
