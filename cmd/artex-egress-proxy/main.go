@@ -12,6 +12,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/Autumn-27/artex/origin"
 	"github.com/Autumn-27/artex/sandbox"
 )
 
@@ -41,6 +42,11 @@ func main() {
 	policy, err := sandbox.NewEgressPolicy(taskID, domains, cidrs, logger)
 	if err != nil {
 		log.Fatalf("[egress-proxy] invalid scope policy: %v", err)
+	}
+	// Declared origins from the task goal: port-aware egress (S3-C). A host a
+	// goal declares is reachable only on its declared ports.
+	if raw := sandbox.ParseCSV(os.Getenv("ARTEX_SCOPE_ORIGINS")); len(raw) > 0 {
+		policy.Origins = origin.ParseDeclared(strings.Join(raw, " "))
 	}
 	// Ranges no scope may open, set by both backends (loopback, link-local,
 	// metadata; cluster ranges, or the Docker networks and bridge gateways).

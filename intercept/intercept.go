@@ -28,6 +28,7 @@ import (
 
 	"github.com/Autumn-27/artex/config"
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/origin"
 	shsyntax "mvdan.cc/sh/v3/syntax"
 )
 
@@ -117,6 +118,12 @@ type TargetScope struct {
 	Turbo          func() bool
 	WaitBound      time.Duration
 	Interceptor    *Interceptor
+
+	// DeclaredOrigins are the origins (scheme://host[:port]) the task goal or
+	// description names. A target on a declared host but another port is
+	// out-of-origin: an approved scope grant does not cover it (origin lock)
+	// and Turbo never auto-approves it.
+	DeclaredOrigins []origin.Origin
 
 	AssessmentIdentity config.AssessmentIdentity // operator-configured identity of this task only
 }

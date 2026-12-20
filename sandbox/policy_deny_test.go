@@ -129,18 +129,18 @@ func TestSetDenyRejectsInvalidRules(t *testing.T) {
 // case: saving a block rule while a worker exists must change the fingerprint,
 // otherwise ensureTask keeps the old proxy and the rule silently does nothing.
 func TestScopeFingerprintIncludesDenyRules(t *testing.T) {
-	without := scopeFingerprint([]string{"example.com"}, []string{"203.0.113.0/24"}, nil)
-	with := scopeFingerprint([]string{"example.com"}, []string{"203.0.113.0/24"}, []DenyRule{
+	without := scopeFingerprint([]string{"example.com"}, []string{"203.0.113.0/24"}, nil, nil)
+	with := scopeFingerprint([]string{"example.com"}, []string{"203.0.113.0/24"}, nil, []DenyRule{
 		{Kind: "exact_domain", Pattern: "admin.example.com"},
 	})
 	if without == with {
 		t.Fatal("scopeFingerprint ignored the deny rules")
 	}
-	a := scopeFingerprint(nil, nil, []DenyRule{
+	a := scopeFingerprint(nil, nil, nil, []DenyRule{
 		{Kind: "domain_suffix", Pattern: "b.example"},
 		{Kind: "exact_domain", Pattern: "a.example"},
 	})
-	b := scopeFingerprint(nil, nil, []DenyRule{
+	b := scopeFingerprint(nil, nil, nil, []DenyRule{
 		{Kind: "exact_domain", Pattern: "a.example"},
 		{Kind: "domain_suffix", Pattern: "b.example"},
 	})
@@ -346,7 +346,7 @@ func TestScopeFingerprintIsUnambiguous(t *testing.T) {
 	}
 	seen := map[string]string{}
 	for _, c := range cases {
-		got := scopeFingerprint(c.domains, c.cidrs, c.deny)
+		got := scopeFingerprint(c.domains, c.cidrs, nil, c.deny)
 		if prev, ok := seen[got]; ok {
 			t.Fatalf("fingerprint collision between %s and %s", prev, c.label)
 		}

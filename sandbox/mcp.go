@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Autumn-27/artex/origin"
 	"io"
 	"net/http"
 	"net/url"
@@ -78,6 +79,7 @@ type MCPRequest struct {
 	TimeoutMS    int             `json:"timeout_ms"`
 	ScopeDomains []string        `json:"scope_domains,omitempty"`
 	ScopeCIDRs   []string        `json:"scope_cidrs,omitempty"`
+	ScopeOrigins []origin.Origin `json:"scope_origins,omitempty"`
 	// DenyRules are the task's block rules, as an exec request carries them:
 	// both build the same proxy policy, so neither may leave them out.
 	DenyRules []DenyRule `json:"deny_rules,omitempty"`
@@ -119,12 +121,12 @@ func (rs *RunnerServer) handleMCP(w http.ResponseWriter, r *http.Request) {
 		writeRunnerErr(w, 400, "invalid MCP request")
 		return
 	}
-	scope := ExecRequest{Argv: []string{"true"}, ScopeDomains: req.ScopeDomains, ScopeCIDRs: req.ScopeCIDRs, DenyRules: req.DenyRules}
+	scope := ExecRequest{Argv: []string{"true"}, ScopeDomains: req.ScopeDomains, ScopeCIDRs: req.ScopeCIDRs, ScopeOrigins: req.ScopeOrigins, DenyRules: req.DenyRules}
 	if err := ValidateExecRequest(&scope); err != nil {
 		writeRunnerErr(w, 400, "invalid MCP scope")
 		return
 	}
-	req.ScopeDomains, req.ScopeCIDRs, req.DenyRules = scope.ScopeDomains, scope.ScopeCIDRs, scope.DenyRules
+	req.ScopeDomains, req.ScopeCIDRs, req.ScopeOrigins, req.DenyRules = scope.ScopeDomains, scope.ScopeCIDRs, scope.ScopeOrigins, scope.DenyRules
 	b, ok := rs.backend.(MCPRunner)
 	if !ok {
 		writeRunnerErr(w, 400, "task-scoped stdio MCP requires the Docker backend")

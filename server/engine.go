@@ -17,6 +17,7 @@ import (
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/intercept"
+	"github.com/Autumn-27/artex/origin"
 	"github.com/Autumn-27/artex/sandbox"
 	"github.com/Autumn-27/norma/harness"
 	"github.com/Autumn-27/norma/llm"
@@ -225,6 +226,10 @@ func (e *Engine) withTaskSandbox(ctx context.Context, taskID string) context.Con
 		info.ResolveScope = func() ([]string, []string) {
 			fresh := taskSandboxRunInfo(pg, e.sandboxDataDir, taskID)
 			return fresh.ScopeDomains, fresh.ScopeCIDRs
+		}
+		info.ResolveOrigins = func() []origin.Origin {
+			fresh := taskSandboxRunInfo(pg, e.sandboxDataDir, taskID)
+			return fresh.ScopeOrigins
 		}
 	}
 	return agent.WithSandboxRunInfo(ctx, info)

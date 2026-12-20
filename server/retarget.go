@@ -59,6 +59,7 @@ func (s *Server) RetargetTask(ctx context.Context, taskID, oldHost, newBaseURL s
 		}
 	}
 	s.seed(t, newBaseURL)
+	s.seedOriginConstraint(t)
 	if s.engine != nil {
 		s.engine.emitActivity(t, db.Activity{
 			Worker:  "system",

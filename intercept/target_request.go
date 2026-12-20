@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/origin"
 )
 
 // Block codes a target request can end with. They are carried in the
@@ -358,6 +359,11 @@ func (i *Interceptor) openTargetRequest(ctx context.Context, ref db.TargetScopeR
 	if ask != nil {
 		dec = *ask
 	}
+	// An out-of-origin port of a declared host is an operator decision: mark the
+	// request human-only so Turbo never auto-approves it (origin lock, S3).
+	if origin.Drift(scope.DeclaredOrigins, t.Host, t.Port) {
+		dec.HumanOnly = true
+	}
 	dec.Message = targetReason(scope, t, ask, nameOnly)
 	audit := auditFor(ctx, dec, input, "pending")
 	audit.MergedAsk = ask != nil
@@ -589,6 +595,9 @@ func targetReason(scope TargetScope, t TargetRequest, ask *Decision, nameOnly bo
 	default:
 		fmt.Fprintf(&b, "Target %s is not approved for %s. It resolves to %s (resolver: %s).", name, bound, ips, t.Resolver)
 		fmt.Fprintf(&b, " Approving pins these addresses for %s until revoked.", bound)
+	}
+	if origin.Drift(scope.DeclaredOrigins, t.Host, t.Port) {
+		fmt.Fprintf(&b, " Target %s is out of the task's declared origin(s) (%s): the port is not declared for that host, so the scope grant does not cover it and Turbo will not auto-approve it. An operator must approve this port explicitly.", name, origin.List(scope.DeclaredOrigins))
 	}
 	if nameOnly {
 		b.WriteString(" This call's traffic goes through a proxy, which chooses the address it connects to." +

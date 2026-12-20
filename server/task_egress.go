@@ -31,6 +31,7 @@ type taskEgressResponse struct {
 	SandboxMode      string                   `json:"sandbox_mode"`
 	Domains          []string                 `json:"domains"`
 	CIDRs            []string                 `json:"cidrs"`
+	Origins          []string                 `json:"origins,omitempty"`
 	AllowRuleCount   int                      `json:"allow_rule_count"`
 	ScopeError       string                   `json:"scope_error"`
 	AuditWritten     bool                     `json:"audit_written"`
@@ -73,6 +74,9 @@ func (s *Server) taskEgress(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(info.ScopeCIDRs) > 0 {
 		resp.CIDRs = info.ScopeCIDRs
+	}
+	for _, o := range info.ScopeOrigins {
+		resp.Origins = append(resp.Origins, o.String())
 	}
 	resp.AllowRuleCount = countTaskAllowRules(pg, tid)
 	resp.AuditWritten, resp.AuditSize, resp.AuditMTime, resp.Entries, resp.EntriesTruncated = tailEgressLog(s.m.dir, strconv.FormatInt(tid, 10))

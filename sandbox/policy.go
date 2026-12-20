@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/internal/managementnet"
+	"github.com/Autumn-27/artex/origin"
 	"golang.org/x/net/idna"
 )
 
@@ -157,6 +158,12 @@ type EgressPolicy struct {
 	// filter exposes for ADBEndpoints. Empty refuses all ADB protocol streams
 	// on those endpoints.
 	ADBSerial string
+	// Origins are the target origins the task goal declares. A host listed here
+	// is reachable only on its declared ports: another port of the same host is
+	// out-of-origin and denied even inside an approved scope CIDR/domain
+	// (port-aware egress, S3-C). Hosts the goal does not declare keep the
+	// normal scope rules.
+	Origins []origin.Origin
 
 	domainSet    map[string]struct{}
 	domainSetLen int
@@ -758,6 +765,41 @@ func (p *EgressPolicy) ResolveAndCheck(ctx context.Context, host string) (netip.
 	return addrs[0].Unmap(), fmt.Errorf("egress denied: %q resolved only to disallowed/private/non-public address %s", h, addrs[0].Unmap())
 }
 
+// originDriftDenied returns the explainable denial when host:port is outside
+// the origins the task goal declares (same rule the target gate's origin lock
+// applies): a declared host may only be reached on its declared ports.
+func (p *EgressPolicy) originDriftDenied(host string, port int) error {
+	if len(p.Origins) == 0 || port <= 0 {
+		return nil
+	}
+	h := strings.TrimSpace(host)
+	if strings.HasPrefix(h, "[") && strings.HasSuffix(h, "]") {
+		h = h[1 : len(h)-1]
+	}
+	if !origin.Drift(p.Origins, h, port) {
+		return nil
+	}
+	return fmt.Errorf("egress denied: %s:%d is out of the task's declared origin(s) (%s): only the declared origin ports are in scope (port-aware egress); an operator must approve this port explicitly",
+		host, port, origin.List(p.Origins))
+}
+
+// targetURLPort is the port a URL reaches: the explicit port, or the scheme
+// default when the URL omitted it.
+func targetURLPort(u *url.URL) int {
+	if p := u.Port(); p != "" {
+		if n, err := strconv.Atoi(p); err == nil {
+			return n
+		}
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "https", "wss":
+		return 443
+	case "http", "ws":
+		return 80
+	}
+	return 0
+}
+
 // Check enforces the policy on host:port without dialling: it logs a denial or
 // resolve failure as DialPinned does and returns the address DialPinned would dial.
 func (p *EgressPolicy) Check(ctx context.Context, host string, port int, protocol string) (netip.Addr, error) {
@@ -792,6 +834,9 @@ func (p *EgressPolicy) checkTarget(ctx context.Context, host string, port int, p
 			return netip.Addr{}, err
 		}
 		return current.checkTarget(ctx, host, port, protocol)
+	}
+	if err := p.originDriftDenied(host, port); err != nil {
+		return netip.Addr{}, err
 	}
 	if strings.HasSuffix(protocol, "socks5") {
 		h := strings.TrimSpace(host)
@@ -894,6 +939,9 @@ func (p *EgressPolicy) CheckURL(ctx context.Context, rawURL string) error {
 	host := strings.TrimSpace(u.Hostname())
 	if host == "" {
 		return fmt.Errorf("egress denied: URL %q has no host", rawURL)
+	}
+	if err := p.originDriftDenied(host, targetURLPort(u)); err != nil {
+		return err
 	}
 	// Literal IP target: blocked by a deny rule, otherwise allowed ONLY if
 	// explicitly in ScopeCIDRs.
