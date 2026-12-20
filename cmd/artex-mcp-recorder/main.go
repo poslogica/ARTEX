@@ -20,6 +20,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Autumn-27/artex/origin"
+	"github.com/Autumn-27/artex/sandbox"
 	"github.com/Autumn-27/artex/traffic"
 )
 
@@ -48,6 +50,15 @@ func main() {
 		if err := tr.SetUpstreamProxy(upstream); err != nil {
 			log.Fatalf("[mcp-recorder] upstream egress proxy: %v", err)
 		}
+	}
+	// Declared target origins (S3): an out-of-origin port is answered with the
+	// same 403 reason the egress proxy gives instead of go-mitmproxy's 502.
+	if raw := sandbox.ParseCSV(os.Getenv("ARTEX_SCOPE_ORIGINS")); len(raw) > 0 {
+		var origins []origin.Origin
+		for _, r := range raw {
+			origins = append(origins, origin.ParseDeclared(r)...)
+		}
+		tr.SetOriginGuard(origins)
 	}
 	// Traffic.Start blocks while the proxy serves. Keep the recorder's own
 	// journal writer and signal handler on the main goroutine.

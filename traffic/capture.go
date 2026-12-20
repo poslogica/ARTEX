@@ -174,7 +174,7 @@ func validCaptureTaskID(id string) bool {
 // proxy's token, the recording proxy's own choice otherwise. A capture marker
 // that does not authenticate is refused (407) instead of being served
 // unchained. Later requests of the connection keep the route.
-func (t *Traffic) admit(_ http.ResponseWriter, req *http.Request) (bool, error) {
+func (t *Traffic) admit(res http.ResponseWriter, req *http.Request) (bool, error) {
 	key := connKey(req.RemoteAddr)
 	id, ok := t.conns.Load(key)
 	if !ok {
@@ -184,16 +184,31 @@ func (t *Traffic) admit(_ http.ResponseWriter, req *http.Request) (bool, error) 
 		return true, nil
 	}
 	route := &upstreamRoute{}
+	guarded := true
 	if pinned, ok := t.pinned.Load(key); ok {
 		route = pinned.(*upstreamRoute)
+		guarded = false
 	} else if auth := req.Header.Get("Proxy-Authorization"); isCaptureMarker(auth) {
 		leg, taskID := t.captureDirectLeg(auth, req.RemoteAddr)
 		if leg == nil {
 			return false, errors.New("capture marker refused from " + key)
 		}
 		route = &upstreamRoute{leg: leg, chained: true, taskID: taskID}
+		guarded = false
 	}
 	t.routes.LoadOrStore(id, route)
+	// Declared-origin guard (S3): answer an out-of-origin target with the same
+	// 403 reason the egress proxy gives, instead of letting an upstream CONNECT
+	// refusal become go-mitmproxy's empty 502. The egress proxy still decides
+	// every target; this only surfaces its declared-origin denial.
+	if guarded {
+		if host, port, ok := proxyRequestTarget(req); ok {
+			if err := t.originDriftDenied(host, port); err != nil {
+				http.Error(res, err.Error(), http.StatusForbidden)
+				return false, err
+			}
+		}
+	}
 	return true, nil
 }
 
