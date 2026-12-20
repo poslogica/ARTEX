@@ -44,7 +44,9 @@ var (
 )
 
 var coverageProfiles = map[string][]string{
-	"web_api":       {"route_discovery", "authn_authz", "idor_bola", "injection", "ssrf", "business_logic", "misconfig"},
+	"web_api": {"route_discovery", "authn_authz", "idor_bola", "injection", "xss", "xxe", "ssti",
+		"nosql_injection", "insecure_deserialization", "file_upload", "vulnerable_components",
+		"ssrf", "business_logic", "misconfig"},
 	"auth_access":   {"authn_bypass", "session_mgmt", "idor_bola", "privilege_escalation", "csrf_cors"},
 	"recon_surface": {"subdomain_asset", "port_service", "route_discovery", "js_static_secrets", "misconfig"},
 	"android_apk":   {"exported_component", "deeplink", "provider_access", "insecure_config", "hardcoded_secret", "insecure_logging", "insecure_storage", "weak_crypto", "webview", "native_code"},
