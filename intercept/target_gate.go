@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/origin"
 )
 
 // Block codes of the gate decision. Like the codes of a target request they
@@ -229,7 +230,10 @@ func (c *targetCheck) nameApproved(ct *checkedTarget, ex exemptions, grants []db
 	if err != nil {
 		return false, err
 	}
-	return pinned || ex.stored[db.TargetKey(ct.Host, ct.Port)] || scopeGrantCover(grants, ct), nil
+	// Out-of-origin ports are not grant-approved: the name may not be resolved
+	// on a grant alone either (origin lock, S3).
+	return pinned || ex.stored[db.TargetKey(ct.Host, ct.Port)] ||
+		(scopeGrantCover(grants, ct) && !origin.Drift(c.scope.DeclaredOrigins, ct.Host, ct.Port)), nil
 }
 
 func (c *targetCheck) readPins() error {
@@ -385,10 +389,12 @@ func (c *targetCheck) run(targets []Target) ([]TargetRequest, TargetResult) {
 			_, res := c.block(TargetResolveFailed, "resolve_failed", ct, c.resolveFailure(ct))
 			return res
 		}
-		if scopeGrantCover(grants, ct) {
+		if scopeGrantCover(grants, ct) && !origin.Drift(c.scope.DeclaredOrigins, ct.Host, ct.Port) {
 			// The operator already approved this address space: the grant is a
 			// standing decision of theirs, recorded once like a pin use, and no
-			// human is asked again for a target inside it.
+			// human is asked again for a target inside it. A port the goal did
+			// not declare on a host it did declare is out-of-origin and is not
+			// covered by the grant (origin lock, S3): it needs a pin.
 			ct.cover = coverScope
 			if nameOnly {
 				// Behind a proxy the proxy picks the address, exactly as for a

@@ -25,6 +25,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/Autumn-27/artex/origin"
 )
 
 // DockerConfig configures the DockerBackend for artex-runner.
@@ -1285,11 +1287,16 @@ func captureExecEnv(env map[string]string, capture, chained, mounted bool) map[s
 // are length-prefixed: joining with "," and "|" let two different policies
 // (["a,b"] and ["a","b"], or a pattern containing the separator) hash the same,
 // so a changed scope could keep the old proxy and the change would not apply.
-func scopeFingerprint(domains, cidrs []string, deny []DenyRule) string {
+func scopeFingerprint(domains, cidrs []string, origins []origin.Origin, deny []DenyRule) string {
 	d := append([]string(nil), domains...)
 	c := append([]string(nil), cidrs...)
+	o := make([]string, 0, len(origins))
+	for _, x := range origins {
+		o = append(o, x.String())
+	}
 	sort.Strings(d)
 	sort.Strings(c)
+	sort.Strings(o)
 	r := append([]DenyRule(nil), deny...)
 	sort.Slice(r, func(i, j int) bool {
 		if r[i].Kind != r[j].Kind {
@@ -1309,6 +1316,7 @@ func scopeFingerprint(domains, cidrs []string, deny []DenyRule) string {
 	}
 	writeStrings(d)
 	writeStrings(c)
+	writeStrings(o)
 	// Block rules belong in the fingerprint: without them a rule saved while a
 	// task is running would keep the old proxy policy until the worker is
 	// recreated, and the block would silently not apply.
@@ -1324,13 +1332,13 @@ func scopeFingerprint(domains, cidrs []string, deny []DenyRule) string {
 	return b.String()
 }
 
-func (b *DockerBackend) ensureTask(ctx context.Context, taskID string, scopeDomains, scopeCIDRs []string, denyRules []DenyRule) (*taskContainers, error) {
-	return b.ensureTaskCapture(ctx, taskID, scopeDomains, scopeCIDRs, denyRules, nil)
+func (b *DockerBackend) ensureTask(ctx context.Context, taskID string, scopeDomains, scopeCIDRs []string, scopeOrigins []origin.Origin, denyRules []DenyRule) (*taskContainers, error) {
+	return b.ensureTaskCapture(ctx, taskID, scopeDomains, scopeCIDRs, scopeOrigins, denyRules, nil)
 }
 
 // ensureTaskCapture is ensureTask that also sets the task's capture state;
 // nil keeps the state of the last request that set it.
-func (b *DockerBackend) ensureTaskCapture(ctx context.Context, taskID string, scopeDomains, scopeCIDRs []string, denyRules []DenyRule, capture *captureRequest) (*taskContainers, error) {
+func (b *DockerBackend) ensureTaskCapture(ctx context.Context, taskID string, scopeDomains, scopeCIDRs []string, scopeOrigins []origin.Origin, denyRules []DenyRule, capture *captureRequest) (*taskContainers, error) {
 	b.mu.Lock()
 	tc := b.tasks[taskID]
 	if tc == nil {
@@ -1338,12 +1346,12 @@ func (b *DockerBackend) ensureTaskCapture(ctx context.Context, taskID string, sc
 		b.tasks[taskID] = tc
 	}
 	b.mu.Unlock()
-	return b.ensureTaskStateCapture(ctx, tc, scopeDomains, scopeCIDRs, denyRules, nil, capture)
+	return b.ensureTaskStateCapture(ctx, tc, scopeDomains, scopeCIDRs, scopeOrigins, denyRules, nil, capture)
 }
 
 // MCP callers pin a lifecycle epoch so a pause/delete cannot revive task resources.
-func (b *DockerBackend) ensureTaskState(ctx context.Context, tc *taskContainers, scopeDomains, scopeCIDRs []string, denyRules []DenyRule, epoch *uint64) (*taskContainers, error) {
-	return b.ensureTaskStateCapture(ctx, tc, scopeDomains, scopeCIDRs, denyRules, epoch, nil)
+func (b *DockerBackend) ensureTaskState(ctx context.Context, tc *taskContainers, scopeDomains, scopeCIDRs []string, scopeOrigins []origin.Origin, denyRules []DenyRule, epoch *uint64) (*taskContainers, error) {
+	return b.ensureTaskStateCapture(ctx, tc, scopeDomains, scopeCIDRs, scopeOrigins, denyRules, epoch, nil)
 }
 
 func canonicalExtraHost(mapping string) string {
@@ -1395,7 +1403,7 @@ func workerKVMSpec(gid int) (devices []map[string]string, groups []string) {
 	return devices, groups
 }
 
-func (b *DockerBackend) ensureTaskStateCapture(ctx context.Context, tc *taskContainers, scopeDomains, scopeCIDRs []string, denyRules []DenyRule, epoch *uint64, capture *captureRequest) (*taskContainers, error) {
+func (b *DockerBackend) ensureTaskStateCapture(ctx context.Context, tc *taskContainers, scopeDomains, scopeCIDRs []string, scopeOrigins []origin.Origin, denyRules []DenyRule, epoch *uint64, capture *captureRequest) (*taskContainers, error) {
 	tc.cleanupMu.Lock()
 	defer tc.cleanupMu.Unlock()
 	// Delete may have completed while this request waited for the lifecycle lock.
@@ -1418,7 +1426,7 @@ func (b *DockerBackend) ensureTaskStateCapture(ctx context.Context, tc *taskCont
 	// Capture off keeps the fingerprint of before, so the proxy of a task
 	// that never turns capture on is not recreated. A new capture token (the
 	// panel restarted) recreates a chained proxy, which holds the old one.
-	sh := scopeFingerprint(scopeDomains, scopeCIDRs, denyRules)
+	sh := scopeFingerprint(scopeDomains, scopeCIDRs, scopeOrigins, denyRules)
 	extraHostsHash := extraHostsFingerprint(b.cfg.TaskExtraHosts)
 	if tc.capture {
 		sh += "|capture=" + b.cfg.CaptureUpstream + "|" + b.cfg.CaptureNet + "|" + tc.captureToken
@@ -1518,6 +1526,7 @@ func (b *DockerBackend) ensureTaskStateCapture(ctx context.Context, tc *taskCont
 			"ARTEX_TASK_ID=" + taskID,
 			"ARTEX_SCOPE_DOMAINS=" + strings.Join(scopeDomains, ","),
 			"ARTEX_SCOPE_CIDRS=" + strings.Join(scopeCIDRs, ","),
+			"ARTEX_SCOPE_ORIGINS=" + formatScopeOrigins(scopeOrigins),
 			"ARTEX_DENY_RULES=" + denyJSON,
 			fmt.Sprintf("ARTEX_PROXY_PORT=%d", DefaultProxyPort),
 			fmt.Sprintf("ARTEX_SOCKS_PORT=%d", DefaultSocksPort),
@@ -1892,7 +1901,7 @@ func (b *DockerBackend) Exec(ctx context.Context, taskID string, req ExecRequest
 	if capture {
 		state.token = req.Capture.Token
 	}
-	tc, err := b.ensureTaskCapture(ctx, taskID, req.ScopeDomains, req.ScopeCIDRs, req.DenyRules, state)
+	tc, err := b.ensureTaskCapture(ctx, taskID, req.ScopeDomains, req.ScopeCIDRs, req.ScopeOrigins, req.DenyRules, state)
 	if err != nil {
 		return ExecResponse{}, err
 	}
@@ -2325,4 +2334,16 @@ func demuxDockerStream(r io.Reader, maxBytes int) (stdout, stderr string, trunca
 		}
 	}
 	return outBuf.String(), errBuf.String(), truncated, nil
+}
+
+// formatScopeOrigins renders declared origins for the egress proxy env.
+func formatScopeOrigins(origins []origin.Origin) string {
+	if len(origins) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(origins))
+	for _, o := range origins {
+		parts = append(parts, o.String())
+	}
+	return strings.Join(parts, ",")
 }

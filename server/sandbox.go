@@ -13,6 +13,7 @@ import (
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/origin"
 	"github.com/Autumn-27/artex/sandbox"
 )
 
@@ -120,6 +121,16 @@ func taskSandboxRunInfo(pg *db.DB, dataDir, taskID string) agent.SandboxRunInfo 
 		}
 		return fresh.ScopeDomains, fresh.ScopeCIDRs, nil
 	}
+	info.RefreshOrigins = func(ctx context.Context) ([]origin.Origin, error) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		fresh, err := taskSandboxRunInfoChecked(pg, dataDir, taskID)
+		if err != nil {
+			return nil, err
+		}
+		return fresh.ScopeOrigins, nil
+	}
 	info.ResolveDeny = func(ctx context.Context) ([]sandbox.DenyRule, error) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -173,6 +184,15 @@ func taskSandboxRunInfoChecked(pg *db.DB, dataDir, taskID string) (agent.Sandbox
 		return info, fmt.Errorf("invalid task id %q", taskID)
 	}
 	var errs []error
+	// Declared origins from the task goal: the port-aware egress scope (S3-C).
+	// They are read here, with the rest of the scope, so a refresh after a
+	// retarget sees the new goal's origins.
+	var goal, description string
+	if qerr := pg.QueryRow(`SELECT COALESCE(goal,''), COALESCE(description,'') FROM tasks WHERE id=$1`, tid).Scan(&goal, &description); qerr != nil {
+		errs = append(errs, fmt.Errorf("task goal: %w", qerr))
+	} else {
+		info.ScopeOrigins = origin.ParseDeclared(goal + "\n" + description)
+	}
 	seenDom := map[string]bool{}
 	seenCIDR := map[string]bool{}
 	addDom := func(d string) {
@@ -308,6 +328,7 @@ func taskSandboxRunInfoChecked(pg *db.DB, dataDir, taskID string) (agent.Sandbox
 		// Never expose partial grants if reading or validating the policy failed.
 		info.ScopeDomains = nil
 		info.ScopeCIDRs = nil
+		info.ScopeOrigins = nil
 	}
 	if ignoredDenyKinds > 0 {
 		log.Printf("[sandbox] task %s: %d block rule(s) have no network-layer equivalent; target gate still enforces them", taskID, ignoredDenyKinds)

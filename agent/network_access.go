@@ -12,6 +12,7 @@ import (
 
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/intercept"
+	"github.com/Autumn-27/artex/origin"
 	"github.com/Autumn-27/artex/sandbox"
 	actool "github.com/Autumn-27/norma/tool"
 )
@@ -94,6 +95,7 @@ func declareNetworkAccess(ctx context.Context, taskID int64, store networkScopeS
 	if err != nil {
 		return actool.Errorf("NETWORK_POLICY_UNAVAILABLE: invalid task scope"), nil
 	}
+	policy.Origins = info.ScopeOrigins
 	if info.NetworkAccessRules == nil {
 		return actool.Errorf("NETWORK_POLICY_UNAVAILABLE: block policy is unavailable"), nil
 	}
@@ -120,7 +122,11 @@ func declareNetworkAccess(ctx context.Context, taskID int64, store networkScopeS
 	}
 	if policy.HostInScope(target.Host) {
 		result["status"] = "in_scope"
-		result["next_action"] = "execute task work; runtime IP checks still apply; this is not a connectivity test"
+		if ports := origin.PortsForHost(policy.Origins, target.Host); len(ports) > 0 {
+			result["next_action"] = fmt.Sprintf("the host is in scope only on its declared origin port(s) %v (port-aware egress); another port of it is out of scope and needs an explicit operator decision. This tool takes a host, not a port.", ports)
+		} else {
+			result["next_action"] = "execute task work; runtime IP checks still apply; this is not a connectivity test"
+		}
 		return jsonResult(result)
 	}
 	if isSandboxProxy(taskID, target.Host) {

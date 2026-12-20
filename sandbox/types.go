@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"strings"
+
+	"github.com/Autumn-27/artex/origin"
 )
 
 // Pinned environment variables, defaults, limits, and labels from CONTRACT.md.
@@ -171,7 +173,10 @@ type ExecRequest struct {
 	Env          map[string]string `json:"env,omitempty"`
 	ScopeDomains []string          `json:"scope_domains,omitempty"`
 	ScopeCIDRs   []string          `json:"scope_cidrs,omitempty"`
-	DenyRules    []DenyRule        `json:"deny_rules,omitempty"`
+	// ScopeOrigins are the origins the task goal declares: a declared host is
+	// reachable only on its declared ports (port-aware egress, S3-C).
+	ScopeOrigins []origin.Origin `json:"scope_origins,omitempty"`
+	DenyRules    []DenyRule      `json:"deny_rules,omitempty"`
 	// Capture is set while traffic capture is on. A runner configured with a
 	// capture upstream then records the task's proxied HTTP(S) traffic and the
 	// worker trusts the recording CA; otherwise it only drops the panel's CA

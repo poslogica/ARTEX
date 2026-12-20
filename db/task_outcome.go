@@ -1,6 +1,14 @@
 package db
 
-import "context"
+import (
+	"context"
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/Autumn-27/artex/origin"
+)
 
 // The per-task outcome card is the baseline layer for RSI comparisons. It
 // consolidates what a task produced and what it cost so a later harness or
@@ -37,6 +45,21 @@ type TaskOutcomeTokens struct {
 	CacheWriteTokens int `json:"cache_write_tokens"`
 }
 
+// TaskOutcomeOriginDrift records port-level scope drift: target requests for a
+// host the task goal declares, on a port it does not declare for that host.
+type TaskOutcomeOriginDrift struct {
+	DeclaredOrigins []string              `json:"declared_origins,omitempty"`
+	OutOfOrigin     []TaskOutcomeDriftHit `json:"out_of_origin,omitempty"`
+}
+
+// TaskOutcomeDriftHit is one out-of-origin target requested by the task, with
+// how its approval requests ended (status -> count).
+type TaskOutcomeDriftHit struct {
+	Target   string         `json:"target"` // host:port
+	Requests int            `json:"requests"`
+	Statuses map[string]int `json:"statuses,omitempty"`
+}
+
 // TaskOutcome is one task's production and cost baseline.
 type TaskOutcome struct {
 	TaskID      int64               `json:"task_id"`
@@ -49,15 +72,22 @@ type TaskOutcome struct {
 	ToolCalls   int                 `json:"tool_calls"`
 	SkillMisses int                 `json:"skill_misses"`
 	WallSeconds int64               `json:"wall_seconds"`
+	// OriginDrift is set when the task requested targets outside the origins
+	// its goal declares (a declared host on a non-declared port).
+	OriginDrift *TaskOutcomeOriginDrift `json:"origin_drift,omitempty"`
+	// Warnings are human-readable outcome warnings (currently scope drift).
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // TaskOutcome returns the outcome card for one live task. sql.ErrNoRows means
 // the task does not exist or is deleted.
 func (d *DB) TaskOutcome(ctx context.Context, taskID int64) (TaskOutcome, error) {
 	var o TaskOutcome
+	var goal, description string
 	err := d.QueryRowContext(ctx, `
 		SELECT t.id, t.status,
 		       COALESCE(t.category_id,0), COALESCE(t.company_id,0),
+		       COALESCE(t.goal,''), COALESCE(t.description,''),
 		       COALESCE(f.total,0), COALESCE(f.confirmed,0), COALESCE(f.open,0),
 		       COALESCE(f.false_positive,0), COALESCE(f.duplicate,0),
 		       COALESCE(f.critical,0), COALESCE(f.high,0),
@@ -107,6 +137,7 @@ func (d *DB) TaskOutcome(ctx context.Context, taskID int64) (TaskOutcome, error)
 		WHERE t.id=$1 AND t.deleted_at IS NULL`, taskID).Scan(
 		&o.TaskID, &o.Status,
 		&o.CategoryID, &o.CompanyID,
+		&goal, &description,
 		&o.Findings.Total, &o.Findings.Confirmed, &o.Findings.Open,
 		&o.Findings.FalsePositive, &o.Findings.Duplicate,
 		&o.Findings.Critical, &o.Findings.High, &o.Findings.Medium, &o.Findings.Low,
@@ -115,5 +146,86 @@ func (d *DB) TaskOutcome(ctx context.Context, taskID int64) (TaskOutcome, error)
 		&o.Tokens.CacheReadTokens, &o.Tokens.CacheWriteTokens,
 		&o.ToolCalls, &o.SkillMisses, &o.WallSeconds,
 	)
-	return o, err
+	if err != nil {
+		return o, err
+	}
+	o.OriginDrift, o.Warnings = taskOriginDrift(ctx, d, o.TaskID, goal+"\n"+description)
+	return o, nil
+}
+
+// taskOriginDrift reads the task's target requests and reports those outside
+// the origins its goal/description declares. A target on a declared host but a
+// non-declared port is out-of-origin (same rule as the target gate's origin
+// lock). The scope-drift read is best-effort: a query failure leaves the
+// outcome otherwise intact.
+func taskOriginDrift(ctx context.Context, d *DB, taskID int64, goalText string) (*TaskOutcomeOriginDrift, []string) {
+	origins := origin.ParseDeclared(goalText)
+	if len(origins) == 0 {
+		return nil, nil
+	}
+	rows, err := d.QueryContext(ctx, `
+		SELECT target_key, COALESCE(status,''), COUNT(*)
+		FROM intercept_pending
+		WHERE task_id=$1 AND target_key IS NOT NULL
+		GROUP BY target_key, status`, strconv.FormatInt(taskID, 10))
+	if err != nil {
+		return nil, nil
+	}
+	defer rows.Close()
+	byTarget := map[string]*TaskOutcomeDriftHit{}
+	for rows.Next() {
+		var key, status string
+		var n int
+		if err := rows.Scan(&key, &status, &n); err != nil {
+			continue
+		}
+		host, port, ok := splitTargetKey(key)
+		if !ok || !origin.Drift(origins, host, port) {
+			continue
+		}
+		h := byTarget[key]
+		if h == nil {
+			h = &TaskOutcomeDriftHit{Target: key}
+			byTarget[key] = h
+		}
+		h.Requests += n
+		if status != "" {
+			if h.Statuses == nil {
+				h.Statuses = map[string]int{}
+			}
+			h.Statuses[status] += n
+		}
+	}
+	if len(byTarget) == 0 {
+		return nil, nil
+	}
+	keys := make([]string, 0, len(byTarget))
+	for k := range byTarget {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	out := &TaskOutcomeOriginDrift{DeclaredOrigins: make([]string, 0, len(origins))}
+	for _, o := range origins {
+		out.DeclaredOrigins = append(out.DeclaredOrigins, o.String())
+	}
+	for _, k := range keys {
+		out.OutOfOrigin = append(out.OutOfOrigin, *byTarget[k])
+	}
+	warn := fmt.Sprintf("scope drift: %d out-of-origin target(s) on declared host(s) (%s); declared origin(s): %s",
+		len(out.OutOfOrigin), strings.Join(keys, ", "), origin.List(origins))
+	return out, []string{warn}
+}
+
+// splitTargetKey splits an intercept target_key "<host>:<port>" (the format
+// db.TargetKey writes) at the last colon so IPv6 literals survive.
+func splitTargetKey(key string) (string, int, bool) {
+	i := strings.LastIndexByte(key, ':')
+	if i <= 0 {
+		return "", 0, false
+	}
+	port, err := strconv.Atoi(key[i+1:])
+	if err != nil || port <= 0 || port > 65535 {
+		return "", 0, false
+	}
+	return strings.Trim(key[:i], "[]"), port, true
 }

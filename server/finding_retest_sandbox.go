@@ -11,6 +11,7 @@ import (
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/origin"
 	"github.com/Autumn-27/artex/sandbox"
 )
 
@@ -46,6 +47,10 @@ func (s *Server) retestSandboxContext(ctx context.Context, r *db.FindingRetest) 
 		info.ResolveScope = func() ([]string, []string) {
 			fresh := taskSandboxRunInfo(pg, dir, srcTaskID)
 			return fresh.ScopeDomains, fresh.ScopeCIDRs
+		}
+		info.ResolveOrigins = func() []origin.Origin {
+			fresh := taskSandboxRunInfo(pg, dir, srcTaskID)
+			return fresh.ScopeOrigins
 		}
 	}
 	info.TaskID = "retest-" + strconv.FormatInt(*r.ConversationID, 10)

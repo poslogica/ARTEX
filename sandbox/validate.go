@@ -9,6 +9,8 @@ import (
 	"path"
 	"regexp"
 	"strings"
+
+	"github.com/Autumn-27/artex/origin"
 )
 
 var (
@@ -185,7 +187,7 @@ func ValidateExecRequest(req *ExecRequest) error {
 		}
 		req.Workdir = clean
 	}
-	if len(req.ScopeDomains) > MaxScopeEntries || len(req.ScopeCIDRs) > MaxScopeEntries {
+	if len(req.ScopeDomains) > MaxScopeEntries || len(req.ScopeCIDRs) > MaxScopeEntries || len(req.ScopeOrigins) > MaxScopeEntries {
 		return fmt.Errorf("%w: more than %d scope entries", ErrBadRequest, MaxScopeEntries)
 	}
 	var d1, d2 []string
@@ -194,6 +196,21 @@ func ValidateExecRequest(req *ExecRequest) error {
 	req.droppedScope = append(d1, d2...)
 	if joinedLen(req.ScopeDomains) > MaxScopeBytes || joinedLen(req.ScopeCIDRs) > MaxScopeBytes {
 		return fmt.Errorf("%w: scope lists longer than %d bytes", ErrBadRequest, MaxScopeBytes)
+	}
+	// Declared origins are the port-aware scope (S3-C): keep only well-formed
+	// http(s) origins; a malformed entry is dropped, never widened into a rule.
+	if len(req.ScopeOrigins) > 0 {
+		clean := make([]origin.Origin, 0, len(req.ScopeOrigins))
+		for _, o := range req.ScopeOrigins {
+			sch := strings.ToLower(strings.TrimSpace(o.Scheme))
+			h := origin.CanonHost(o.Host)
+			if (sch != "http" && sch != "https") || h == "" || o.Port <= 0 || o.Port > 65535 {
+				req.droppedScope = append(req.droppedScope, "origin:"+o.String())
+				continue
+			}
+			clean = append(clean, origin.Origin{Scheme: sch, Host: h, Port: o.Port})
+		}
+		req.ScopeOrigins = clean
 	}
 	if len(req.DenyRules) > MaxDenyRules {
 		return fmt.Errorf("%w: at most %d deny rules are allowed (got %d)", ErrBadRequest, MaxDenyRules, len(req.DenyRules))

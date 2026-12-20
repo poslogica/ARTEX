@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 
 	"github.com/Autumn-27/artex/intercept"
+	"github.com/Autumn-27/artex/origin"
 	"github.com/Autumn-27/artex/sandbox"
 	actool "github.com/Autumn-27/norma/tool"
 )
@@ -74,12 +75,21 @@ type SandboxRunInfo struct {
 	TaskDir      string // panel host path for /app/data/tasks/<id>
 	ScopeDomains []string
 	ScopeCIDRs   []string
+	// ScopeOrigins are the origins the task goal declares. A host listed here
+	// is reachable only on its declared ports: another port of the same host is
+	// out-of-origin and denied (port-aware egress, S3-C). Hosts the goal does
+	// not declare keep the normal scope rules.
+	ScopeOrigins []origin.Origin
 	// ResolveScope, when non-nil, refreshes ScopeDomains and ScopeCIDRs on each
 	// sandbox execution or policy check so operator scope approvals and
 	// revocations apply immediately inside an already-running intent or round.
 	ResolveScope func() (domains, cidrs []string)
 	// RefreshScope reads approved scope before subsequent commands and dials.
 	RefreshScope func(context.Context) ([]string, []string, error)
+	// ResolveOrigins / RefreshOrigins refresh ScopeOrigins the same way: a
+	// retarget may change the origin a new goal declares.
+	ResolveOrigins func() []origin.Origin
+	RefreshOrigins func(context.Context) ([]origin.Origin, error)
 	// NetworkAccessRules only checks declarations. Existing target gates still enforce block rules.
 	NetworkAccessRules NetworkAccessRuleReader
 	// ResolveDeny, when non-nil, refreshes DenyRules on each sandbox execution
@@ -117,6 +127,15 @@ func CurrentSandboxRunInfo(ctx context.Context) (SandboxRunInfo, error) {
 		}
 	} else if info.ResolveScope != nil {
 		info.ScopeDomains, info.ScopeCIDRs = info.ResolveScope()
+	}
+	if info.RefreshOrigins != nil {
+		origins, err := info.RefreshOrigins(ctx)
+		if err != nil {
+			return SandboxRunInfo{}, fmt.Errorf("NETWORK_POLICY_UNAVAILABLE: cannot read declared origins: %w", err)
+		}
+		info.ScopeOrigins = origins
+	} else if info.ResolveOrigins != nil {
+		info.ScopeOrigins = info.ResolveOrigins()
 	}
 	// Block rules refresh on the same path as scope, so a rule saved while a
 	// task is running applies to the next policy check instead of the next run.
@@ -193,6 +212,7 @@ func ExecInSandbox(ctx context.Context, argv []string, workingDir string, timeou
 		Env:          sandbox.FilterPanelEnv(env),
 		ScopeDomains: info.ScopeDomains,
 		ScopeCIDRs:   info.ScopeCIDRs,
+		ScopeOrigins: info.ScopeOrigins,
 		DenyRules:    info.DenyRules,
 		Capture:      sandboxCapture(ex),
 	}
@@ -314,7 +334,8 @@ func SandboxEgressPolicy(ctx context.Context) *sandbox.EgressPolicy {
 		// rule set is picked up without a new run.
 		pol, _ = sandbox.NewEgressPolicy(info.TaskID, nil, nil, nil)
 	}
-	if info.RefreshScope != nil || info.ResolveScope != nil || info.ResolveDeny != nil {
+	pol.Origins = info.ScopeOrigins
+	if info.RefreshScope != nil || info.ResolveScope != nil || info.ResolveDeny != nil || info.RefreshOrigins != nil || info.ResolveOrigins != nil {
 		pol.Reload = func(ctx context.Context) (*sandbox.EgressPolicy, error) {
 			fresh, err := CurrentSandboxRunInfo(context.WithValue(ctx, sandboxCtxKey{}, info))
 			if err != nil {
@@ -324,6 +345,7 @@ func SandboxEgressPolicy(ctx context.Context) *sandbox.EgressPolicy {
 			if err != nil {
 				return nil, err
 			}
+			current.Origins = fresh.ScopeOrigins
 			// A refresh must carry the block rules too: without this a policy
 			// rebuilt mid-task would silently drop every block rule it had.
 			if err := current.SetDeny(fresh.DenyRules); err != nil {
