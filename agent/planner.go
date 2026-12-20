@@ -743,6 +743,8 @@ func (p *Planner) planOnce(ctx context.Context, taskID int64, as *db.AssetStore,
 	situational += tsx.reportReadinessBlock(tc.Final || budgetRound.WrapUp)
 	// S6: goal-mode class checklist — classes with no coverage entry are not clean.
 	situational += tsx.goalClassChecklistBlock(tc.Final || budgetRound.WrapUp)
+	// S7: verification priority — unverified findings, highest severity first.
+	situational += tsx.verificationPriorityBlock(tc.Final || budgetRound.WrapUp, env)
 	// Hosts the sandbox egress proxy refused, and which the operator approved since.
 	situational += p.egressDenialsBlock(taskID, env)
 	// The main run directory <workDir>/tasks/<taskID>/main; create it first.

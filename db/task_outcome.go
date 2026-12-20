@@ -60,18 +60,32 @@ type TaskOutcomeDriftHit struct {
 	Statuses map[string]int `json:"statuses,omitempty"`
 }
 
+// TaskOutcomeVerification is the machine-checked verification split of the
+// task's findings (S7): verification_status counts plus the POE level histogram.
+type TaskOutcomeVerification struct {
+	Verified      int            `json:"verified"`
+	Unverified    int            `json:"unverified"`
+	Blocked       int            `json:"blocked"`
+	NotAssessed   int            `json:"not_assessed"`
+	FalsePositive int            `json:"false_positive"`
+	PoeLevels     map[string]int `json:"poe_levels,omitempty"` // "0".."4" -> count
+}
+
 // TaskOutcome is one task's production and cost baseline.
 type TaskOutcome struct {
-	TaskID      int64               `json:"task_id"`
-	Status      string              `json:"status"`
-	CategoryID  int64               `json:"category_id"`
-	CompanyID   int64               `json:"company_id"`
-	Findings    TaskOutcomeFindings `json:"findings"`
-	Retests     TaskOutcomeRetests  `json:"retests"`
-	Tokens      TaskOutcomeTokens   `json:"tokens"`
-	ToolCalls   int                 `json:"tool_calls"`
-	SkillMisses int                 `json:"skill_misses"`
-	WallSeconds int64               `json:"wall_seconds"`
+	TaskID     int64               `json:"task_id"`
+	Status     string              `json:"status"`
+	CategoryID int64               `json:"category_id"`
+	CompanyID  int64               `json:"company_id"`
+	Findings   TaskOutcomeFindings `json:"findings"`
+	Retests    TaskOutcomeRetests  `json:"retests"`
+	// Verification is the verification_status/POE split of the task's findings
+	// (S7): how many claims are actually verified, not just reported.
+	Verification TaskOutcomeVerification `json:"verification"`
+	Tokens       TaskOutcomeTokens       `json:"tokens"`
+	ToolCalls    int                     `json:"tool_calls"`
+	SkillMisses  int                     `json:"skill_misses"`
+	WallSeconds  int64                   `json:"wall_seconds"`
 	// OriginDrift is set when the task requested targets outside the origins
 	// its goal declares (a declared host on a non-declared port).
 	OriginDrift *TaskOutcomeOriginDrift `json:"origin_drift,omitempty"`
@@ -158,7 +172,45 @@ func (d *DB) TaskOutcome(ctx context.Context, taskID int64) (TaskOutcome, error)
 		o.ReportGenerated = gen
 		o.ReportChars = chars
 	}
+	if ver, verr := d.taskOutcomeVerification(ctx, o.TaskID); verr == nil {
+		o.Verification = ver
+	}
 	return o, nil
+}
+
+// taskOutcomeVerification counts the task's findings by verification_status and
+// POE level. Dismissed dispositions (duplicate / false_positive / ignored) are
+// excluded: they are not claims that need proving.
+func (d *DB) taskOutcomeVerification(ctx context.Context, taskID int64) (TaskOutcomeVerification, error) {
+	out := TaskOutcomeVerification{PoeLevels: map[string]int{}}
+	rows, err := d.QueryContext(ctx, `SELECT COALESCE(verification_status,'unverified'), COALESCE(poe_level,0), COUNT(*)
+FROM findings WHERE task_id=$1 AND COALESCE(status,'') NOT IN ('duplicate','false_positive','ignored')
+GROUP BY 1, 2`, taskID)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var st string
+		var poe, n int
+		if err := rows.Scan(&st, &poe, &n); err != nil {
+			continue
+		}
+		switch st {
+		case VerificationVerified:
+			out.Verified += n
+		case VerificationBlocked:
+			out.Blocked += n
+		case VerificationNotAssessed:
+			out.NotAssessed += n
+		case VerificationFalsePositive:
+			out.FalsePositive += n
+		default:
+			out.Unverified += n
+		}
+		out.PoeLevels[strconv.Itoa(poe)] += n
+	}
+	return out, rows.Err()
 }
 
 // taskOriginDrift reads the task's target requests and reports those outside
