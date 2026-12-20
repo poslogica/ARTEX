@@ -150,7 +150,7 @@ func findingActivityReason(name, vulnClass, summary, severity string) string {
 // callers fall through to LLM triage / normal registration without false
 // collisions.
 func FindingFingerprint(in db.RecordFindingInput) string {
-	vulnClass := normalizeFingerprintToken(in.VulnClass)
+	vulnClass := findingClassFamily(in.VulnClass)
 	if vulnClass == "" {
 		return ""
 	}
@@ -165,6 +165,116 @@ func FindingFingerprint(in db.RecordFindingInput) string {
 	}
 	h := sha256.Sum256([]byte(vulnClass + "\x00" + assetKey + "\x00" + endpointKey))
 	return "fp:" + hex.EncodeToString(h[:16])
+}
+
+// findingClassFamily folds free-text vulnerability-class labels into a small
+// canonical family, so spelling variants and closely related labels ("SQLi" /
+// "SQL Injection", "xss" / "Stored XSS", "IDOR" / "BOLA") dedupe against each
+// other (S4). Only clear synonyms are folded; anything unrecognised keeps its
+// normalized label as its own family.
+func findingClassFamily(vulnClass string) string {
+	raw := strings.ToLower(strings.TrimSpace(vulnClass))
+	if raw == "" {
+		return ""
+	}
+	var b strings.Builder
+	prevSpace := true
+	for _, r := range raw {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+			prevSpace = false
+		} else if !prevSpace {
+			b.WriteByte(' ')
+			prevSpace = true
+		}
+	}
+	s := " " + strings.TrimSpace(b.String()) + " "
+	has := func(subs ...string) bool {
+		for _, x := range subs {
+			if strings.Contains(s, x) {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case has("sqli", "sql injection", "blind sql"):
+		return "sqli"
+	case has("xss", "cross site scripting"):
+		return "xss"
+	case has("csrf", "cross site request forgery"):
+		return "csrf"
+	case has("ssrf", "server side request forgery"):
+		return "ssrf"
+	case has("xxe", "xml external entity"):
+		return "xxe"
+	case has("ssti", "template injection"):
+		return "ssti"
+	case has("nosql"):
+		return "nosql"
+	case has("deserializ"):
+		return "deserialization"
+	case has("idor", "bola", "insecure direct object reference", "broken object level authorization", "object level authorization"):
+		return "idor"
+	case has("mass assignment"):
+		return "mass_assignment"
+	case has("path traversal", "directory traversal", "file traversal"):
+		return "path_traversal"
+	case has("file upload", "unrestricted upload"):
+		return "file_upload"
+	case has("jwt", "json web token"):
+		return "jwt"
+	case has("information disclosure", "information leak", "data exposure", "information exposure", "sensitive data leak"):
+		return "information_disclosure"
+	case has("misconfiguration", "security configuration"):
+		return "misconfiguration"
+	case has("broken authentication", "authentication bypass", "auth bypass", "account takeover"):
+		return "authentication"
+	case has("access control", "authorization bypass", "missing authorization"):
+		return "access_control"
+	case has("business logic"):
+		return "business_logic"
+	case has("weak password", "weak credential", "weak credentials"):
+		return "weak_credentials"
+	case has("open redirect"):
+		return "open_redirect"
+	}
+	return normalizeFingerprintToken(vulnClass)
+}
+
+// FindingFamilyKey is the loose, family-level dedupe key (S4): class family +
+// asset + canonical endpoint PATH, without parameter names. Two reports of the
+// same defect that differ only in class wording, an added query parameter, or
+// an endpoint written with/without its query string collide here. It returns
+// "" when the family, asset or path is missing, so a loose match can never
+// happen without all three axes.
+func FindingFamilyKey(in db.RecordFindingInput) string {
+	fam := findingClassFamily(in.VulnClass)
+	if fam == "" {
+		return ""
+	}
+	corpus := strings.Join([]string{in.Name, in.Summary, in.Evidence}, "\n")
+	assetKey := canonicalFindingAssetKey(in.AssetIDs, corpus)
+	if assetKey == "" {
+		return ""
+	}
+	path := canonicalFindingPathKey(corpus)
+	if path == "" {
+		return ""
+	}
+	h := sha256.Sum256([]byte(fam + "\x00" + assetKey + "\x00" + path))
+	return "fam:" + hex.EncodeToString(h[:16])
+}
+
+// canonicalFindingPathKey is the endpoint path alone (no parameter names) from
+// canonicalFindingEndpointKey's "path:...|params:..." form.
+func canonicalFindingPathKey(corpus string) string {
+	ep := canonicalFindingEndpointKey(corpus)
+	if !strings.HasPrefix(ep, "path:") {
+		return ""
+	}
+	p, _, _ := strings.Cut(ep, "|params:")
+	return strings.TrimPrefix(p, "path:")
 }
 
 func normalizeFingerprintToken(s string) string {
@@ -337,10 +447,11 @@ func (t *ToolSet) fingerprintDuplicate(in db.RecordFindingInput) (findingFingerp
 		return findingFingerprintMatch{}, false
 	}
 	candFP := FindingFingerprint(in)
+	candFam := FindingFamilyKey(in)
 	candScan := FindingScanKey(in)
 	candGroup := FindingScanGroupKey(in)
 	candRun := FindingScanRunKey(in)
-	if candFP == "" && candScan == "" && candGroup == "" && candRun == "" {
+	if candFP == "" && candFam == "" && candScan == "" && candGroup == "" && candRun == "" {
 		return findingFingerprintMatch{}, false
 	}
 	nodes, err := t.ts.ListByKindWithSources(db.KindFinding, 500)
@@ -454,6 +565,20 @@ func (t *ToolSet) fingerprintDuplicate(in db.RecordFindingInput) (findingFingerp
 				NodeID:      n.ID,
 				Fingerprint: candFP,
 			}, true
+		}
+		// Loose family key (S4): same class family and canonical endpoint path
+		// on the same asset, even when the class label, query string or the set
+		// of parameter names differs. force_register stays the escape.
+		if candFam != "" {
+			if existingFam := FindingFamilyKey(existingIn); existingFam == candFam {
+				slog.Info("[dedup] class-family endpoint matched existing finding",
+					"finding_id", n.FindingID, "node_id", n.ID, "family_key", candFam)
+				return findingFingerprintMatch{
+					FindingID:   n.FindingID,
+					NodeID:      n.ID,
+					Fingerprint: candFam,
+				}, true
+			}
 		}
 	}
 	return findingFingerprintMatch{}, false
