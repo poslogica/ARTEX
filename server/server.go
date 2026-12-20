@@ -4225,6 +4225,14 @@ func (s *Server) getTrafficExchange(w http.ResponseWriter, r *http.Request) {
 	// captured; the benchmark's R2 check needs both to credit a finding that
 	// references this exchange.
 	out := map[string]any{"req": req, "resp": resp, "stream_count": count, "stream_kind": kind}
+	// The wire body of a compressed text response (gzip/deflate/br) is not
+	// readable as text; the Traffic page's Response tab shows the decoded body
+	// instead (the same decoded text traffic_get and the search index use), and
+	// resp_decoded tells the UI that is what it is looking at.
+	if respHead, dec, ok := tr.DecodedResponse(id); ok {
+		out["resp"] = respHead + "\n" + string(dec)
+		out["resp_decoded"] = true
+	}
 	if meta, merr := tr.Meta(id); merr == nil {
 		out["id"], out["ts"] = meta.ID, meta.TS
 	} else {

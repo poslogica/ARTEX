@@ -1044,7 +1044,14 @@ export default function TrafficPage() {
                           {t("Loading messages…")}
                         </div>
                       ) : (
-                        <HttpCodeBlock raw={detail?.resp ?? ""} />
+                        <>
+                          {detail?.resp_decoded && (
+                            <div className="px-5 pt-3 text-xs text-muted-foreground">
+                              {t("Body decoded from Content-Encoding for display.")}
+                            </div>
+                          )}
+                          <HttpCodeBlock raw={detail?.resp ?? ""} />
+                        </>
                       )}
                     </TabsContent>
                     {streamKind && (

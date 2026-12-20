@@ -1080,6 +1080,9 @@ export interface TrafficDetail {
   ts?: number;
   req: string;
   resp: string;
+  // True when the API decoded resp from its Content-Encoding (gzip/deflate/br)
+  // for display; the wire body is compressed bytes.
+  resp_decoded?: boolean;
   // WebSocket/SSE exchanges carry their messages separately (trafficStream);
   // stream_kind is "" for an ordinary exchange.
   stream_count?: number;

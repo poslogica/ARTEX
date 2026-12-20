@@ -1,7 +1,10 @@
 package server
 
 import (
+	"bytes"
+	"compress/gzip"
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -54,5 +57,51 @@ func TestTrafficExchangeUnknownID(t *testing.T) {
 	_, request := ingestServer(t)
 	if w := request("GET", "/api/traffic/exchange?id=does-not-exist", ""); w.Code != 404 {
 		t.Fatalf("unknown exchange = %d %s, want 404", w.Code, w.Body)
+	}
+}
+
+// A compressed text response is stored as wire bytes; the Traffic page's
+// Response tab must get the decoded text (and resp_decoded=true) instead of
+// gzip gibberish. Run 13's exchange 1797800660-4958 showed the undecoded body.
+func TestTrafficExchangeDecodesCompressedTextResponse(t *testing.T) {
+	s, request := ingestServer(t)
+	db := s.m.Traffic().DB()
+	const ts = 1700001200
+	body := "<html><body>yield-api failed: internal trace 42</body></html>"
+	var gz bytes.Buffer
+	zw := gzip.NewWriter(&gz)
+	if _, err := zw.Write([]byte(body)); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	respHead := "HTTP 500\nContent-Type: text/html; charset=utf-8\nContent-Encoding: gzip\n"
+	if _, err := db.Exec(`INSERT INTO exchanges(id,ts,host,method,url_template,url,status,content_type,req_len,resp_len,path)
+VALUES('1700001200-0002',?,'192.168.93.20','GET','/api/yield-api','http://192.168.93.20:3000/api/yield-api',500,'text/html',0,?,'')`, ts, gz.Len()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO exchange_bodies(id,req_head,resp_head,resp_body) VALUES('1700001200-0002','GET /api/yield-api HTTP/1.1\n',?,?)`, respHead, gz.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	w := request("GET", "/api/traffic/exchange?id=1700001200-0002", "")
+	if w.Code != 200 {
+		t.Fatalf("GET exchange = %d %s", w.Code, w.Body)
+	}
+	var got struct {
+		Resp        string `json:"resp"`
+		RespDecoded bool   `json:"resp_decoded"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode %s: %v", w.Body, err)
+	}
+	if !got.RespDecoded {
+		t.Fatalf("resp_decoded = false, want true: %s", w.Body)
+	}
+	if !strings.Contains(got.Resp, body) {
+		t.Fatalf("decoded body missing from resp: %q", got.Resp)
+	}
+	if strings.Contains(got.Resp, "\x1f\x8b") {
+		t.Fatalf("resp still contains gzip magic bytes")
 	}
 }

@@ -1620,6 +1620,14 @@ func (t *Traffic) spilledResponseContains(id, line string) bool {
 	return err == nil && bytes.Contains(body, []byte(line))
 }
 
+// DecodedResponse exposes decodedResponse for the HTTP API's Traffic view: the
+// stored response head and the decoded text body when Content-Encoding could be
+// undone (bounded by the index cap). ok is false when there is nothing to decode
+// (unencoded or binary). The raw wire body stays as recorded in Get.
+func (t *Traffic) DecodedResponse(id string) (head string, body []byte, ok bool) {
+	return t.decodedResponse(id)
+}
+
 // decodedResponse returns the stored head and the decoded body of a compressed
 // text response. ok is false when the body is not one decodeBody handles or
 // when it is binary, judged as indexBody judges it. The head is checked before
