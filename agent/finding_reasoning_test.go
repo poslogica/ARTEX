@@ -100,22 +100,22 @@ func TestReportFindingPopulatesEmptyName(t *testing.T) {
 	}{
 		{
 			label: "missing name derives from summary",
-			body:  `{"vulnclass":"intent_redirection","severity":"high","summary":"Intent redirection in oversecured.ovaa.activities.LoginActivity","evidence":"adb shell am start ...","force_register":true}`,
+			body:  `{"vulnclass":"intent_redirection","severity":"high","summary":"Intent redirection in oversecured.ovaa.activities.LoginActivity","evidence":"adb shell am start ...","force_register":true,"force_register_reason":"distinct defect for test"}`,
 			want:  "Intent redirection in oversecured.ovaa.activities.LoginActivity",
 		},
 		{
 			label: "blank name uses title alias",
-			body:  `{"vulnclass":"intent_redirection","name":"   ","title":"LoginActivity intent redirection","severity":"high","summary":"Longer explanation here","evidence":"proof","force_register":true}`,
+			body:  `{"vulnclass":"intent_redirection","name":"   ","title":"LoginActivity intent redirection","severity":"high","summary":"Longer explanation here","evidence":"proof","force_register":true,"force_register_reason":"distinct defect for test"}`,
 			want:  "LoginActivity intent redirection",
 		},
 		{
 			label: "blank name and summary fall back to vulnclass",
-			body:  `{"vulnclass":"exported_component","name":"","severity":"medium","summary":" ","evidence":"proof","force_register":true}`,
+			body:  `{"vulnclass":"exported_component","name":"","severity":"medium","summary":" ","evidence":"proof","force_register":true,"force_register_reason":"distinct defect for test"}`,
 			want:  "exported_component",
 		},
 		{
 			label: "explicit name is preserved",
-			body:  `{"vulnclass":"sqli","name":"SQL injection in login","severity":"high","summary":"Summary text","evidence":"proof","force_register":true}`,
+			body:  `{"vulnclass":"sqli","name":"SQL injection in login","severity":"high","summary":"Summary text","evidence":"proof","force_register":true,"force_register_reason":"distinct defect for test"}`,
 			want:  "SQL injection in login",
 		},
 	}
