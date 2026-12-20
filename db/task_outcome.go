@@ -77,6 +77,10 @@ type TaskOutcome struct {
 	OriginDrift *TaskOutcomeOriginDrift `json:"origin_drift,omitempty"`
 	// Warnings are human-readable outcome warnings (currently scope drift).
 	Warnings []string `json:"warnings,omitempty"`
+	// ReportGenerated reports whether a deliverable report snapshot was
+	// materialised at completion (S5); ReportChars is its Markdown size.
+	ReportGenerated bool `json:"report_generated"`
+	ReportChars     int  `json:"report_chars,omitempty"`
 }
 
 // TaskOutcome returns the outcome card for one live task. sql.ErrNoRows means
@@ -150,6 +154,10 @@ func (d *DB) TaskOutcome(ctx context.Context, taskID int64) (TaskOutcome, error)
 		return o, err
 	}
 	o.OriginDrift, o.Warnings = taskOriginDrift(ctx, d, o.TaskID, goal+"\n"+description)
+	if gen, chars, _, rerr := d.TaskReportMeta(ctx, o.TaskID); rerr == nil {
+		o.ReportGenerated = gen
+		o.ReportChars = chars
+	}
 	return o, nil
 }
 
