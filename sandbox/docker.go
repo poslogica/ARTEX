@@ -999,27 +999,34 @@ func (b *DockerBackend) localRecorderDir(taskID string) string {
 	return filepath.Join(b.cfg.RecorderRoot, taskID)
 }
 
+// writeOutboundHeadersDir writes the snapshot into dir and leaves the directory
+// owned by the worker uid so the task proxies can read it. The runner in the
+// base compose runs as root with only CAP_CHOWN (CAP_DAC_OVERRIDE is dropped):
+// chowning the directory to the worker before writing makes os.CreateTemp fail
+// with EACCES. Hand the directory to the runner's own uid while writing, then
+// restore worker ownership even when the write fails.
+func writeOutboundHeadersDir(dir string, perm os.FileMode, cfg outbound.Config) error {
+	if err := os.MkdirAll(dir, perm); err != nil {
+		return fmt.Errorf("prepare outbound header dir: %w", err)
+	}
+	if os.Getuid() != WorkerUID {
+		_ = os.Chown(dir, os.Getuid(), os.Getgid())
+		defer func() { _ = os.Chown(dir, WorkerUID, WorkerGID) }()
+	}
+	return writeOutboundHeadersFile(dir, cfg)
+}
+
 // writeTaskOutboundHeaders publishes the global header snapshot for the task's
 // egress proxy and (when configured) per-task recorder. They are separate
 // processes, so the file is their only way to see the panel's encrypted setting.
 func (b *DockerBackend) writeTaskOutboundHeaders(taskID string, cfg outbound.Config) error {
-	audit := b.localAuditDir(taskID)
-	if err := os.MkdirAll(audit, 0o775); err != nil {
-		return fmt.Errorf("prepare audit dir for outbound headers: %w", err)
-	}
-	_ = os.Chown(audit, WorkerUID, WorkerGID)
-	if err := writeOutboundHeadersFile(audit, cfg); err != nil {
+	if err := writeOutboundHeadersDir(b.localAuditDir(taskID), 0o775, cfg); err != nil {
 		return err
 	}
 	if len(b.cfg.MCPProfiles) == 0 || b.cfg.RecorderImage == "" {
 		return nil
 	}
-	recorder := b.localRecorderDir(taskID)
-	if err := os.MkdirAll(recorder, 0o770); err != nil {
-		return fmt.Errorf("prepare recorder dir for outbound headers: %w", err)
-	}
-	_ = os.Chown(recorder, WorkerUID, WorkerGID)
-	return writeOutboundHeadersFile(recorder, cfg)
+	return writeOutboundHeadersDir(b.localRecorderDir(taskID), 0o770, cfg)
 }
 
 // ensureRecorder starts the per-task MITM recorder when administrator MCP
