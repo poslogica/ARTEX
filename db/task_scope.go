@@ -386,6 +386,11 @@ func (s *AssetStore) addScopeInternal(taskID int64, kind, value, reason, source 
 			return ts, err
 		} else if n > 0 {
 			ts.Kind = "ip"
+			if id, err := s.taskScopeID(ts); err != nil {
+				return ts, err
+			} else {
+				ts.ID = id
+			}
 			return ts, nil
 		}
 	}
