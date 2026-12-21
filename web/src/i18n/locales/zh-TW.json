@@ -2975,7 +2975,7 @@
   "Saved custom request headers": "已儲存自訂請求標頭",
   "Custom request headers": "自訂請求標頭",
   "Add one or more HTTP headers to every outbound request made by ARTEX's clients: LLM calls, web search, WebFetch, MCP, notifications, custom HTTP tools, replay, probes and target requests. The master switch disables all of them; each row has its own switch.": "為 ARTEX 用戶端發出的每個對外請求新增一個或多個 HTTP 標頭：LLM 呼叫、網頁搜尋、WebFetch、MCP、通知、自訂 HTTP 工具、重播、探測與目標請求。總開關會停用全部標頭；每一列也有自己的開關。",
-  "Headers override same-named request headers. Values are encrypted at rest and never returned, so leave a value blank to keep the stored one.": "標頭會覆寫同名的請求標頭。值會在靜態儲存時加密且永遠不會回傳，因此請留空以保留已儲存的值。",
+  "Headers override same-named request headers. Values are encrypted at rest and shown here so you can view and edit them.": "標頭會覆寫同名的請求標頭。值會在靜態儲存時加密，並會顯示在此處，讓您可以檢視和修改。",
   "Enable all custom headers": "啟用所有自訂標頭",
   "Rows with the switch off keep their stored value and are not sent.": "開關關閉的列會保留已儲存的值，但不會傳送。",
   "No custom headers configured.": "尚未設定自訂標頭。",

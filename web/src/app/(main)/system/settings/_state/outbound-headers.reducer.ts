@@ -1,6 +1,6 @@
 import type { OutboundCustomHeader, OutboundCustomHeaderInput } from "@/lib/types";
 
-/** The write-only fields of Settings this card edits. */
+/** The fields of Settings this card edits. */
 export type OutboundHeadersSettings = {
   outbound_custom_headers_enabled?: boolean;
   outbound_custom_headers?: OutboundCustomHeader[];
@@ -11,13 +11,9 @@ export type OutboundHeaderRow = {
   key: string;
   id: string;
   name: string;
-  /** The newly typed value. Empty means "leave the stored value alone". */
+  /** The visible value shown in the editor; saved back on every save. */
   value: string;
   enabled: boolean;
-  /** GET returned value_set: the row has a value that is not shown here. */
-  hasStoredValue: boolean;
-  /** An explicit Clear sends value:"" instead of omitting the value. */
-  clearValue: boolean;
 };
 
 export type OutboundHeadersState = {
@@ -43,10 +39,8 @@ function fromSettings(settings: OutboundHeadersSettings): OutboundHeadersState {
       key: h.id || `saved-${i}`,
       id: h.id,
       name: h.name,
-      value: "",
+      value: h.value ?? "",
       enabled: h.enabled,
-      hasStoredValue: h.value_set,
-      clearValue: false,
     })),
     dirty: false,
   };
@@ -68,8 +62,6 @@ export function outboundHeadersReducer(
         name: "",
         value: "",
         enabled: true,
-        hasStoredValue: false,
-        clearValue: false,
       };
       return { ...state, rows: [...state.rows, row], dirty: true };
     }
@@ -87,11 +79,8 @@ export function outboundHeadersReducer(
           next.enabled = action.patch.enabled;
           rowChanged = true;
         }
-        if (action.patch.value !== undefined) {
-          // Typing a new value replaces a pending Clear. Typing nothing back
-          // makes the value "unchanged" again (the stored one is kept).
+        if (action.patch.value !== undefined && action.patch.value !== row.value) {
           next.value = action.patch.value;
-          next.clearValue = false;
           rowChanged = true;
         }
         if (!rowChanged) return row;
@@ -102,13 +91,13 @@ export function outboundHeadersReducer(
       return { ...state, rows, dirty: true };
     }
     case "rowCleared": {
-      let found = false;
+      let changed = false;
       const rows = state.rows.map((row) => {
-        if (row.key !== action.key) return row;
-        found = true;
-        return { ...row, value: "", hasStoredValue: false, clearValue: true };
+        if (row.key !== action.key || row.value === "") return row;
+        changed = true;
+        return { ...row, value: "" };
       });
-      return found ? { ...state, rows, dirty: true } : state;
+      return changed ? { ...state, rows, dirty: true } : state;
     }
     case "rowRemoved": {
       const rows = state.rows.filter((row) => row.key !== action.key);
@@ -118,9 +107,8 @@ export function outboundHeadersReducer(
 }
 
 /**
- * Build the PUT /api/settings payload. Values are only sent when the operator
- * typed a replacement or explicitly cleared a stored one; an untouched stored
- * value is omitted and the server keeps it.
+ * Build the PUT /api/settings payload. Every row sends the value currently
+ * shown in the editor so clearing or replacing the text field takes effect.
  */
 export function outboundHeadersPatch(state: OutboundHeadersState): {
   outbound_custom_headers_enabled: boolean;
@@ -131,11 +119,10 @@ export function outboundHeadersPatch(state: OutboundHeadersState): {
     outbound_custom_headers: state.rows.map((row) => {
       const out: OutboundCustomHeaderInput = {
         name: row.name.trim(),
+        value: row.value,
         enabled: row.enabled,
       };
       if (row.id) out.id = row.id;
-      if (row.clearValue) out.value = "";
-      else if (row.value !== "") out.value = row.value;
       return out;
     }),
   };

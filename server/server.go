@@ -4410,7 +4410,7 @@ func (s *Server) settingsPayload() map[string]any {
 		"global_proxy":                    maskedSecret(globalProxy), // global egress proxy, masked when set, "" = direct
 		"global_proxy_set":                globalProxy != "",
 		"outbound_custom_headers_enabled": outboundHeadersOn,
-		"outbound_custom_headers":         outboundHeaders,             // global request headers; values are write-only (value_set only)
+		"outbound_custom_headers":         outboundHeaders,             // global request headers; values + value_set are returned for the settings UI
 		"global_proxy_pool_entry":         poolEntry,                   // {id,label} of the active pool entry, null when set by hand or direct
 		"proxy_check_url":                 maskedSecret(proxyCheckURL), // echo URL for the pool health check, masked when set (a path or query can hold a token), "" = reachability only
 		"proxy_check_url_set":             proxyCheckURL != "",
@@ -4496,8 +4496,9 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		WebSearchProxy   *string `json:"web_search_proxy"` // dedicated egress proxy (http/https/socks5); null = keep, "" = clear
 		GlobalProxy      *string `json:"global_proxy"`     // global egress proxy (http/https/socks5); null = keep, "" = clear (direct)
 		// Process-wide custom request headers for every HTTP client ARTeX creates.
-		// The master switch and the rows are patched independently; values in the
-		// GET response are write-only and an omitted value preserves the stored one.
+		// The master switch and the rows are patched independently. GET returns
+		// the stored values for the settings UI; an omitted value preserves the
+		// stored one for API callers.
 		OutboundCustomHeadersEnabled *bool                  `json:"outbound_custom_headers_enabled"`
 		OutboundCustomHeaders        *[]outboundHeaderInput `json:"outbound_custom_headers"`
 		ProxyCheckURL                *string                `json:"proxy_check_url"`    // echo URL for the pool health check (http/https); null or masked = keep, "" = clear

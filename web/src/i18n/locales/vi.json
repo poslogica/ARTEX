@@ -2975,7 +2975,7 @@
   "Saved custom request headers": "Đã lưu tiêu đề yêu cầu tùy chỉnh",
   "Custom request headers": "Tiêu đề yêu cầu tùy chỉnh",
   "Add one or more HTTP headers to every outbound request made by ARTEX's clients: LLM calls, web search, WebFetch, MCP, notifications, custom HTTP tools, replay, probes and target requests. The master switch disables all of them; each row has its own switch.": "Thêm một hoặc nhiều tiêu đề HTTP vào mọi yêu cầu gửi đi do các máy khách ARTEX thực hiện: lệnh gọi LLM, tìm kiếm web, WebFetch, MCP, thông báo, công cụ HTTP tùy chỉnh, phát lại, thăm dò và yêu cầu mục tiêu. Công tắc chính vô hiệu hóa tất cả; mỗi hàng có công tắc riêng.",
-  "Headers override same-named request headers. Values are encrypted at rest and never returned, so leave a value blank to keep the stored one.": "Tiêu đề sẽ ghi đè các tiêu đề yêu cầu trùng tên. Giá trị được mã hóa khi lưu trữ và không bao giờ được trả về, vì vậy hãy để trống giá trị để giữ giá trị đã lưu.",
+  "Headers override same-named request headers. Values are encrypted at rest and shown here so you can view and edit them.": "Các tiêu đề sẽ ghi đè các tiêu đề yêu cầu trùng tên. Giá trị được mã hóa khi lưu trữ và được hiển thị tại đây để bạn có thể xem và chỉnh sửa.",
   "Enable all custom headers": "Bật tất cả tiêu đề tùy chỉnh",
   "Rows with the switch off keep their stored value and are not sent.": "Các hàng có công tắc tắt vẫn giữ giá trị đã lưu và không được gửi.",
   "No custom headers configured.": "Chưa cấu hình tiêu đề tùy chỉnh nào.",

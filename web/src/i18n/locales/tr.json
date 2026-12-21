@@ -2975,7 +2975,7 @@
   "Saved custom request headers": "Özel istek başlıkları kaydedildi",
   "Custom request headers": "Özel istek başlıkları",
   "Add one or more HTTP headers to every outbound request made by ARTEX's clients: LLM calls, web search, WebFetch, MCP, notifications, custom HTTP tools, replay, probes and target requests. The master switch disables all of them; each row has its own switch.": "ARTEX istemcilerinin yaptığı her giden isteğe bir veya daha fazla HTTP başlığı ekleyin: LLM çağrıları, web araması, WebFetch, MCP, bildirimler, özel HTTP araçları, yanıtlama, yoklamalar ve hedef istekleri. Ana anahtar tümünü devre dışı bırakır; her satırın kendi anahtarı vardır.",
-  "Headers override same-named request headers. Values are encrypted at rest and never returned, so leave a value blank to keep the stored one.": "Başlıklar aynı ada sahip istek başlıklarının üzerine yazar. Değerler beklemede şifrelenir ve hiçbir zaman geri döndürülmez; bu nedenle saklanan değeri korumak için değeri boş bırakın.",
+  "Headers override same-named request headers. Values are encrypted at rest and shown here so you can view and edit them.": "Başlıklar aynı ada sahip istek başlıklarının üzerine yazar. Değerler beklemede şifrelenmiş olarak saklanır ve burada görüntülenip düzenlenebilmeleri için gösterilir.",
   "Enable all custom headers": "Tüm özel başlıkları etkinleştir",
   "Rows with the switch off keep their stored value and are not sent.": "Anahtarı kapalı satırlar saklanan değerini korur ve gönderilmez.",
   "No custom headers configured.": "Yapılandırılmış özel başlık yok.",
