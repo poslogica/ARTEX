@@ -2975,7 +2975,7 @@
   "Saved custom request headers": "En-têtes de requête personnalisés enregistrés",
   "Custom request headers": "En-têtes de requête personnalisés",
   "Add one or more HTTP headers to every outbound request made by ARTEX's clients: LLM calls, web search, WebFetch, MCP, notifications, custom HTTP tools, replay, probes and target requests. The master switch disables all of them; each row has its own switch.": "Ajoutez un ou plusieurs en-têtes HTTP à chaque requête sortante émise par les clients ARTEX : appels LLM, recherche web, WebFetch, MCP, notifications, outils HTTP personnalisés, rejeu, sondages et requêtes cibles. L'interrupteur principal les désactive tous ; chaque ligne dispose de son propre interrupteur.",
-  "Headers override same-named request headers. Values are encrypted at rest and never returned, so leave a value blank to keep the stored one.": "Les en-têtes remplacent ceux de même nom dans la requête. Les valeurs sont chiffrées au repos et ne sont jamais renvoyées ; laissez donc une valeur vide pour conserver celle qui est enregistrée.",
+  "Headers override same-named request headers. Values are encrypted at rest and shown here so you can view and edit them.": "Les en-têtes remplacent ceux de même nom dans la requête. Les valeurs sont chiffrées au repos et affichées ici pour que vous puissiez les consulter et les modifier.",
   "Enable all custom headers": "Activer tous les en-têtes personnalisés",
   "Rows with the switch off keep their stored value and are not sent.": "Les lignes dont l'interrupteur est désactivé conservent leur valeur enregistrée et ne sont pas envoyées.",
   "No custom headers configured.": "Aucun en-tête personnalisé configuré.",

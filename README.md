@@ -742,7 +742,7 @@ integrity checks, temporary disk requirements and recovery.
 custom HTTP headers to every outbound request made by ARTEX's HTTP clients (LLM and
 search calls, WebFetch, MCP, notifications, custom tools, probes and target clients).
 A master switch disables all of them; each row has its own switch. Values are encrypted
-at rest and write-only in the API. Worker and MCP containers receive the snapshot through a
+at rest and returned to the authenticated settings UI so they can be viewed and edited. Worker and MCP containers receive the snapshot through a
 task-local config file the sandbox proxies reload per request, so their proxied HTTP(S) traffic
 is covered too. Headers take precedence over same-named per-request headers, so check the
 warning about credentials in the [configuration and coverage guide](docs/custom-request-headers.md).

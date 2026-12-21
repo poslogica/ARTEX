@@ -14,16 +14,18 @@ import (
 
 // settingOutboundHeaders holds the JSON persisted for the global custom-request
 // header setting. Its value can contain credentials, so it is listed in
-// db.secretSettingKeys and is encrypted at rest; the settings API returns only
-// header metadata and a value_set flag, never a stored value.
+// db.secretSettingKeys and is encrypted at rest. The authenticated settings
+// API returns the values so the UI can display and edit them; treat its
+// response as sensitive.
 const settingOutboundHeaders = "outbound_custom_headers"
 
-// outboundHeaderView is the read shape in GET /api/settings. Values are
-// write-only: value_set tells the UI that saving without a new value preserves
-// the stored one.
+// outboundHeaderView is the read shape in GET /api/settings. Value is the
+// stored value, returned so the settings UI can show and edit it; value_set
+// remains a presence flag for API callers.
 type outboundHeaderView struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
+	Value    string `json:"value"`
 	Enabled  bool   `json:"enabled"`
 	ValueSet bool   `json:"value_set"`
 }
@@ -44,7 +46,7 @@ func outboundHeadersPayload() (enabled bool, headers []outboundHeaderView) {
 	headers = make([]outboundHeaderView, 0, len(cfg.Headers))
 	for _, h := range cfg.Headers {
 		headers = append(headers, outboundHeaderView{
-			ID: h.ID, Name: h.Name, Enabled: h.Enabled, ValueSet: h.Value != "",
+			ID: h.ID, Name: h.Name, Value: h.Value, Enabled: h.Enabled, ValueSet: h.Value != "",
 		})
 	}
 	return cfg.Enabled, headers
@@ -109,7 +111,8 @@ func saveOutboundHeaders(pg *db.DB, cfg outbound.Config) error {
 // updateOutboundHeaders turns the API patch into the next complete config. It
 // validates before any write. A missing list keeps the current rows; a
 // non-nil empty list clears them. Values omitted from existing rows are kept,
-// so a UI toggle cannot accidentally erase a stored token.
+// so an API patch can preserve a stored value; the settings UI sends the
+// visible values back on every save.
 func updateOutboundHeaders(current outbound.Config, enabled *bool, inputs *[]outboundHeaderInput) (outbound.Config, error) {
 	next := outbound.Config{Enabled: current.Enabled, Headers: append([]outbound.Header(nil), current.Headers...)}
 	if enabled != nil {

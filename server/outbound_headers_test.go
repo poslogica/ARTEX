@@ -13,7 +13,7 @@ import (
 
 func outboundString(s string) *string { return &s }
 
-func TestUpdateOutboundHeadersPreservesWriteOnlyValues(t *testing.T) {
+func TestUpdateOutboundHeadersPreservesOmittedValues(t *testing.T) {
 	current := outbound.Config{Enabled: true, Headers: []outbound.Header{
 		{ID: "tenant", Name: "X-Tenant-ID", Value: "acme", Enabled: true},
 		{ID: "dormant", Name: "X-Dormant", Value: "old-secret", Enabled: false},
@@ -27,8 +27,9 @@ func TestUpdateOutboundHeadersPreservesWriteOnlyValues(t *testing.T) {
 		t.Fatalf("master-only patch lost values: %+v", next)
 	}
 
-	// The UI never receives stored values. Saving a name/enabled-only edit must
-	// carry them forward; an explicit value replaces one, and "" clears it.
+	// The settings UI receives stored values and sends them back. API patches
+	// may omit the value of an existing row, which must carry it forward; an
+	// explicit value replaces one, and "" clears it.
 	inputs := []outboundHeaderInput{
 		{ID: "tenant", Name: "X-Tenant-ID", Enabled: false},
 		{ID: "dormant", Name: "X-Dormant", Value: outboundString("new-secret"), Enabled: true},
@@ -95,9 +96,9 @@ func TestUpdateOutboundHeadersRejectsBadPatchWithoutLeakingValues(t *testing.T) 
 }
 
 // TestOutboundHeadersSettingsRoundTrip exercises the encrypted setting through
-// the real settings API: values stay write-only, omitted values survive edits,
-// the master switch and each row switch both take effect, and a rejected patch
-// does not write anything from the same request.
+// the real settings API: stored values are returned to the settings UI,
+// omitted values survive API edits, the master switch and each row switch both
+// take effect, and a rejected patch does not write anything from the same request.
 func TestOutboundHeadersSettingsRoundTrip(t *testing.T) {
 	skipWithoutDSN(t)
 	outbound.Set(outbound.Config{})
@@ -138,6 +139,7 @@ func TestOutboundHeadersSettingsRoundTrip(t *testing.T) {
 	type headerView struct {
 		ID       string `json:"id"`
 		Name     string `json:"name"`
+		Value    string `json:"value"`
 		Enabled  bool   `json:"enabled"`
 		ValueSet bool   `json:"value_set"`
 	}
@@ -182,17 +184,17 @@ func TestOutboundHeadersSettingsRoundTrip(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("PUT valid headers: HTTP %d %s", w.Code, w.Body.String())
 	}
-	if strings.Contains(w.Body.String(), "acme-secret") || strings.Contains(w.Body.String(), "dormant-secret") {
-		t.Fatalf("PUT response leaked a stored header value: %s", w.Body.String())
+	if !strings.Contains(w.Body.String(), `"value":"acme-secret"`) || !strings.Contains(w.Body.String(), `"value":"dormant-secret"`) {
+		t.Fatalf("PUT response did not return stored header values: %s", w.Body.String())
 	}
 	got := read()
 	if !got.Enabled || len(got.Headers) != 2 {
 		t.Fatalf("saved outbound settings = %+v", got)
 	}
-	if got.Headers[0].ID != "tenant" || got.Headers[0].Name != "X-Tenant-ID" || !got.Headers[0].Enabled || !got.Headers[0].ValueSet {
+	if got.Headers[0].ID != "tenant" || got.Headers[0].Name != "X-Tenant-ID" || got.Headers[0].Value != "acme-secret" || !got.Headers[0].Enabled || !got.Headers[0].ValueSet {
 		t.Fatalf("first saved header view = %+v", got.Headers[0])
 	}
-	if got.Headers[1].ID == "" || got.Headers[1].Enabled || !got.Headers[1].ValueSet {
+	if got.Headers[1].ID == "" || got.Headers[1].Value != "dormant-secret" || got.Headers[1].Enabled || !got.Headers[1].ValueSet {
 		t.Fatalf("disabled saved header view = %+v", got.Headers[1])
 	}
 	secondID := got.Headers[1].ID
@@ -210,8 +212,8 @@ func TestOutboundHeadersSettingsRoundTrip(t *testing.T) {
 		t.Fatalf("saved config was not published: %+v", live)
 	}
 
-	// Saving the write-only rows back without values preserves them while
-	// flipping the per-row switches (the UI path).
+	// An API patch that omits values still preserves them while flipping the
+	// per-row switches (the UI sends its visible values on save).
 	flip := `{"outbound_custom_headers":[{"id":"tenant","name":"X-Tenant-ID","enabled":false},{"id":"` + secondID + `","name":"X-Off","enabled":true}]}`
 	if w := do(http.MethodPut, "/api/settings", flip); w.Code != http.StatusOK {
 		t.Fatalf("PUT toggled rows: HTTP %d %s", w.Code, w.Body.String())
@@ -220,6 +222,9 @@ func TestOutboundHeadersSettingsRoundTrip(t *testing.T) {
 	if !live.Enabled || len(live.Headers) != 2 || live.Headers[0].Enabled || live.Headers[0].Value != "acme-secret" ||
 		!live.Headers[1].Enabled || live.Headers[1].Value != "dormant-secret" {
 		t.Fatalf("row switch save did not preserve values / apply switches: %+v", live)
+	}
+	if got := read(); got.Headers[0].Value != "acme-secret" || got.Headers[1].Value != "dormant-secret" {
+		t.Fatalf("omitted values were not preserved in the returned views: %+v", got.Headers)
 	}
 	h := http.Header{}
 	outbound.Apply(h)
@@ -247,7 +252,7 @@ func TestOutboundHeadersSettingsRoundTrip(t *testing.T) {
 	if w := do(http.MethodPut, "/api/settings", clear); w.Code != http.StatusOK {
 		t.Fatalf("PUT clear value: HTTP %d %s", w.Code, w.Body.String())
 	}
-	if got := read(); len(got.Headers) != 1 || got.Headers[0].ValueSet || !got.Headers[0].Enabled {
+	if got := read(); len(got.Headers) != 1 || got.Headers[0].Value != "" || got.Headers[0].ValueSet || !got.Headers[0].Enabled {
 		t.Fatalf("after clear value: %+v", got)
 	}
 	if w := do(http.MethodPut, "/api/settings", `{"outbound_custom_headers":[]}`); w.Code != http.StatusOK {

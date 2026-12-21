@@ -1150,18 +1150,20 @@ export interface TrafficHost {
 }
 
 // ---- App settings (runtime toggles) ----
-// One process-wide custom request header. GET /api/settings never returns the
-// stored value; value_set says whether one exists, so an edit can omit the
-// value and keep it.
+// One process-wide custom request header. GET /api/settings returns the stored
+// value so the settings UI can show and edit it; value_set remains a presence
+// flag for API callers.
 export interface OutboundCustomHeader {
   id: string;
   name: string;
+  value: string;
   enabled: boolean;
   value_set: boolean;
 }
 
-// PUT input for one row. Omit value (or send undefined) to keep the stored
-// value of an existing row; send "" to clear it and any other string to set it.
+// PUT input for one row. The settings UI sends the visible value back; API
+// callers may omit value (or send undefined) to keep the stored value of an
+// existing row. Send "" to clear it and any other string to set it.
 export interface OutboundCustomHeaderInput {
   id?: string;
   name: string;
@@ -1192,7 +1194,7 @@ export interface Settings {
   // Process-wide custom request headers. The master switch is independent of
   // each row's switch (rows keep their stored value while disabled).
   outbound_custom_headers_enabled?: boolean;
-  outbound_custom_headers?: OutboundCustomHeader[]; // values are write-only; read value_set
+  outbound_custom_headers?: OutboundCustomHeader[]; // values returned for viewing/editing; value_set is a presence flag
   python_interpreter?: string; // python interpreter path for custom script tools (empty = detect at runtime)
   workers?: number; // concurrent worker agent count (default 3); applies to tasks started afterwards
   // Traffic retention: delete recorded exchanges older than this many days.

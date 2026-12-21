@@ -73,7 +73,7 @@ export function OutboundHeadersCard({ settings, loaded }: Props) {
           )}
           <br />
           {t(
-            "Headers override same-named request headers. Values are encrypted at rest and never returned, so leave a value blank to keep the stored one.",
+            "Headers override same-named request headers. Values are encrypted at rest and shown here so you can view and edit them.",
           )}
         </CardDescription>
       </CardHeader>
@@ -135,15 +135,16 @@ export function OutboundHeadersCard({ settings, loaded }: Props) {
                   <div className="flex items-center gap-2">
                     <Input
                       aria-label={t("Header value")}
-                      type="password"
+                      type="text"
                       autoComplete="off"
-                      placeholder={row.hasStoredValue ? t("Stored value (leave blank to keep)") : t("Header value")}
+                      spellCheck={false}
+                      placeholder={t("Header value")}
                       className="font-mono text-xs"
                       value={row.value}
                       disabled={!ready || saving}
                       onChange={(e) => dispatch({ type: "rowChanged", key: row.key, patch: { value: e.target.value } })}
                     />
-                    {row.hasStoredValue && (
+                    {row.value !== "" && (
                       <Button
                         type="button"
                         variant="outline"
