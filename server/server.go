@@ -33,6 +33,7 @@ import (
 	"github.com/Autumn-27/artex/llmpolicy"
 	"github.com/Autumn-27/artex/llmpool"
 	"github.com/Autumn-27/artex/llmrec"
+	"github.com/Autumn-27/artex/outbound"
 	"github.com/Autumn-27/artex/report"
 	"github.com/Autumn-27/artex/server/perm"
 	"github.com/Autumn-27/artex/traffic"
@@ -4386,34 +4387,37 @@ func (s *Server) settingsPayload() map[string]any {
 	globalProxy, poolEntry := s.globalProxyView()
 	pyStored, _, _ := s.m.pg.GetSetting(settingPythonInterp)
 	proxyCheckURL, _, _ := s.m.pg.GetSetting(settingProxyCheckURL)
+	outboundHeadersOn, outboundHeaders := outboundHeadersPayload()
 	concOn, concLimit := s.m.ConcurrencyLimit()
 	if concLimit == 0 {
 		concLimit = defaultConcurrencyLimit // when off, still echo a sane default to the UI
 	}
 	limits := notifyLimits(s.m.pg)
 	return map[string]any{
-		"traffic_capture":          s.m.TrafficEnabled(),
-		"traffic_retention_days":   trafficRetentionDays(s.m.pg),
-		"agent_traffic_binding":    s.m.pg.GetBool(settingAgentTrafficBinding, false),
-		"triage_profile_id":        s.triageProfileID(),
-		"triage_min_confidence":    s.triageMinConfidence(),
-		"llm_record":               s.m.LLMRecordEnabled(),
-		"web_search_enabled":       on,
-		"web_search_backend":       backend,
-		"brave_key_set":            strings.TrimSpace(braveKey) != "",
-		"tavily_key_set":           strings.TrimSpace(tavilyKey) != "",
-		"keenable_key_set":         strings.TrimSpace(keenableKey) != "",
-		"web_search_proxy":         maskedSecret(proxy), // proxies may carry user:pass: masked when set, "" = direct
-		"web_search_proxy_set":     proxy != "",
-		"global_proxy":             maskedSecret(globalProxy), // global egress proxy, masked when set, "" = direct
-		"global_proxy_set":         globalProxy != "",
-		"global_proxy_pool_entry":  poolEntry,                   // {id,label} of the active pool entry, null when set by hand or direct
-		"proxy_check_url":          maskedSecret(proxyCheckURL), // echo URL for the pool health check, masked when set (a path or query can hold a token), "" = reachability only
-		"proxy_check_url_set":      proxyCheckURL != "",
-		"python_interpreter":       strings.TrimSpace(pyStored), // user/auto-set value (empty = use runtime detection)
-		"workers":                  s.m.Workers(),               // number of concurrent worker agents (default 3); applies to tasks started afterwards
-		"task_concurrency_enabled": concOn,                      // task concurrency cap switch (default off)
-		"task_concurrency_limit":   concLimit,                   // max simultaneously running tasks (default 5 when enabled)
+		"traffic_capture":                 s.m.TrafficEnabled(),
+		"traffic_retention_days":          trafficRetentionDays(s.m.pg),
+		"agent_traffic_binding":           s.m.pg.GetBool(settingAgentTrafficBinding, false),
+		"triage_profile_id":               s.triageProfileID(),
+		"triage_min_confidence":           s.triageMinConfidence(),
+		"llm_record":                      s.m.LLMRecordEnabled(),
+		"web_search_enabled":              on,
+		"web_search_backend":              backend,
+		"brave_key_set":                   strings.TrimSpace(braveKey) != "",
+		"tavily_key_set":                  strings.TrimSpace(tavilyKey) != "",
+		"keenable_key_set":                strings.TrimSpace(keenableKey) != "",
+		"web_search_proxy":                maskedSecret(proxy), // proxies may carry user:pass: masked when set, "" = direct
+		"web_search_proxy_set":            proxy != "",
+		"global_proxy":                    maskedSecret(globalProxy), // global egress proxy, masked when set, "" = direct
+		"global_proxy_set":                globalProxy != "",
+		"outbound_custom_headers_enabled": outboundHeadersOn,
+		"outbound_custom_headers":         outboundHeaders,             // global request headers; values are write-only (value_set only)
+		"global_proxy_pool_entry":         poolEntry,                   // {id,label} of the active pool entry, null when set by hand or direct
+		"proxy_check_url":                 maskedSecret(proxyCheckURL), // echo URL for the pool health check, masked when set (a path or query can hold a token), "" = reachability only
+		"proxy_check_url_set":             proxyCheckURL != "",
+		"python_interpreter":              strings.TrimSpace(pyStored), // user/auto-set value (empty = use runtime detection)
+		"workers":                         s.m.Workers(),               // number of concurrent worker agents (default 3); applies to tasks started afterwards
+		"task_concurrency_enabled":        concOn,                      // task concurrency cap switch (default off)
+		"task_concurrency_limit":          concLimit,                   // max simultaneously running tasks (default 5 when enabled)
 		// LLM failover pool. Default off; when on, agents on the global active profile automatically
 		// switch to the next profile when the current one is unavailable. bind_fallback only matters when the pool is on (default off).
 		"llm_pool_enabled":       s.m.LLMPoolEnabled(),
@@ -4489,11 +4493,16 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		BraveKey         *string `json:"brave_search_api_key"`
 		TavilyKey        *string `json:"tavily_search_api_key"`
 		KeenableKey      *string `json:"keenable_search_api_key"`
-		WebSearchProxy   *string `json:"web_search_proxy"`   // dedicated egress proxy (http/https/socks5); null = keep, "" = clear
-		GlobalProxy      *string `json:"global_proxy"`       // global egress proxy (http/https/socks5); null = keep, "" = clear (direct)
-		ProxyCheckURL    *string `json:"proxy_check_url"`    // echo URL for the pool health check (http/https); null or masked = keep, "" = clear
-		PythonInterp     *string `json:"python_interpreter"` // python interpreter path for the custom script tool
-		Workers          *int    `json:"workers"`            // number of concurrent worker agents (>0); applies to tasks started afterwards
+		WebSearchProxy   *string `json:"web_search_proxy"` // dedicated egress proxy (http/https/socks5); null = keep, "" = clear
+		GlobalProxy      *string `json:"global_proxy"`     // global egress proxy (http/https/socks5); null = keep, "" = clear (direct)
+		// Process-wide custom request headers for every HTTP client ARTeX creates.
+		// The master switch and the rows are patched independently; values in the
+		// GET response are write-only and an omitted value preserves the stored one.
+		OutboundCustomHeadersEnabled *bool                  `json:"outbound_custom_headers_enabled"`
+		OutboundCustomHeaders        *[]outboundHeaderInput `json:"outbound_custom_headers"`
+		ProxyCheckURL                *string                `json:"proxy_check_url"`    // echo URL for the pool health check (http/https); null or masked = keep, "" = clear
+		PythonInterp                 *string                `json:"python_interpreter"` // python interpreter path for the custom script tool
+		Workers                      *int                   `json:"workers"`            // number of concurrent worker agents (>0); applies to tasks started afterwards
 		// task concurrency cap: max simultaneously "running" tasks. Off = unlimited; on, new tasks beyond the cap queue and start automatically as slots free up.
 		ConcurrencyEnabled *bool `json:"task_concurrency_enabled"`
 		ConcurrencyLimit   *int  `json:"task_concurrency_limit"`
@@ -4540,6 +4549,17 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	// Validate the whole outbound-header patch before any other field is written;
+	// a bad row must not leave a half-applied settings save behind.
+	var outboundCfg outbound.Config
+	outboundChanged := req.OutboundCustomHeadersEnabled != nil || req.OutboundCustomHeaders != nil
+	if outboundChanged {
+		outboundCfg, err = updateOutboundHeaders(outbound.Current(), req.OutboundCustomHeadersEnabled, req.OutboundCustomHeaders)
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
 	}
 	// Validated before any other field is written, so a bad value changes nothing.
 	var noise egress.Profile
@@ -4745,9 +4765,25 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	if outboundChanged {
+		raw, err := json.Marshal(outboundCfg)
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, "the custom request headers could not be encoded")
+			return
+		}
+		if notifications == nil {
+			notifications = make(map[string]string)
+		}
+		notifications[settingOutboundHeaders] = string(raw)
+	}
 	if err := s.m.pg.SetSettingsAtomic(r.Context(), notifications); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
+	}
+	if outboundChanged {
+		// Publish only after the encrypted row committed, so a failed save never
+		// changes what the process sends. New requests read this snapshot.
+		outbound.Set(outboundCfg)
 	}
 	writeJSON(w, 200, s.settingsPayload())
 }
@@ -4928,7 +4964,7 @@ func (s *Server) testGlobalProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	start := time.Now()
-	resp, err := (&http.Client{Transport: tr}).Do(hreq)
+	resp, err := (&http.Client{Transport: outbound.Wrap(tr)}).Do(hreq)
 	if err != nil {
 		// Never echo err.Error(): it can carry the proxy address or a proxy
 		// response line (for example a 407 on an HTTPS CONNECT comes back here).

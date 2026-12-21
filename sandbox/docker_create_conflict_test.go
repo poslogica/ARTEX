@@ -76,7 +76,7 @@ func newConflictBackend(t *testing.T, fake *fakeDockerConflict) *DockerBackend {
 	b := NewDockerBackend(DockerConfig{WorkspaceRoot: t.TempDir(), AuditRoot: t.TempDir()})
 	srv := httptest.NewServer(fake.handler())
 	t.Cleanup(srv.Close)
-	transport := b.http.Transport.(*http.Transport)
+	transport := testDockerTransport(t, b)
 	transport.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
 		var d net.Dialer
 		return d.DialContext(ctx, "tcp", srv.Listener.Addr().String())

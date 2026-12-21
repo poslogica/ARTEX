@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/Autumn-27/artex/origin"
+	"github.com/Autumn-27/artex/outbound"
 )
 
 var (
@@ -235,6 +236,11 @@ func ValidateExecRequest(req *ExecRequest) error {
 	}
 	if err := validateCapture(req.Capture); err != nil {
 		return err
+	}
+	if req.OutboundHeaders != nil {
+		if err := outbound.Validate(*req.OutboundHeaders); err != nil {
+			return fmt.Errorf("%w: outbound headers: %v", ErrBadRequest, err)
+		}
 	}
 	return ValidateEnv(req.Env)
 }

@@ -18,6 +18,7 @@ import (
 
 	"github.com/Autumn-27/artex/intercept"
 	"github.com/Autumn-27/artex/origin"
+	"github.com/Autumn-27/artex/outbound"
 	"github.com/Autumn-27/artex/sandbox"
 	actool "github.com/Autumn-27/norma/tool"
 )
@@ -205,16 +206,18 @@ func ExecInSandbox(ctx context.Context, argv []string, workingDir string, timeou
 		}
 		return sandbox.ExecResponse{}, err
 	}
+	outboundHeaders := outbound.Current()
 	req := sandbox.ExecRequest{
-		Argv:         argv,
-		Workdir:      containerWorkdir(info.TaskDir, workingDir),
-		TimeoutMS:    timeoutMS,
-		Env:          sandbox.FilterPanelEnv(env),
-		ScopeDomains: info.ScopeDomains,
-		ScopeCIDRs:   info.ScopeCIDRs,
-		ScopeOrigins: info.ScopeOrigins,
-		DenyRules:    info.DenyRules,
-		Capture:      sandboxCapture(ex),
+		Argv:            argv,
+		Workdir:         containerWorkdir(info.TaskDir, workingDir),
+		TimeoutMS:       timeoutMS,
+		Env:             sandbox.FilterPanelEnv(env),
+		ScopeDomains:    info.ScopeDomains,
+		ScopeCIDRs:      info.ScopeCIDRs,
+		ScopeOrigins:    info.ScopeOrigins,
+		DenyRules:       info.DenyRules,
+		Capture:         sandboxCapture(ex),
+		OutboundHeaders: &outboundHeaders,
 	}
 	resp, err := ex.Runner.Exec(ctx, info.TaskID, req)
 	if err == nil {

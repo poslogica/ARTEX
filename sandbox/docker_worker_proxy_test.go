@@ -46,6 +46,7 @@ func TestWorkerProxyFollowsRecorder(t *testing.T) {
 	var workerEnvs [][]string
 	var workerBinds [][]string
 	var workerTmpfs []map[string]string
+	var recorderEnvs [][]string
 	labels := map[string]map[string]string{} // container ID -> labels
 	ids := map[string]string{}               // container name -> ID
 	seq := 0
@@ -89,6 +90,9 @@ func TestWorkerProxyFollowsRecorder(t *testing.T) {
 				workerBinds = append(workerBinds, spec.HostConfig.Binds)
 				workerTmpfs = append(workerTmpfs, spec.HostConfig.Tmpfs)
 			}
+			if name == "artex-mcp-recorder-6" {
+				recorderEnvs = append(recorderEnvs, spec.Env)
+			}
 			_ = json.NewEncoder(w).Encode(map[string]string{"Id": id})
 		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/start"):
 			w.WriteHeader(http.StatusNoContent)
@@ -129,7 +133,7 @@ func TestWorkerProxyFollowsRecorder(t *testing.T) {
 	}))
 	t.Cleanup(fake.Close)
 
-	tr := b.http.Transport.(*http.Transport)
+	tr := testDockerTransport(t, b)
 	tr.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
 		var d net.Dialer
 		return d.DialContext(ctx, "tcp", fake.Listener.Addr().String())
@@ -214,5 +218,14 @@ func TestWorkerProxyFollowsRecorder(t *testing.T) {
 	}
 	if caLabel != WorkerCACombined {
 		t.Fatalf("worker %s CA label = %q, want %q", ids["artex-worker-6"], caLabel, WorkerCACombined)
+	}
+	if len(recorderEnvs) != 1 {
+		t.Fatalf("recorder created %d times, want 1", len(recorderEnvs))
+	}
+	if got := envVal(recorderEnvs[0], EnvOutboundHeadersFile); got != "/data/traffic/"+OutboundHeadersFileName {
+		t.Fatalf("recorder header config env = %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(recRoot, "6", OutboundHeadersFileName)); err != nil {
+		t.Fatalf("recorder header config file missing: %v", err)
 	}
 }

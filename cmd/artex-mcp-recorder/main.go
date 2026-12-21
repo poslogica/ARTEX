@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/origin"
+	"github.com/Autumn-27/artex/outbound"
 	"github.com/Autumn-27/artex/sandbox"
 	"github.com/Autumn-27/artex/traffic"
 )
@@ -39,6 +40,10 @@ func main() {
 	upstream := strings.TrimSpace(os.Getenv("ARTEX_MCP_RECORDER_UPSTREAM"))
 	if taskID == "" {
 		log.Fatal("[mcp-recorder] ARTEX_TASK_ID is required")
+	}
+	outbound.SetConfigFile(os.Getenv(sandbox.EnvOutboundHeadersFile))
+	if err := outbound.ReloadFromFile(); err != nil {
+		log.Fatalf("[mcp-recorder] task=%s outbound headers: %v", taskID, err)
 	}
 
 	tr, err := traffic.Open(dir, addr)

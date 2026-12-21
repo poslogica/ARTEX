@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Autumn-27/artex/origin"
+	"github.com/Autumn-27/artex/outbound"
 )
 
 // Pinned environment variables, defaults, limits, and labels from CONTRACT.md.
@@ -28,6 +29,10 @@ const (
 	EnvEgressNet     = "ARTEX_EGRESS_NET"
 	EnvEgressSubnet  = "ARTEX_EGRESS_SUBNET"
 	EnvRunnerBackend = "ARTEX_RUNNER_BACKEND"
+	// EnvOutboundHeadersFile names the per-task JSON snapshot the runner writes
+	// for worker-side proxies. The egress proxy and per-task recorder reload it
+	// before each request so a settings change needs no container restart.
+	EnvOutboundHeadersFile = "ARTEX_OUTBOUND_HEADERS_FILE"
 	// EnvTaskID names the task in the environment of commands run in its
 	// worker. The runner sets it from the request path; panel-supplied env
 	// cannot (ARTEX_* is filtered), so an agent cannot pick another task's id.
@@ -182,6 +187,11 @@ type ExecRequest struct {
 	// worker trusts the recording CA; otherwise it only drops the panel's CA
 	// variables, whose paths do not exist in the worker.
 	Capture *ExecCapture `json:"capture,omitempty"`
+	// OutboundHeaders is the panel's process-wide custom-request-header snapshot.
+	// The runner applies it to its own HTTP clients and writes it for the task's
+	// egress proxy and recorder, so worker-container traffic gets the headers.
+	// A nil value leaves the runner's current snapshot alone (older panels).
+	OutboundHeaders *outbound.Config `json:"outbound_headers,omitempty"`
 
 	// droppedScope holds the scope entries ValidateExecRequest dropped as
 	// invalid, for the runner's log.

@@ -38,6 +38,8 @@ RUN set -eux; \
     [ -x /out/ffuf ] || { echo "ffuf build produced nothing" >&2; exit 1; }; \
     cd /; rm -rf /tmp/ffuf-src
 COPY go.mod go.sum ./
+COPY third_party/norma/ ./third_party/norma/
+COPY outbound/ ./outbound/
 COPY landlock/ ./landlock/
 COPY sandbox/ ./sandbox/
 COPY origin/ ./origin/

@@ -7,6 +7,8 @@ import (
 	"runtime"
 	"sync"
 	"testing"
+
+	"github.com/Autumn-27/artex/outbound"
 )
 
 // keepProfile restores the process profile after a test that changes it.
@@ -100,6 +102,24 @@ func TestOffIsPassthroughAfterSetProfile(t *testing.T) {
 	}
 	if _, ok := ProfileByName("loud"); ok {
 		t.Fatal(`ProfileByName("loud") accepted`)
+	}
+}
+
+// A Dynamic transport is the long-lived client path for the enrich probe, so a
+// saved global header must apply to its next request even with noise off.
+func TestDynamicAppliesGlobalRequestHeaders(t *testing.T) {
+	keepProfile(t)
+	prevHeaders := outbound.Current()
+	t.Cleanup(func() { outbound.Set(prevHeaders) })
+	SetProfile(Profile{Name: "off"})
+	outbound.Set(outbound.Config{Enabled: true, Headers: []outbound.Header{{Name: "X-Global", Value: "yes", Enabled: true}}})
+	base := &recordRT{}
+	req := httptest.NewRequest(http.MethodGet, "http://a.example/", nil)
+	if _, err := Dynamic("x", base).RoundTrip(req); err != nil {
+		t.Fatalf("Dynamic RoundTrip: %v", err)
+	}
+	if got := base.got.Header.Get("X-Global"); got != "yes" {
+		t.Fatalf("X-Global = %q, want yes", got)
 	}
 }
 

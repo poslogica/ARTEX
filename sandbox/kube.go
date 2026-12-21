@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/Autumn-27/artex/origin"
+	"github.com/Autumn-27/artex/outbound"
 	"log"
 	"net"
 	"net/http"
@@ -591,6 +592,7 @@ func (b *KubernetesBackend) proxyPodObj(name string, kt *kubeTask, scopeDomains,
 			map[string]any{"name": "ARTEX_PROXY_PORT", "value": strconv.Itoa(DefaultProxyPort)},
 			map[string]any{"name": "ARTEX_SOCKS_PORT", "value": strconv.Itoa(DefaultSocksPort)},
 			map[string]any{"name": "ARTEX_EGRESS_LOG_PATH", "value": "/audit/egress.jsonl"},
+			map[string]any{"name": EnvOutboundHeadersFile, "value": "/audit/" + OutboundHeadersFileName},
 			map[string]any{"name": "ARTEX_NEVER_CIDRS", "value": b.neverList()},
 			map[string]any{"name": "ARTEX_DENY_RULES", "value": denyJSON},
 		},
@@ -1040,6 +1042,13 @@ func (b *KubernetesBackend) ensureTask(ctx context.Context, taskID string, scope
 	if deleted {
 		return nil, fmt.Errorf("%w: task %s was deleted", ErrNotFound, taskID)
 	}
+	// The egress proxy reloads this file per request. Write it before the
+	// early return so an already-verified task still sees a settings change on
+	// its next command.
+	b.prepareDirs(taskID)
+	if err := writeOutboundHeadersFile(filepath.Join(b.cfg.AuditRoot, taskID), outbound.Current()); err != nil {
+		return nil, err
+	}
 
 	kt := &kubeTask{taskID: taskID, hash: kubeTaskHash(taskID)}
 	if cur := b.getTask(taskID); cur != nil {
@@ -1354,6 +1363,7 @@ func (b *KubernetesBackend) Delete(ctx context.Context, taskID string) error {
 	b.mu.Lock()
 	b.locks[taskID].deletes++ // this call holds a reference: the entry exists
 	b.mu.Unlock()
+	_ = os.Remove(filepath.Join(b.cfg.AuditRoot, taskID, OutboundHeadersFileName))
 	if !found && !tracked {
 		return fmt.Errorf("%w: task %s", ErrNotFound, taskID)
 	}

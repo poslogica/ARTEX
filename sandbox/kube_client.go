@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Autumn-27/artex/outbound"
 	"github.com/gorilla/websocket"
 )
 
@@ -67,7 +68,7 @@ func newKubeClient(apiServer, tokenPath, caPath, namespace string, allowPlainHTT
 		plainHTTP: allowPlainHTTP && strings.HasPrefix(apiServer, "http://"),
 		tls:       tlsCfg,
 		http: &http.Client{
-			Transport: &http.Transport{Proxy: nil, TLSClientConfig: tlsCfg},
+			Transport: outbound.Wrap(&http.Transport{Proxy: nil, TLSClientConfig: tlsCfg}),
 			Timeout:   30 * time.Second,
 			// Never follow a redirect: it could carry the bearer token elsewhere.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -302,6 +303,7 @@ func (c *kubeClient) containerExec(ctx context.Context, pod, container string, a
 	}
 	hdr := http.Header{}
 	hdr.Set("Authorization", "Bearer "+tok)
+	outbound.Apply(hdr)
 	conn, resp, err := dialer.DialContext(ctx, u, hdr)
 	if err != nil {
 		if resp != nil {

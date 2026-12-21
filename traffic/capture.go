@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Autumn-27/artex/outbound"
 	mproxy "github.com/lqqyt2423/go-mitmproxy/proxy"
 	xproxy "golang.org/x/net/proxy"
 )
@@ -480,6 +481,10 @@ func pinForward(w http.ResponseWriter, r *http.Request, dial DialFunc) {
 	out.RequestURI = ""
 	out.Header.Del("Proxy-Authorization")
 	out.Header.Del("Proxy-Connection")
+	// The recording-proxy request hook already applies the global headers, but
+	// this forwarding path is also reachable from callers that did not pass
+	// through it. Applying here is idempotent and keeps the promised coverage.
+	outbound.Apply(out.Header)
 	tr := &http.Transport{DialContext: dial, DisableKeepAlives: true, DisableCompression: true}
 	resp, err := tr.RoundTrip(out)
 	if err != nil {

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Autumn-27/artex/outbound"
 	"github.com/Autumn-27/artex/sandbox"
 )
 
@@ -59,5 +60,36 @@ func TestExecInSandboxCarriesCaptureCA(t *testing.T) {
 	}
 	if c := runner.got[2].Capture; c != nil {
 		t.Fatalf("no capture token: Capture = %+v, want none", c)
+	}
+}
+
+// Worker-container requests are served by separate proxy processes. The panel
+// passes the current header snapshot in every ExecRequest so the runner can
+// publish it for those proxies; the pointer is present even when disabled so a
+// switch-off clears the runner's previous snapshot.
+func TestExecInSandboxCarriesOutboundHeaders(t *testing.T) {
+	prev := outbound.Current()
+	t.Cleanup(func() { outbound.Set(prev) })
+	runner := &captureRunner{}
+	SetSandboxExecutor(&SandboxExecutor{Mode: sandbox.ModeRequired, Runner: runner})
+	t.Cleanup(func() { SetSandboxExecutor(nil) })
+	ctx := WithSandboxRunInfo(context.Background(), SandboxRunInfo{TaskID: "header-exec"})
+
+	outbound.Set(outbound.Config{Enabled: true, Headers: []outbound.Header{{Name: "X-Worker-Header", Value: "v1", Enabled: true}}})
+	if _, err := ExecInSandbox(ctx, []string{"true"}, "", 1000, nil); err != nil {
+		t.Fatal(err)
+	}
+	first := runner.got[len(runner.got)-1].OutboundHeaders
+	if first == nil || !first.Enabled || len(first.Headers) != 1 || first.Headers[0].Value != "v1" {
+		t.Fatalf("first ExecRequest outbound headers = %+v", first)
+	}
+
+	outbound.Set(outbound.Config{})
+	if _, err := ExecInSandbox(ctx, []string{"true"}, "", 1000, nil); err != nil {
+		t.Fatal(err)
+	}
+	second := runner.got[len(runner.got)-1].OutboundHeaders
+	if second == nil || second.Enabled || len(second.Headers) != 0 {
+		t.Fatalf("cleared ExecRequest outbound headers = %+v, want a non-nil disabled snapshot", second)
 	}
 }

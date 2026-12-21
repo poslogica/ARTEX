@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/origin"
+	"github.com/Autumn-27/artex/outbound"
 )
 
 // DockerConfig configures the DockerBackend for artex-runner.
@@ -252,7 +253,7 @@ func NewDockerBackend(cfg DockerConfig) *DockerBackend {
 	}
 	return &DockerBackend{
 		cfg:   cfg,
-		http:  &http.Client{Transport: tr},
+		http:  &http.Client{Transport: outbound.Wrap(tr)},
 		tasks: map[string]*taskContainers{},
 	}
 }
@@ -998,6 +999,29 @@ func (b *DockerBackend) localRecorderDir(taskID string) string {
 	return filepath.Join(b.cfg.RecorderRoot, taskID)
 }
 
+// writeTaskOutboundHeaders publishes the global header snapshot for the task's
+// egress proxy and (when configured) per-task recorder. They are separate
+// processes, so the file is their only way to see the panel's encrypted setting.
+func (b *DockerBackend) writeTaskOutboundHeaders(taskID string, cfg outbound.Config) error {
+	audit := b.localAuditDir(taskID)
+	if err := os.MkdirAll(audit, 0o775); err != nil {
+		return fmt.Errorf("prepare audit dir for outbound headers: %w", err)
+	}
+	_ = os.Chown(audit, WorkerUID, WorkerGID)
+	if err := writeOutboundHeadersFile(audit, cfg); err != nil {
+		return err
+	}
+	if len(b.cfg.MCPProfiles) == 0 || b.cfg.RecorderImage == "" {
+		return nil
+	}
+	recorder := b.localRecorderDir(taskID)
+	if err := os.MkdirAll(recorder, 0o770); err != nil {
+		return fmt.Errorf("prepare recorder dir for outbound headers: %w", err)
+	}
+	_ = os.Chown(recorder, WorkerUID, WorkerGID)
+	return writeOutboundHeadersFile(recorder, cfg)
+}
+
 // ensureRecorder starts the per-task MITM recorder when administrator MCP
 // profiles exist. The recorder chains to the task egress proxy, so the existing
 // scope and never-list policy still decide every target. Only its CA
@@ -1027,6 +1051,7 @@ func (b *DockerBackend) ensureRecorder(ctx context.Context, tc *taskContainers, 
 			"ARTEX_MCP_RECORDER_DIR=/data/traffic",
 			"ARTEX_MCP_RECORDER_ADDR=:3128",
 			"ARTEX_MCP_RECORDER_UPSTREAM=" + upstream,
+			EnvOutboundHeadersFile + "=/data/traffic/" + OutboundHeadersFileName,
 			// Declared target origins: the recorder answers an out-of-origin
 			// port with an explicit 403 instead of an upstream-connect 502.
 			"ARTEX_SCOPE_ORIGINS=" + formatScopeOrigins(scopeOrigins),
@@ -1420,6 +1445,12 @@ func (b *DockerBackend) ensureTaskStateCapture(ctx context.Context, tc *taskCont
 	taskID := tc.taskID
 	netName := b.cfg.TaskNetPrefix + taskID
 	tc.netName = netName
+	// Publish the current header snapshot before the task proxies serve again.
+	// Both read the file per request, so a later Exec updates it without a
+	// container restart.
+	if err := b.writeTaskOutboundHeaders(taskID, outbound.Current()); err != nil {
+		return nil, err
+	}
 	proxyName := ProxyName(taskID)
 	workerName := "artex-worker-" + taskID
 	if capture != nil {
@@ -1534,6 +1565,7 @@ func (b *DockerBackend) ensureTaskStateCapture(ctx context.Context, tc *taskCont
 			fmt.Sprintf("ARTEX_PROXY_PORT=%d", DefaultProxyPort),
 			fmt.Sprintf("ARTEX_SOCKS_PORT=%d", DefaultSocksPort),
 			"ARTEX_EGRESS_LOG_PATH=/audit/egress.jsonl",
+			EnvOutboundHeadersFile + "=/audit/" + OutboundHeadersFileName,
 			"ARTEX_NEVER_CIDRS=" + never,
 			EnvADBAllowEndpoints + "=" + FormatADBAllowEndpoints(b.cfg.ADBAllowEndpoints),
 		}
@@ -2284,6 +2316,10 @@ func (b *DockerBackend) Delete(ctx context.Context, taskID string) error {
 
 	// The capture CA is a public certificate; nothing else lives there.
 	_ = os.RemoveAll(b.localCaptureDir(taskID))
+	// The outbound-header snapshot carries credential-like values and is only
+	// needed while the task's proxies are alive.
+	_ = os.Remove(filepath.Join(b.localAuditDir(taskID), OutboundHeadersFileName))
+	_ = os.Remove(filepath.Join(b.localRecorderDir(taskID), OutboundHeadersFileName))
 
 	b.mu.Lock()
 	if b.tasks[taskID] == tc {

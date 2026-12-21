@@ -2971,5 +2971,16 @@
   "Use {size} ({source})": "Utiliser {size} ({source})",
   "Base URL (required)": "URL de base (obligatoire)",
   "Enter the OpenAI-compatible base URL from your provider or gateway, usually ending in /v1.": "Saisissez l’URL de base compatible OpenAI fournie par votre fournisseur ou votre passerelle. Elle se termine généralement par /v1.",
-  "Use {url}": "Utiliser {url}"
+  "Use {url}": "Utiliser {url}",
+  "Saved custom request headers": "En-têtes de requête personnalisés enregistrés",
+  "Custom request headers": "En-têtes de requête personnalisés",
+  "Add one or more HTTP headers to every outbound request made by ARTEX's clients: LLM calls, web search, WebFetch, MCP, notifications, custom HTTP tools, replay, probes and target requests. The master switch disables all of them; each row has its own switch.": "Ajoutez un ou plusieurs en-têtes HTTP à chaque requête sortante émise par les clients ARTEX : appels LLM, recherche web, WebFetch, MCP, notifications, outils HTTP personnalisés, rejeu, sondages et requêtes cibles. L'interrupteur principal les désactive tous ; chaque ligne dispose de son propre interrupteur.",
+  "Headers override same-named request headers. Values are encrypted at rest and never returned, so leave a value blank to keep the stored one.": "Les en-têtes remplacent ceux de même nom dans la requête. Les valeurs sont chiffrées au repos et ne sont jamais renvoyées ; laissez donc une valeur vide pour conserver celle qui est enregistrée.",
+  "Enable all custom headers": "Activer tous les en-têtes personnalisés",
+  "Rows with the switch off keep their stored value and are not sent.": "Les lignes dont l'interrupteur est désactivé conservent leur valeur enregistrée et ne sont pas envoyées.",
+  "No custom headers configured.": "Aucun en-tête personnalisé configuré.",
+  "Stored value (leave blank to keep)": "Valeur enregistrée (laisser vide pour la conserver)",
+  "Clear stored value": "Effacer la valeur enregistrée",
+  "Every custom header needs a name": "Chaque en-tête personnalisé doit avoir un nom",
+  "Body decoded from Content-Encoding for display.": "Corps décodé depuis Content-Encoding pour l’affichage."
 }

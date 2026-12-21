@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/internal/managementnet"
+	"github.com/Autumn-27/artex/outbound"
 )
 
 // allowLocalTargets decides whether delivering messages to loopback / link-local
@@ -216,7 +217,7 @@ var notifyTransport = func() *http.Transport {
 // (such as adding a trailing slash) are still allowed.
 var httpClient = &http.Client{
 	Timeout:   15 * time.Second,
-	Transport: notifyTransport,
+	Transport: outbound.Wrap(notifyTransport),
 	CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 5 {
 			return errors.New("too many redirects")
@@ -399,7 +400,7 @@ func redactURLsInText(s string) string {
 func NewGuardedClient(timeout time.Duration) *http.Client {
 	return &http.Client{
 		Timeout:       timeout,
-		Transport:     notifyTransport,
+		Transport:     outbound.Wrap(notifyTransport),
 		CheckRedirect: httpClient.CheckRedirect,
 	}
 }

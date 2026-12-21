@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/Autumn-27/artex/agent"
+	"github.com/Autumn-27/artex/outbound"
 	actool "github.com/Autumn-27/norma/tool"
 	"io"
 	"net"
@@ -184,7 +185,7 @@ func (s *dnslogService) request(ctx context.Context, cfg dnslogConfigValue, meth
 		defer t.CloseIdleConnections()
 		transport = t
 	}
-	client := &http.Client{Transport: transport, Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{Transport: outbound.Wrap(transport), Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Do(req)
 	if err != nil {
 		return errors.New("DNSLog request failed; check connectivity, TLS trust and destination policy (ARTEX_DNSLOG_ALLOW_LOCAL=1 permits loopback only; no fallback attempted)")

@@ -7,9 +7,14 @@ import (
 
 	"github.com/Autumn-27/artex/egress"
 	"github.com/Autumn-27/artex/intercept"
+	"github.com/Autumn-27/artex/outbound"
 	"github.com/Autumn-27/artex/sandbox"
 	actool "github.com/Autumn-27/norma/tool"
 )
+
+// WebFetch and web search build their clients inside Norma. Install the
+// process-wide header wrapper before any of those tools is constructed.
+func init() { actool.HTTPTransportWrapper = outbound.Wrap }
 
 // withWebFetch returns tools plus the WebFetch tool of an agent session. Every
 // agent kind builds WebFetch here, one tool per run, so that its configuration

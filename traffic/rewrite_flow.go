@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/Autumn-27/artex/outbound"
 	"github.com/Autumn-27/artex/traffic/rewrite"
 	mproxy "github.com/lqqyt2423/go-mitmproxy/proxy"
 )
@@ -455,6 +456,14 @@ func (s *sink) Request(f *mproxy.Flow) {
 	if s.t == nil || f.Request == nil || f.Request.URL == nil {
 		return
 	}
+	// Worker-side recorders receive the panel setting through a per-task file;
+	// reloading per request makes a header change effective without a restart.
+	_ = outbound.ReloadFromFile()
+	// Process-wide outbound headers apply last, including on flows that bypass
+	// rewrite rules (such as a replay), after any rule or hook changed the
+	// request. The closure reads the current flow header at return time because
+	// a rewrite replaces the map rather than mutating it in place.
+	defer func() { outbound.Apply(f.Request.Header) }()
 	// Strip the internal replay bypass header unconditionally before forwarding
 	// or running rules; honour it only when its value matches a registered nonce.
 	if nonce, present := takeReplayNonce(f.Request.Header); present && consumeReplayNonce(nonce) {

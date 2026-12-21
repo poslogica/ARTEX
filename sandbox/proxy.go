@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Autumn-27/artex/outbound"
 )
 
 // EgressProxy serves both an HTTP/HTTPS CONNECT proxy and a SOCKS5 TCP proxy
@@ -231,6 +233,11 @@ func (p *EgressProxy) handlePlainHTTP(w http.ResponseWriter, r *http.Request) {
 	outReq.RequestURI = ""
 	outReq.Header.Del("Proxy-Connection")
 	outReq.Header.Del("Proxy-Authorization")
+	// The runner updates this file when a task command starts. Reloading here
+	// (and in the per-task recorder's request hook) picks up a header change
+	// without recreating the proxy container.
+	_ = outbound.ReloadFromFile()
+	outbound.Apply(outReq.Header)
 
 	var tr *http.Transport
 	var addr netip.Addr

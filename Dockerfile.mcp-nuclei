@@ -5,6 +5,8 @@ ARG NUCLEI_TEMPLATES_BASE=nuclei-templates:basewarden
 FROM ${GOLANG_BASE} AS bridge
 WORKDIR /src
 COPY go.mod go.sum ./
+COPY third_party/norma/ ./third_party/norma/
+COPY outbound/ ./outbound/
 RUN go mod download
 COPY landlock/ ./landlock/
 COPY sandbox/ ./sandbox/

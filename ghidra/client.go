@@ -22,6 +22,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Autumn-27/artex/outbound"
 )
 
 // maxResponseBytes bounds what a single call may pull into memory. Decompiled
@@ -103,7 +105,7 @@ func New(baseURL, apiKey string) *Client {
 	// redirects are refused so requests and bearer tokens never leave the
 	// configured sidecar origin.
 	c.http = &http.Client{
-		Transport: ghidraTransport(),
+		Transport: outbound.Wrap(ghidraTransport()),
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 5 {
 				return errors.New("ghidra: stopped after 5 redirects")

@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/Autumn-27/artex/outbound"
 )
 
 func TestClient_Configured(t *testing.T) {
@@ -241,8 +243,8 @@ func TestClient_DisablesEnvProxy(t *testing.T) {
 	defer srv.Close()
 
 	c := New(srv.URL, "secret")
-	if tr, ok := c.http.Transport.(*http.Transport); !ok || tr.Proxy != nil {
-		t.Fatalf("expected *http.Transport with Proxy==nil, got %#v", c.http.Transport)
+	if tr, ok := outbound.Unwrap(c.http.Transport).(*http.Transport); !ok || tr.Proxy != nil {
+		t.Fatalf("expected *http.Transport with Proxy==nil after unwrapping, got %#v", c.http.Transport)
 	}
 	if _, err := c.Health(context.Background()); err != nil {
 		t.Fatalf("health failed with env proxy set: %v", err)
