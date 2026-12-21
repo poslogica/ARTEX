@@ -16,6 +16,7 @@ import (
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/intercept"
+	"github.com/Autumn-27/artex/outbound"
 	"github.com/Autumn-27/artex/sandbox"
 )
 
@@ -157,7 +158,7 @@ func (s *Server) FingerprintTarget(ctx context.Context, t *Task, goalURL string)
 	transport := fingerprintTransport(sandboxPolicy)
 	defer transport.CloseIdleConnections()
 	client := &http.Client{
-		Transport: transport,
+		Transport: outbound.Wrap(transport),
 		Timeout:   3 * time.Second,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			req.URL.User = nil

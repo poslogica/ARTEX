@@ -85,6 +85,7 @@ import type {
   PromptVersion,
   SessionTokenUsage,
   Settings,
+  SettingsPatch,
   Severity,
   SharedBrowserAction,
   SharedBrowserInput,
@@ -1163,7 +1164,7 @@ export const api = {
   ssrfVerification: () => get<{ url: string }>(`/settings/ssrf-verification`),
   setSSRFVerification: (url: string) => put<{ url: string }>(`/settings/ssrf-verification`, { url }),
   settings: () => get<Settings>(`/settings`),
-  setSettings: (patch: Partial<Settings>) => put<Settings>(`/settings`, patch),
+  setSettings: (patch: SettingsPatch) => put<Settings>(`/settings`, patch),
   noiseStatus: () => get<import("@/lib/types").NoiseStatus>(`/settings/noise`),
   // Run a real "test" search with the given (or saved) config to verify it works.
   testWebSearch: (patch: {

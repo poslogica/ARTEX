@@ -13,6 +13,7 @@ import (
 	"syscall"
 
 	"github.com/Autumn-27/artex/origin"
+	"github.com/Autumn-27/artex/outbound"
 	"github.com/Autumn-27/artex/sandbox"
 )
 
@@ -38,6 +39,11 @@ func main() {
 
 	logger := sandbox.NewEgressLogger(taskID, logPath, os.Stdout)
 	defer logger.Close()
+
+	outbound.SetConfigFile(os.Getenv(sandbox.EnvOutboundHeadersFile))
+	if err := outbound.ReloadFromFile(); err != nil {
+		log.Fatalf("[egress-proxy] task=%s outbound headers: %v", taskID, err)
+	}
 
 	policy, err := sandbox.NewEgressPolicy(taskID, domains, cidrs, logger)
 	if err != nil {

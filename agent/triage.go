@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/outbound"
 )
 
 // Triage through a decision model (the llama.cpp /v1/systemone contract).
@@ -134,7 +135,7 @@ func (c *SystemOneClient) http() *http.Client {
 	if c.HTTP != nil {
 		return c.HTTP
 	}
-	return &http.Client{Timeout: TriageHTTPTimeout}
+	return &http.Client{Timeout: TriageHTTPTimeout, Transport: outbound.Wrap(nil)}
 }
 
 // Duplicate asks which existing finding, if any, is the same defect as cand.

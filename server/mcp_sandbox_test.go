@@ -13,6 +13,7 @@ import (
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/outbound"
 	"github.com/Autumn-27/artex/sandbox"
 	actool "github.com/Autumn-27/norma/tool"
 )
@@ -71,6 +72,24 @@ func (r *testTaskMCPRunner) MCP(ctx context.Context, id string, req sandbox.MCPR
 	}
 	b, _ := json.Marshal(actool.Text(string(req.Input)))
 	return sandbox.MCPResponse{Result: b}, nil
+}
+
+func TestTaskMCPCarriesOutboundHeaders(t *testing.T) {
+	prev := outbound.Current()
+	t.Cleanup(func() { outbound.Set(prev) })
+	outbound.Set(outbound.Config{Enabled: true, Headers: []outbound.Header{{Name: "X-MCP-Header", Value: "v1", Enabled: true}}})
+	r := &testTaskMCPRunner{}
+	ctx := agent.WithSandboxRunInfo(t.Context(), agent.SandboxRunInfo{TaskID: "17"})
+	client := &taskMCPClient{runner: r, taskID: "17", name: "fixture", timeout: 1000}
+	if _, err := client.request(ctx, sandbox.MCPRequest{Method: "list"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.requests) != 1 || r.requests[0].OutboundHeaders == nil {
+		t.Fatalf("MCP requests = %+v, want an outbound header snapshot", r.requests)
+	}
+	if got := r.requests[0].OutboundHeaders; !got.Enabled || len(got.Headers) != 1 || got.Headers[0].Value != "v1" {
+		t.Fatalf("MCP outbound headers = %+v", got)
+	}
 }
 
 func TestTaskMCPPausesOnlyForRunnerOutages(t *testing.T) {

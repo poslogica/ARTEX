@@ -29,6 +29,7 @@ import (
 	"github.com/Autumn-27/artex/guard"
 	"github.com/Autumn-27/artex/intercept"
 	"github.com/Autumn-27/artex/notify"
+	"github.com/Autumn-27/artex/outbound"
 	"github.com/Autumn-27/artex/sandbox"
 	"github.com/Autumn-27/norma/permission"
 	actool "github.com/Autumn-27/norma/tool"
@@ -853,7 +854,7 @@ func (s *Server) runHTTPTool(ctx context.Context, key string, execRaw json.RawMe
 			}()
 		}
 	}
-	client.Transport = egress.Current().Transport(key, base)
+	client.Transport = outbound.Wrap(egress.Current().Transport(key, base))
 	resp, err := client.Do(req)
 	if err != nil {
 		return actool.Errorf("request failed: " + err.Error()), nil

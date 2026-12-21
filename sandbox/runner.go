@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/Autumn-27/artex/landlock"
+	"github.com/Autumn-27/artex/outbound"
 )
 
 // Backend is the container lifecycle backend used by RunnerServer (DockerBackend in production,
@@ -147,6 +148,9 @@ func (rs *RunnerServer) handleExec(w http.ResponseWriter, r *http.Request) {
 			d = append(d[:20:20], fmt.Sprintf("... %d more", len(req.droppedScope)-20))
 		}
 		log.Printf("[runner] task %s: dropped %d invalid scope entries: %q", taskID, len(req.droppedScope), d)
+	}
+	if req.OutboundHeaders != nil {
+		outbound.Set(*req.OutboundHeaders)
 	}
 	res, err := rs.backend.Exec(r.Context(), taskID, req)
 	if err != nil {

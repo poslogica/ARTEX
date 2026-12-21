@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Autumn-27/artex/outbound"
 	"github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream"
 	"golang.org/x/net/http/httpguts"
 )
@@ -330,6 +331,9 @@ func (t *bedrockGatewayTransport) invoke(req *http.Request, u *url.URL, raw []by
 	for name, values := range t.headers {
 		q.Header[name] = append([]string(nil), values...)
 	}
+	// The global custom headers are applied last so they also cover headers
+	// this adapter has to set itself (Authorization, Accept, …).
+	outbound.Apply(q.Header)
 	return t.base.RoundTrip(q)
 }
 

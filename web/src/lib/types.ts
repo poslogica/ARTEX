@@ -1150,6 +1150,25 @@ export interface TrafficHost {
 }
 
 // ---- App settings (runtime toggles) ----
+// One process-wide custom request header. GET /api/settings never returns the
+// stored value; value_set says whether one exists, so an edit can omit the
+// value and keep it.
+export interface OutboundCustomHeader {
+  id: string;
+  name: string;
+  enabled: boolean;
+  value_set: boolean;
+}
+
+// PUT input for one row. Omit value (or send undefined) to keep the stored
+// value of an existing row; send "" to clear it and any other string to set it.
+export interface OutboundCustomHeaderInput {
+  id?: string;
+  name: string;
+  value?: string;
+  enabled: boolean;
+}
+
 export interface Settings {
   traffic_capture: boolean;
   agent_traffic_binding: boolean; // agents auto-bind traffic evidence, off by default; does not affect manual binding
@@ -1170,6 +1189,10 @@ export interface Settings {
   // Global egress proxy (http/https/socks5, may carry user:pass) that all target traffic goes
   // through. Acts as the MITM upstream when traffic capture is on; injected directly into the agent's bash/WebFetch when capture is off. Empty = direct.
   global_proxy?: string;
+  // Process-wide custom request headers. The master switch is independent of
+  // each row's switch (rows keep their stored value while disabled).
+  outbound_custom_headers_enabled?: boolean;
+  outbound_custom_headers?: OutboundCustomHeader[]; // values are write-only; read value_set
   python_interpreter?: string; // python interpreter path for custom script tools (empty = detect at runtime)
   workers?: number; // concurrent worker agent count (default 3); applies to tasks started afterwards
   // Traffic retention: delete recorded exchanges older than this many days.
@@ -1200,6 +1223,12 @@ export interface Settings {
   // Target noise profile; the stored setting wins over ARTEX_NOISE_PROFILE. Applies to the next request.
   noise_profile?: NoiseProfileName;
 }
+
+// Settings edits may send outbound header rows as writes (with optional value)
+// rather than the read model above. Everything else is an ordinary partial.
+export type SettingsPatch = Omit<Partial<Settings>, "outbound_custom_headers"> & {
+  outbound_custom_headers?: OutboundCustomHeaderInput[];
+};
 
 export type NoiseProfileName = "off" | "quiet" | "balanced" | "aggressive";
 

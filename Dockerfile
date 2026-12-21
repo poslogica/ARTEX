@@ -47,6 +47,7 @@ WORKDIR /src
 # missing, so the same Dockerfile builds on either base.
 RUN if command -v apk >/dev/null 2>&1; then apk add --no-cache bash git; fi
 COPY go.mod go.sum ./
+COPY third_party/norma/ ./third_party/norma/
 RUN go mod download
 COPY . .
 # Reuse the frontend built above; build.sh skips its own frontend step.

@@ -76,4 +76,6 @@ require (
 	modernc.org/memory v1.12.1 // indirect
 )
 
-replace github.com/Autumn-27/norma => github.com/BaaRai/Norma v0.4.14
+// Local copy from v0.4.14 plus the tool.HTTPTransportWrapper hook used by
+// outbound.Wrap (WebFetch/search transport coverage).
+replace github.com/Autumn-27/norma => ./third_party/norma

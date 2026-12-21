@@ -535,6 +535,11 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 		dir: dir, pg: pg, assets: pg.Assets(), tasks: map[string]*Task{}, interceptor: intercept.New(pg),
 		taskUserAgents: cfg.TaskUserAgents,
 	}
+	// Publish the stored global outbound headers before any agent/client is
+	// built. A bad stored value leaves the feature disabled and is logged.
+	if err := loadOutboundHeaders(pg); err != nil {
+		log.Printf("[settings] outbound custom headers disabled: %v", err)
+	}
 	// Load the global egress proxy before starting listeners so a read error
 	// fails closed instead of silently serving direct egress.
 	if err := m.loadGlobalProxy(pg); err != nil {

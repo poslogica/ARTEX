@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Autumn-27/artex/outbound"
 	"golang.org/x/net/http/httpguts"
 )
 
@@ -329,7 +330,7 @@ func (t *Traffic) replayClient() (*http.Client, func(), error) {
 		DisableCompression: true,
 	}
 	client := &http.Client{
-		Transport:     transport,
+		Transport:     outbound.Wrap(transport),
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	return client, transport.CloseIdleConnections, nil

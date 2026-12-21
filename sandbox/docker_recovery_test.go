@@ -75,7 +75,7 @@ func TestDockerRecoveredWorkerStartsAfterProxyReconciliation(t *testing.T) {
 		}
 	}))
 	t.Cleanup(fake.Close)
-	transport := b.http.Transport.(*http.Transport)
+	transport := testDockerTransport(t, b)
 	transport.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
 		var d net.Dialer
 		return d.DialContext(ctx, "tcp", fake.Listener.Addr().String())

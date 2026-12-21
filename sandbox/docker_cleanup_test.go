@@ -135,6 +135,12 @@ func newFakeDockerBackend(t *testing.T, f http.Handler) *DockerBackend {
 
 func newFakeDockerBackendWithConfig(t *testing.T, cfg DockerConfig, f http.Handler) *DockerBackend {
 	t.Helper()
+	if cfg.AuditRoot == "" {
+		cfg.AuditRoot = t.TempDir()
+	}
+	if cfg.RecorderRoot == "" {
+		cfg.RecorderRoot = t.TempDir()
+	}
 	// t.TempDir includes the subtest name, which can exceed the Unix socket
 	// path limit before the cancellation and cleanup checks even start.
 	dir, err := os.MkdirTemp(os.Getenv("GOTMPDIR"), "artex-")

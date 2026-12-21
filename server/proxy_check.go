@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/egress"
+	"github.com/Autumn-27/artex/outbound"
 	"github.com/Autumn-27/artex/traffic"
 )
 
@@ -246,6 +247,7 @@ func probeThrough(ctx context.Context, proxy, echo *url.URL) (ip, note string, e
 	}
 	req.Close = true
 	req.Header.Set("User-Agent", "artex-proxy-check")
+	outbound.Apply(req.Header)
 
 	var w io.Writer = conn
 	switch {

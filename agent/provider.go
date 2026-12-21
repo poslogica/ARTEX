@@ -27,6 +27,7 @@ import (
 
 	"github.com/Autumn-27/artex/llmpolicy"
 	"github.com/Autumn-27/artex/llmrec"
+	"github.com/Autumn-27/artex/outbound"
 	"github.com/Autumn-27/norma/agentcore"
 	"github.com/Autumn-27/norma/compaction"
 	"github.com/Autumn-27/norma/llm"
@@ -428,7 +429,7 @@ func (c Config) NewProvider() (llm.Provider, error) {
 	}
 	if c.HTTPTransport != nil {
 		qt := client.Transport.(quotaAwareTransport)
-		qt.base = c.HTTPTransport
+		qt.base = outbound.Wrap(c.HTTPTransport)
 		client.Transport = qt
 	}
 	if c.RedirectPolicy != nil {
@@ -740,7 +741,11 @@ func quotaAwareHTTPClient(proxy, sessionHeaderKey, userAgent string) (*http.Clie
 		}
 		transport.Proxy = http.ProxyURL(proxyURL)
 	}
-	return &http.Client{Transport: quotaAwareTransport{base: transport, sessionHeaderKey: strings.TrimSpace(sessionHeaderKey), userAgent: strings.TrimSpace(userAgent)}}, nil
+	// Wrap the base (rather than the client's outer transport) so process-wide
+	// custom headers are applied after quotaAwareTransport and affinityTransport
+	// have set their per-request User-Agent / session headers. A global header
+	// therefore wins on a same-named collision, like it does on other clients.
+	return &http.Client{Transport: quotaAwareTransport{base: outbound.Wrap(transport), sessionHeaderKey: strings.TrimSpace(sessionHeaderKey), userAgent: strings.TrimSpace(userAgent)}}, nil
 }
 
 // MaxUserAgentLen bounds a custom User-Agent value. Generous for real UA strings

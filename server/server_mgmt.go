@@ -33,6 +33,7 @@ import (
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/intercept"
 	"github.com/Autumn-27/artex/notify"
+	"github.com/Autumn-27/artex/outbound"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/skill"
 )
@@ -3057,7 +3058,7 @@ func (s *Server) pgListModels(w http.ResponseWriter, r *http.Request) {
 	defer transport.CloseIdleConnections()
 
 	client := &http.Client{
-		Transport:     transport,
+		Transport:     outbound.Wrap(transport),
 		Timeout:       30 * time.Second,
 		CheckRedirect: sameOriginModelRedirects{guard: guard}.CheckRedirect,
 	}

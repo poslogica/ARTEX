@@ -71,7 +71,7 @@ func newFakeProxyDocker(t *testing.T) (*DockerBackend, *fakeProxyDocker) {
 		}
 	}))
 	t.Cleanup(srv.Close)
-	tr := b.http.Transport.(*http.Transport)
+	tr := testDockerTransport(t, b)
 	tr.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "tcp", srv.Listener.Addr().String())
 	}

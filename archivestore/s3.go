@@ -26,6 +26,8 @@ import (
 	tmtypes "github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager/types"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+
+	"github.com/Autumn-27/artex/outbound"
 )
 
 type Config struct {
@@ -126,7 +128,7 @@ func New(c Config) (*Store, error) {
 	// transport, but never redirect a signed archive request to another origin.
 	configuredClient := cfg.HTTPClient.(*awshttp.BuildableClient)
 	cfg.HTTPClient = &http.Client{
-		Transport: configuredClient.GetTransport(), Timeout: configuredClient.GetTimeout(),
+		Transport: outbound.Wrap(configuredClient.GetTransport()), Timeout: configuredClient.GetTimeout(),
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	client := s3.NewFromConfig(cfg, func(o *s3.Options) {

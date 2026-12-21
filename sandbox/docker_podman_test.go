@@ -28,7 +28,7 @@ func TestTmpfsOwnerFollowsEngine(t *testing.T) {
 			}))
 			t.Cleanup(srv.Close)
 			b := NewDockerBackend(DockerConfig{WorkspaceRoot: t.TempDir(), AuditRoot: t.TempDir()})
-			b.http.Transport.(*http.Transport).DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
+			testDockerTransport(t, b).DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
 				var d net.Dialer
 				return d.DialContext(ctx, "tcp", srv.Listener.Addr().String())
 			}

@@ -29,6 +29,7 @@ import (
 	"unicode"
 
 	"github.com/Autumn-27/artex/intercept"
+	"github.com/Autumn-27/artex/outbound"
 	"golang.org/x/net/idna"
 )
 
@@ -488,7 +489,11 @@ func Dynamic(namespace string, base http.RoundTripper) http.RoundTripper {
 	if base == nil {
 		base = http.DefaultTransport
 	}
-	return dynamicTransport{namespace, base}
+	// The process-wide custom headers wrap this dynamic transport (not
+	// Governor.Transport directly): the latter keeps its strict off-mode
+	// passthrough contract for callers that handle transport selection
+	// themselves. The custom-tool caller wraps its Current().Transport result.
+	return outbound.Wrap(dynamicTransport{namespace, base})
 }
 
 type dynamicTransport struct {

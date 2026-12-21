@@ -12,6 +12,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/Autumn-27/artex/outbound"
 )
 
 // Client is the panel-side HTTP client for artex-runner.
@@ -33,7 +35,7 @@ func NewClient(baseURL, token string) *Client {
 	return &Client{
 		baseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"),
 		token:   strings.TrimSpace(token),
-		http:    &http.Client{Transport: tr},
+		http:    &http.Client{Transport: outbound.Wrap(tr)},
 	}
 }
 

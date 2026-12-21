@@ -2971,5 +2971,16 @@
   "Use {size} ({source})": "Usar {size} ({source})",
   "Base URL (required)": "URL base (obrigatória)",
   "Enter the OpenAI-compatible base URL from your provider or gateway, usually ending in /v1.": "Informe a URL base compatível com a OpenAI do provedor ou gateway, geralmente terminada em /v1.",
-  "Use {url}": "Usar {url}"
+  "Use {url}": "Usar {url}",
+  "Saved custom request headers": "Cabeçalhos de solicitação personalizados salvos",
+  "Custom request headers": "Cabeçalhos de solicitação personalizados",
+  "Add one or more HTTP headers to every outbound request made by ARTEX's clients: LLM calls, web search, WebFetch, MCP, notifications, custom HTTP tools, replay, probes and target requests. The master switch disables all of them; each row has its own switch.": "Adicione um ou mais cabeçalhos HTTP a cada solicitação de saída feita pelos clientes do ARTEX: chamadas de LLM, pesquisa na web, WebFetch, MCP, notificações, ferramentas HTTP personalizadas, reprodução, sondagens e solicitações de destino. O interruptor mestre desativa todos eles; cada linha tem seu próprio interruptor.",
+  "Headers override same-named request headers. Values are encrypted at rest and never returned, so leave a value blank to keep the stored one.": "Os cabeçalhos substituem cabeçalhos de solicitação com o mesmo nome. Os valores são criptografados em repouso e nunca retornados, então deixe o valor em branco para manter o armazenado.",
+  "Enable all custom headers": "Ativar todos os cabeçalhos personalizados",
+  "Rows with the switch off keep their stored value and are not sent.": "Linhas com o interruptor desligado mantêm o valor armazenado e não são enviadas.",
+  "No custom headers configured.": "Nenhum cabeçalho personalizado configurado.",
+  "Stored value (leave blank to keep)": "Valor armazenado (deixe em branco para manter)",
+  "Clear stored value": "Limpar valor armazenado",
+  "Every custom header needs a name": "Todo cabeçalho personalizado precisa de um nome",
+  "Body decoded from Content-Encoding for display.": "Corpo decodificado de Content-Encoding para exibição."
 }
